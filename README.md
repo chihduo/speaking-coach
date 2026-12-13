@@ -124,9 +124,10 @@ recording sounds closer to /s/, the app may show this comparison.
 | Expected | θ | ɪ | ŋ | k |
 | Detected | s | ɪ | ŋ | k |
 
-Orange underlines mark possible differences. A **?** means the model
-couldn’t identify one sound confidently. The app keeps the estimated
-whole-word grade without adding a penalty for a question mark.
+Orange underlines mark possible differences. A raised **?** beside a word
+means the model couldn’t identify one or more sounds confidently. Select
+the word to see a **?** at each uncertain position in the Detected row.
+A question mark carries no extra penalty in the word grade.
 Tap either symbol in a column to practice the target. Some pairs
 include a short drill, such as alternating *sink* and *think*. On longer
 words, the larger dot marks the syllable to emphasize.

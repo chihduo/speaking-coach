@@ -1411,6 +1411,24 @@ footer {
   text-underline-offset: 0.16em;
   border-radius: 0.14em;
 }
+/* Reserve space for the mark so it stays attached even when a long word wraps. */
+.practiceWord:has(.unsureMark),
+.wordPicker b:has(.unsureMark) {
+  position: relative;
+  padding-inline-end: max(0.37em, 7px);
+}
+.unsureMark {
+  position: absolute;
+  inset-inline-end: 0;
+  top: 0.1em;
+  color: #405e69;
+  font:
+    740 max(0.52em, 10px) / 1 Inter,
+    sans-serif;
+  letter-spacing: normal;
+  pointer-events: none;
+  user-select: none;
+}
 .sentence .practiceWord[aria-pressed='true'] {
   background: #d6f4e9;
   color: #08574c;

@@ -440,8 +440,15 @@ test('word grade selects a practice word, compares both clips and tracks a retry
   expect(target.grade).toBeLessThan(6.8)
   const grade = page.locator('.wordGrade')
   await expect(grade).toContainText(target.grade.toFixed(1) + '/10')
-  await expect(page.locator('.sentence p')).toHaveText(prompt)
-  await expect(page.locator('.practiceWord[aria-pressed=true]')).toHaveText('peaceful')
+  const script = await page.locator('.sentence p').evaluate((el) => {
+    const copy = el.cloneNode(true)
+    copy.querySelectorAll('sup').forEach((mark) => mark.remove())
+    return copy.textContent
+  })
+  expect(script).toBe(prompt)
+  await expect(page.locator('.practiceWord[aria-pressed=true]')).toHaveAccessibleName(
+    'Practice peaceful, word 4',
+  )
   await expect(page.locator('.pronunciation p')).toContainText('Try /')
   await button(page, 'Compare word').click()
   await expect.poll(() => page.evaluate(() => window.starts.length)).toBe(2)
@@ -469,7 +476,9 @@ test('word grade selects a practice word, compares both clips and tracks a retry
       updated.words[3].grade.toFixed(1) +
       '/10',
   )
-  await expect(page.locator('.practiceWord[aria-pressed=true]')).toHaveText('peaceful')
+  await expect(page.locator('.practiceWord[aria-pressed=true]')).toHaveAccessibleName(
+    'Practice peaceful, word 4',
+  )
   await page.setViewportSize({ width: 320, height: 740 })
   expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBeTruthy()
 })
@@ -624,21 +633,36 @@ test('a high word grade and uncertain IPA stay distinct on a phone', async ({ pa
   await page.getByLabel('Practice text').fill(text)
   await button(page, 'Start practice').click()
   await expect(page.locator('.graph')).toBeVisible()
+  let retry = false
   await page.route('**/api/take', async (route) => {
     const response = await route.fetch()
     const json = await response.json()
-    // Keep this high-grade example independent of local audio resampling.
-    const word = json.pronunciation.words[2]
-    word.grade = 9.91
-    word.sounds.at(-1).detected = null
+    // Two uncertain sounds in one word, plus another immediately before punctuation.
+    const words = json.pronunciation.words
+    for (const w of words) for (const s of w.sounds) s.detected = s.expected
+    words[2].grade = 9.91
+    if (!retry) {
+      words[2].sounds[0].detected = null
+      words[2].sounds.at(-1).detected = null
+      words[4].sounds[0].detected = null
+    }
     await route.fulfill({ response, json })
   })
-  await page.locator('input[type=file]').setInputFiles({
+  const file = {
     name: 'long.wav',
     mimeType: 'audio/wav',
     buffer: Buffer.from((await raw.json()).audio, 'base64'),
-  })
-  await page.getByLabel('Word to practice').selectOption('2')
+  }
+  const marks = page.locator('.practiceWord sup')
+  await expect(marks).toHaveCount(0)
+  await page.locator('input[type=file]').setInputFiles(file)
+  await expect(marks).toHaveText(['?', '?'])
+  const marked = button(page, 'Practice pronunciation, word 3')
+  await expect(marked).toHaveAccessibleDescription(/model is unsure/)
+  await expect(marked.locator('sup')).toHaveCount(1)
+  await expect(page.locator('.sentence p')).toHaveText('We practice pronunciation? every day?.')
+  await marked.click()
+  await expect(page.locator('.wordPicker sup')).toHaveText('?')
   const table = page.getByRole('table', { name: 'IPA comparison for pronunciation' })
   await expect(table.locator('.ipaExpected button')).toHaveCount(12)
   await expect.poll(() => table.locator('tbody').count()).toBeGreaterThan(1)
@@ -665,4 +689,12 @@ test('a high word grade and uncertain IPA stay distinct on a phone', async ({ pa
       )
     }),
   ).toBe(true)
+  await button(page, 'Practice We, word 1').click()
+  await expect(page.locator('.wordPicker sup')).toHaveCount(0)
+  await expect(marks).toHaveCount(2)
+  retry = true
+  await page.locator('input[type=file]').setInputFiles(file)
+  await expect(page.locator('.wordGrade')).toContainText('Last')
+  await expect(marks).toHaveCount(0)
+  await expect(page.locator('.sentence p')).toHaveText(text)
 })

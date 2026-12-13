@@ -7,6 +7,20 @@ function normalize(text: string) {
   return text.toLowerCase().replaceAll('’', "'")
 }
 
+const unsureLabel = 'The model is unsure about one or more sounds in this word.'
+
+function hasUnsureSound(word: ScoredWord) {
+  return word.sounds?.some((s) => s.detected === null)
+}
+
+function UnsureMark() {
+  return (
+    <sup className="unsureMark" aria-hidden="true">
+      ?
+    </sup>
+  )
+}
+
 export function PracticeSentence({ p }: { p: Practice }) {
   const line = p.lines[p.index]
   const words = p.take?.pronunciation?.words
@@ -25,19 +39,22 @@ export function PracticeSentence({ p }: { p: Practice }) {
     <>
       {pieces.map((piece, i) => {
         const index = (i - 1) / 2
-        if (i % 2 === 0 || !words[index]) return <Fragment key={i}>{piece}</Fragment>
+        const word = words[index]
+        if (i % 2 === 0 || !word) return <Fragment key={i}>{piece}</Fragment>
+        const unsure = hasUnsureSound(word)
         return (
           <button
             key={i}
-            className={
-              'practiceWord' + (words[index]?.sounds?.some(differs) ? ' hasDifference' : '')
-            }
+            className={'practiceWord' + (word.sounds?.some(differs) ? ' hasDifference' : '')}
             data-focus={p.take?.pronunciation?.focus === index || undefined}
             aria-label={'Practice ' + piece + ', word ' + (index + 1)}
+            aria-description={unsure ? unsureLabel : undefined}
+            title={unsure ? unsureLabel : undefined}
             aria-pressed={index === p.wordIndex}
             onClick={() => p.chooseWord(index)}
           >
             {piece}
+            {unsure && <UnsureMark />}
           </button>
         )
       })}
@@ -75,7 +92,7 @@ function SoundComparison({ word }: { word: ScoredWord }) {
     )
   const rows = Math.ceil(sounds.length / capacity)
   const perRow = Math.ceil(sounds.length / rows)
-  const uncertain = sounds.some((s) => s.detected === null)
+  const uncertain = hasUnsureSound(word)
 
   function cell(s: Sound, i: number, row: 'expected' | 'detected') {
     const status = differs(s) ? 'differentSound' : s.detected === null ? 'unsureSound' : ''
@@ -180,7 +197,10 @@ export function WordFeedback({ p }: { p: Practice }) {
           <div className="wordTools">
             <strong>Pronunciation</strong>
             <label className="picker wordPicker">
-              <b>{word?.text ?? 'Choose a word'}</b>
+              <b>
+                {word?.text ?? 'Choose a word'}
+                {word && hasUnsureSound(word) && <UnsureMark />}
+              </b>
               <ChevronDown size={14} />
               <select
                 aria-label="Word to practice"
@@ -195,6 +215,7 @@ export function WordFeedback({ p }: { p: Practice }) {
                     w && (
                       <option key={i} value={i}>
                         {i + 1}. {w.text}
+                        {hasUnsureSound(w) ? ' ?' : ''}
                       </option>
                     ),
                 )}
