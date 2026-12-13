@@ -11,16 +11,19 @@ record yourself, and try a specific change in the next take.
 2. Choose one of five US and UK voices and a speed from 0.7× to 1.2×. Press
    **Listen**, then **Record**. Press **Stop** when you finish. Recording stops
    automatically at 45 seconds. You can also upload a short audio file.
-3. Read the cue and try **Play both** or **Play endings**. Expand **Timing and
-   pitch details** for the numbers. **Retry** compares your delivery with the
-   same reference again. The script list marks completed sentences.
+3. **Play both** plays the reference followed by your take. **Play together**
+   aligns the first speech sounds and plays both at their original speeds.
+   The two pitch cursors show when your pace differs. **Play endings** isolates
+   the last second of each clip. Expand **Timing and pitch details** for the
+   numbers. **Retry** compares your delivery with the same reference again.
+   The script list marks completed sentences.
 4. Press **Clear session** to discard the current script and recordings.
    Reloading also clears the session. Switching voice or speed starts a new
    comparison and asks before discarding existing takes.
 
 Keyboard controls include Space to listen, R to start or stop a recording,
-P to play both clips, arrow keys to navigate, and Escape to discard a take
-in progress.
+P for sequential playback, T for simultaneous playback, arrow keys to navigate,
+and Escape to discard a take in progress.
 
 ## Run locally
 

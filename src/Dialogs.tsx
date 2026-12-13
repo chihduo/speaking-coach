@@ -151,8 +151,9 @@ export function Dialog(props: DialogProps) {
               Gaps mean no reliable pitch was detected.
             </p>
             <p>
-              Play both clips or compare just their endings, then try the cue. The coach compares
-              delivery. It doesn’t check the words or grade your accent.
+              Use <b>Play both</b> to hear the clips in sequence or <b>Play together</b> to hear
+              them simultaneously. The two cursors follow each voice at its own pace. The coach
+              compares delivery. It doesn’t check the words or grade your accent.
             </p>
             <p className="notice">
               Audio and text go to the computer hosting this app for local processing. No paid
@@ -164,7 +165,8 @@ export function Dialog(props: DialogProps) {
             {Object.entries({
               Space: 'Listen or stop playback',
               R: 'Record or stop recording',
-              P: 'Play both clips',
+              P: 'Play both clips in sequence',
+              T: 'Play both clips together',
               '← →': 'Previous or next sentence',
               Esc: 'Discard recording or close dialog',
             }).map(([key, label]) => (

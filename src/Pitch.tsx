@@ -5,6 +5,7 @@ import {
   CircleHelp,
   FileAudio,
   Headphones,
+  Layers,
   Lightbulb,
   Play,
   Square,
@@ -53,10 +54,6 @@ function Graph({ p }: { p: Practice }) {
     const limit = Math.max(max(ref), own ? max(own) : 0)
     return { ref: line(ref, limit), own: own && line(own, limit) }
   }, [ref, own])
-  const head = p.playhead
-  const current = head?.part === 'take' && own ? own : ref
-  const position =
-    head && Math.min(1, Math.max(0, (head.time - current.start) / current.summary.duration))
   return (
     <div className="graph">
       <div className="yaxis">
@@ -96,9 +93,9 @@ function Graph({ p }: { p: Practice }) {
             <path key={i} d={d} className="curve" stroke="#ee8055" />
           ))}
         </svg>
-        {position !== undefined && (
-          <i className={'cursor ' + head!.part} style={{ left: position * 100 + '%' }} />
-        )}
+        {Object.entries(p.playhead?.positions ?? {}).map(([part, position]) => (
+          <i key={part} className={'cursor ' + part} style={{ left: position * 100 + '%' }} />
+        ))}
         <div className="axis">
           <span>Start</span>
           <span>Middle</span>
@@ -120,11 +117,41 @@ function Meter({ p }: { p: Practice }) {
   )
 }
 
+const replayOptions = [
+  {
+    mode: 'take',
+    label: 'My take',
+    stop: 'Stop',
+    description: 'Listen to your recording',
+    icon: Play,
+  },
+  {
+    mode: 'endings',
+    label: 'Play endings',
+    stop: 'Stop endings',
+    description: 'Compare just the two endings',
+    icon: AudioLines,
+  },
+  {
+    mode: 'both',
+    label: 'Play both',
+    stop: 'Stop both',
+    description: 'Play the reference, then your take (P)',
+    icon: Headphones,
+  },
+  {
+    mode: 'together',
+    label: 'Play together',
+    stop: 'Stop together',
+    description: 'Hear both voices at the same time (T)',
+    icon: Layers,
+  },
+] as const
+
 export function Pitch({ p, help, upload }: { p: Practice; help: () => void; upload: () => void }) {
   const { take, clip, error, mode, playhead } = p
   const ref = clip?.profile.summary
   const self = take?.profile.summary
-  const playingTake = playhead?.part === 'take' && !playhead.sequence
   return (
     <section className="card feedback">
       <header className="row">
@@ -162,30 +189,20 @@ export function Pitch({ p, help, upload }: { p: Practice; help: () => void; uplo
             </span>
           </div>
           <div className="replay">
-            <button disabled={p.busy} onClick={() => p.play('take')}>
-              {playingTake ? (
-                <Square size={14} fill="currentColor" />
-              ) : (
-                <Play size={14} fill="currentColor" />
-              )}
-              {playingTake ? 'Stop' : 'My take'}
-            </button>
-            <button disabled={p.busy} onClick={() => p.play('reference', 'both')}>
-              {playhead?.sequence === 'both' ? (
-                <Square size={15} fill="currentColor" />
-              ) : (
-                <Headphones size={16} />
-              )}
-              {playhead?.sequence === 'both' ? 'Stop both' : 'Play both'}
-            </button>
-            <button disabled={p.busy} onClick={() => p.play('reference', 'endings')}>
-              {playhead?.sequence === 'endings' ? (
-                <Square size={15} fill="currentColor" />
-              ) : (
-                <AudioLines size={16} />
-              )}
-              {playhead?.sequence === 'endings' ? 'Stop endings' : 'Play endings'}
-            </button>
+            {replayOptions.map(({ mode, label, stop, description, icon: Icon }) => {
+              const playing = playhead?.mode === mode
+              return (
+                <button
+                  key={mode}
+                  disabled={p.busy}
+                  onClick={() => p.play(mode)}
+                  title={playing ? 'Stop playback' : description}
+                >
+                  {playing ? <Square size={15} fill="currentColor" /> : <Icon size={16} />}
+                  {playing ? stop : label}
+                </button>
+              )
+            })}
           </div>
         </div>
       )}

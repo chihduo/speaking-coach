@@ -449,6 +449,10 @@ button.outline:hover:not(:disabled) {
 .cursor.take {
   background: #ec7957;
 }
+/* Keep both colors visible when the two voices coincide. */
+.cursor.reference + .cursor.take {
+  background: repeating-linear-gradient(#ec7957 0 6px, transparent 6px 9px);
+}
 .review,
 .durations,
 .replay,
@@ -478,6 +482,7 @@ button.outline:hover:not(:disabled) {
   color: var(--teal);
 }
 .replay button {
+  white-space: nowrap;
   border-radius: 7px;
   min-height: 36px;
   padding: 0 8px;
@@ -1188,5 +1193,17 @@ footer {
   }
   .replay button {
     gap: 4px;
+  }
+}
+
+@media (max-width: 500px) {
+  .replay {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 8px;
+  }
+  .replay button {
+    min-height: 40px;
+    background: #f2f8f6;
   }
 }

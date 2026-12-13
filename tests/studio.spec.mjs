@@ -152,3 +152,62 @@ test('phone layout, help and a long sentence', async ({ page }) => {
   await expect(page.locator('.graph')).toBeVisible()
   expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBeTruthy()
 })
+
+test('Play together aligns speech starts, lets the longer clip finish and stops both on demand', async ({
+  page,
+  request,
+}) => {
+  // Give the take a half-second of lead-in and make it shorter than the reference.
+  const wav = await example(request)
+  const rate = wav.readUInt32LE(24)
+  const take = Buffer.concat([
+    wav.subarray(0, 44),
+    Buffer.alloc(rate),
+    wav.subarray(44, 44 + Math.floor(rate * 0.8) * 2),
+  ])
+  take.writeUInt32LE(take.length - 8, 4)
+  take.writeUInt32LE(take.length - 44, 40)
+
+  await page.addInitScript(() => {
+    // Observe the real Web Audio scheduler without replacing playback.
+    window.starts = []
+    const start = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function (when, offset, duration) {
+      // Upload conversion uses an OfflineAudioContext before the review starts.
+      if (this.context instanceof OfflineAudioContext) return start.apply(this, arguments)
+      const event = { when, offset, duration }
+      window.starts.push(event)
+      this.addEventListener('ended', () => {
+        event.finished = this.context.currentTime
+      })
+      return start.call(this, when, offset, duration)
+    }
+  })
+  await page.goto('/')
+  await expect(page.locator('.graph')).toBeVisible()
+  await expect(button(page, 'Play together')).toHaveCount(0)
+  await page
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'short.wav', mimeType: 'audio/wav', buffer: take })
+  await button(page, 'Play together').click()
+  await expect(page.locator('.cursor')).toHaveCount(2)
+  const [ref, own] = await page.evaluate(() => window.starts)
+  expect(ref.when).toBe(own.when)
+  expect(own.offset - ref.offset).toBeCloseTo(0.5, 1)
+  expect(ref.duration).toBeGreaterThan(own.duration)
+  await expect(button(page, 'Play together')).toBeVisible()
+  const [long, short] = await page.evaluate(() => window.starts)
+  expect(long.finished - long.when).toBeGreaterThan(ref.duration - 0.05)
+  expect(long.finished).toBeGreaterThan(short.finished)
+  await expect(page.locator('.cursor')).toHaveCount(0)
+
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.keyboard.press('t')
+  await expect(page.locator('.cursor')).toHaveCount(2)
+  await button(page, 'Stop together').click()
+  await expect(page.locator('.cursor')).toHaveCount(0)
+  await expect
+    .poll(() => page.evaluate(() => window.starts.filter((s) => s.finished !== undefined).length))
+    .toBe(4)
+  expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBeTruthy()
+})

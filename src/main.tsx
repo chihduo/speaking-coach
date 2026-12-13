@@ -90,7 +90,7 @@ function Studio({ settings }: { settings: Settings }) {
   const { index, lines, take, mode, loading, busy, voice, speed } = p
   const current = lines[index]
   const selected = settings.voices.find((v) => v.id === voice)!
-  const isPlaying = p.playhead?.part === 'reference' && !p.playhead.sequence
+  const isPlaying = p.playhead?.mode === 'reference'
   const canRecord =
     window.isSecureContext &&
     !!navigator.mediaDevices?.getUserMedia &&
@@ -129,7 +129,8 @@ function Studio({ settings }: { settings: Settings }) {
         e.preventDefault()
         void app.play('reference')
       }
-      if (e.code === 'KeyP' && app.take) void app.play('reference', 'both')
+      if (e.code === 'KeyP' && app.take) void app.play('both')
+      if (e.code === 'KeyT' && app.take) void app.play('together')
     }
     window.addEventListener('keydown', shortcuts)
     return () => window.removeEventListener('keydown', shortcuts)

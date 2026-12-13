@@ -12,8 +12,8 @@ import {
 
 type Mode = 'idle' | 'requesting' | 'recording' | 'analyzing'
 type Part = 'reference' | 'take'
-type Sequence = 'both' | 'endings'
-type Playhead = { part: Part; time: number; sequence?: Sequence }
+type Playback = Part | 'both' | 'together' | 'endings'
+type Playhead = { mode: Playback; positions: Partial<Record<Part, number>> }
 
 export function usePractice(settings: Settings) {
   const [lines, setLines] = useState(starter)
@@ -112,56 +112,80 @@ export function usePractice(settings: Settings) {
     setReload((x) => x + 1)
   }
 
-  async function play(part: Part, sequence?: Sequence) {
-    if (busy || !clip || ((part === 'take' || sequence) && !take)) return
-    const pause = playhead && sequence === playhead.sequence && (sequence || playhead.part === part)
+  async function play(mode: Playback) {
+    if (busy || !clip || (mode !== 'reference' && !take)) return
     stopPlayback()
-    if (pause) return
+    if (playhead?.mode === mode) return
     const ctl = new AbortController()
     playback.current = ctl
     try {
       const ctx = await audio()
-      const reference = part === 'reference' && (await ctx.decodeAudioData(clip.audio.slice(0)))
+      const reference = mode !== 'take' && (await ctx.decodeAudioData(clip.audio.slice(0)))
       if (ctl.signal.aborted) return
+
+      const together = mode === 'together'
+      // Keep the same short lead-in on both clips so the detected speech starts coincide.
+      const lead = Math.min(0.04, clip.profile.start, take?.profile.start ?? 0)
+      const tracks: {
+        part: Part
+        source: AudioBufferSourceNode
+        profile: Clip['profile']
+        delay: number
+        offset: number
+        length: number
+      }[] = []
+      const output = ctx.createGain()
+      output.gain.value = together ? 0.5 : 1
+      output.connect(ctx.destination)
       let frame = 0
-      const sources: AudioBufferSourceNode[] = []
-      const start = ctx.currentTime
-      let elapsed = 0
-      const segments: { part: Part; start: number; offset: number; length: number }[] = []
-      function enqueue(name: Part, buffer: AudioBuffer, profile: Clip['profile']) {
-        // Use each speaker's own last voiced second, ignoring leading and trailing silence.
-        const end = Math.min(buffer.duration, profile.start + profile.summary.duration + 0.1)
-        const offset = sequence === 'endings' ? Math.max(0, profile.start - 0.05, end - 1.1) : 0
-        const length = sequence === 'endings' ? end - offset : buffer.duration
-        const src = ctx.createBufferSource()
-        src.buffer = buffer
-        src.connect(ctx.destination)
-        src.start(start + elapsed, offset, length)
-        sources.push(src)
-        segments.push({ part: name, start: elapsed, offset, length })
-        elapsed += length + 0.3
-      }
-      if (reference) enqueue('reference', reference, clip.profile)
-      if ((part === 'take' || sequence) && take) enqueue('take', take.buffer, take.profile)
-      function tick() {
-        const time = ctx.currentTime - start
-        const seg = segments[1] && time >= segments[1].start ? segments[1] : segments[0]
-        setPlayhead({
-          part: seg.part,
-          time: seg.offset + Math.min(seg.length, time - seg.start),
-          sequence,
-        })
-        frame = requestAnimationFrame(tick)
-      }
       ctl.signal.addEventListener('abort', () => {
         cancelAnimationFrame(frame)
-        sources.forEach((src) => {
-          src.onended = null
-          src.stop()
-          src.disconnect()
-        })
+        output.disconnect()
+        for (const { source } of tracks) {
+          source.onended = null
+          source.stop()
+          source.disconnect()
+        }
       })
-      sources.at(-1)!.onended = stopPlayback
+
+      function enqueue(part: Part, buffer: AudioBuffer, profile: Clip['profile']) {
+        const end = Math.min(buffer.duration, profile.start + profile.summary.duration + 0.1)
+        const offset = together
+          ? profile.start - lead
+          : mode === 'endings'
+            ? Math.max(0, profile.start - 0.05, end - 1.1)
+            : 0
+        const length = (mode === 'endings' || together ? end : buffer.duration) - offset
+        const delay = !together && tracks.length ? tracks[0].length + 0.3 : 0
+        const source = ctx.createBufferSource()
+        source.buffer = buffer
+        source.connect(output)
+        tracks.push({ part, source, profile, delay, offset, length })
+      }
+      if (reference) enqueue('reference', reference, clip.profile)
+      if (mode !== 'reference' && take) enqueue('take', take.buffer, take.profile)
+
+      // Schedule both sources on one audio clock. Either voice may finish first.
+      const start = ctx.currentTime + 0.025
+      let remaining = tracks.length
+      for (const { source, delay, offset, length } of tracks) {
+        source.onended = () => {
+          if (--remaining === 0 && !ctl.signal.aborted) stopPlayback()
+        }
+        source.start(start + delay, offset, length)
+      }
+      function tick() {
+        const time = Math.max(0, ctx.currentTime - start)
+        const positions: Playhead['positions'] = {}
+        for (const { part, profile, delay, offset, length } of tracks) {
+          const elapsed = time - delay
+          if (elapsed < 0 || elapsed > length) continue
+          const fraction = (offset + elapsed - profile.start) / profile.summary.duration
+          positions[part] = Math.min(1, Math.max(0, fraction))
+        }
+        setPlayhead({ mode, positions })
+        frame = requestAnimationFrame(tick)
+      }
       tick()
     } catch (e) {
       if (!ctl.signal.aborted) {
