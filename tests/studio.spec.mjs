@@ -153,21 +153,7 @@ test('phone layout, help and a long sentence', async ({ page }) => {
   expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBeTruthy()
 })
 
-test('Play together aligns speech starts, lets the longer clip finish and stops both on demand', async ({
-  page,
-  request,
-}) => {
-  // Give the take a half-second of lead-in and make it shorter than the reference.
-  const wav = await example(request)
-  const rate = wav.readUInt32LE(24)
-  const take = Buffer.concat([
-    wav.subarray(0, 44),
-    Buffer.alloc(rate),
-    wav.subarray(44, 44 + Math.floor(rate * 0.8) * 2),
-  ])
-  take.writeUInt32LE(take.length - 8, 4)
-  take.writeUInt32LE(take.length - 44, 40)
-
+async function observePlayback(page) {
   await page.addInitScript(() => {
     // Observe the real Web Audio scheduler without replacing playback.
     window.starts = []
@@ -183,6 +169,70 @@ test('Play together aligns speech starts, lets the longer clip finish and stops 
       return start.call(this, when, offset, duration)
     }
   })
+}
+
+test('My take and Play both skip outer silence and keep a pause mid-sentence', async ({
+  page,
+  request,
+}) => {
+  const wav = await example(request)
+  const rate = wav.readUInt32LE(24)
+  const middle = 44 + 2 * Math.floor((wav.length - 44) / 4)
+  // Mono 16-bit samples, with 0.5 s before, 0.5 s inside and 1 s after the sentence.
+  const take = Buffer.concat([
+    wav.subarray(0, 44),
+    Buffer.alloc(rate),
+    wav.subarray(44, middle),
+    Buffer.alloc(rate),
+    wav.subarray(middle),
+    Buffer.alloc(rate * 2),
+  ])
+  take.writeUInt32LE(take.length - 8, 4)
+  take.writeUInt32LE(take.length - 44, 40)
+
+  await observePlayback(page)
+  await page.goto('/')
+  await expect(page.locator('.graph')).toBeVisible()
+  const result = page.waitForResponse('**/api/take')
+  await page
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'paused.wav', mimeType: 'audio/wav', buffer: take })
+  const { profile } = await (await result).json()
+  expect(profile.summary.pause).toBeGreaterThanOrEqual(0.49)
+
+  await button(page, 'My take').click()
+  await expect(page.locator('.cursor.take')).toBeVisible()
+  const [solo] = await page.evaluate(() => window.starts)
+  const recorded = (take.length - 44) / (2 * rate)
+  expect(solo.offset).toBeGreaterThan(0.4)
+  expect(recorded - solo.offset - solo.duration).toBeGreaterThan(0.85)
+  expect(solo.offset).toBeLessThan(profile.start)
+  expect(solo.offset + solo.duration).toBeGreaterThan(profile.start + profile.summary.duration)
+
+  await button(page, 'Play both').click()
+  await expect.poll(() => page.evaluate(() => window.starts.length)).toBe(3)
+  const [, reference, own] = await page.evaluate(() => window.starts)
+  expect(reference.offset).toBe(0)
+  expect(own.offset).toBe(solo.offset)
+  expect(own.duration).toBe(solo.duration)
+})
+
+test('Play together aligns speech starts, lets the longer clip finish and stops both on demand', async ({
+  page,
+  request,
+}) => {
+  // Give the take a half-second of lead-in and make it shorter than the reference.
+  const wav = await example(request)
+  const rate = wav.readUInt32LE(24)
+  const take = Buffer.concat([
+    wav.subarray(0, 44),
+    Buffer.alloc(rate),
+    wav.subarray(44, 44 + Math.floor(rate * 0.8) * 2),
+  ])
+  take.writeUInt32LE(take.length - 8, 4)
+  take.writeUInt32LE(take.length - 44, 40)
+
+  await observePlayback(page)
   await page.goto('/')
   await expect(page.locator('.graph')).toBeVisible()
   await expect(button(page, 'Play together')).toHaveCount(0)

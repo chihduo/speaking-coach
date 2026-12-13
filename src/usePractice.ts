@@ -124,8 +124,11 @@ export function usePractice(settings: Settings) {
       if (ctl.signal.aborted) return
 
       const together = mode === 'together'
-      // Keep the same short lead-in on both clips so the detected speech starts coincide.
-      const lead = Math.min(0.04, clip.profile.start, take?.profile.start ?? 0)
+      // Leave room for soft consonants. Simultaneous playback needs equal lead-ins.
+      const preRoll = 0.05
+      const lead = together
+        ? Math.min(preRoll, clip.profile.start, take?.profile.start ?? 0)
+        : preRoll
       const tracks: {
         part: Part
         source: AudioBufferSourceNode
@@ -149,13 +152,15 @@ export function usePractice(settings: Settings) {
       })
 
       function enqueue(part: Part, buffer: AudioBuffer, profile: Clip['profile']) {
-        const end = Math.min(buffer.duration, profile.start + profile.summary.duration + 0.1)
-        const offset = together
-          ? profile.start - lead
-          : mode === 'endings'
-            ? Math.max(0, profile.start - 0.05, end - 1.1)
-            : 0
-        const length = (mode === 'endings' || together ? end : buffer.duration) - offset
+        // Play one continuous range of the original buffer so pauses and pitch timing stay intact.
+        let offset = 0
+        let end = buffer.duration
+        if (part === 'take' || together || mode === 'endings') {
+          offset = Math.max(0, profile.start - lead)
+          end = Math.min(end, profile.start + profile.summary.duration + 0.1)
+          if (mode === 'endings') offset = Math.max(offset, end - 1.1)
+        }
+        const length = end - offset
         const delay = !together && tracks.length ? tracks[0].length + 0.3 : 0
         const source = ctx.createBufferSource()
         source.buffer = buffer

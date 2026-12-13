@@ -143,7 +143,8 @@ export function Dialog(props: DialogProps) {
             <p>
               <b>2. Repeat.</b> Press Record, speak the line, then press Stop. If you see Upload,
               choose an audio file or open the downloadable microphone version. Each take can be up
-              to 45 seconds.
+              to 45 seconds. Playback skips silence before and after you speak and keeps pauses
+              within the sentence.
             </p>
             <p>
               <b>3. Compare.</b> The lines show how each voice rises and falls relative to its usual
