@@ -1,25 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { audio, audioError, encode, maxTime, record, type Recording } from './audio'
-import {
-  api,
-  References,
-  starter,
-  type Clip,
-  type Result,
-  type Settings,
-  type Take,
-} from './session'
+import { api, References, type Clip, type Result, type Settings, type Take } from './session'
+import { library, type PracticeScript } from './scripts'
 import { usePlayback } from './usePlayback'
 
 type Mode = 'idle' | 'requesting' | 'recording' | 'analyzing'
 
+function newSession(script: PracticeScript) {
+  return { script, index: 0, takes: new Map<number, Take>() }
+}
+
 export function usePractice(settings: Settings) {
-  const [lines, setLines] = useState(starter)
-  const [index, setIndex] = useState(0)
+  const [sessions, setSessions] = useState(() => library.map(newSession))
+  const [activeScript, setActiveScript] = useState(0)
+  const { script, index, takes } = sessions[activeScript]
+  const { lines } = script
+  const section = script.sections.filter((part) => part.start <= index).at(-1)
   const [speed, setSpeed] = useState(settings.speed)
   const [voice, setVoice] = useState(settings.voice)
   const [clip, setClip] = useState<Clip>()
-  const [takes, setTakes] = useState<Map<number, Take>>(new Map())
   const take = takes.get(index)
   const [mode, setMode] = useState<Mode>('idle')
   const [meter, setMeter] = useState({ rms: 0, time: 0 })
@@ -110,17 +109,49 @@ export function usePractice(settings: Settings) {
     [],
   )
 
-  function change(next: { index?: number; lines?: string[]; speed?: number; voice?: string }) {
+  function prepareReference() {
     cancel()
     setSelectedWord(undefined)
     setClip(undefined)
     setLoading(true)
-    if (next.index !== undefined) setIndex(next.index)
-    if (next.lines) setLines(next.lines)
+    setReload((x) => x + 1)
+  }
+
+  function updateCurrent(next: Partial<(typeof sessions)[number]>) {
+    setSessions((all) => all.map((s, i) => (i === activeScript ? { ...s, ...next } : s)))
+  }
+
+  function change(next: { index?: number; speed?: number; voice?: string }) {
+    prepareReference()
+    if (next.index !== undefined) updateCurrent({ index: next.index })
     if (next.speed) setSpeed(next.speed)
     if (next.voice) setVoice(next.voice)
-    if (next.lines || next.voice || next.speed) setTakes(new Map())
-    setReload((x) => x + 1)
+    // Every script uses the selected reference voice and speed.
+    if (next.voice || next.speed) {
+      setSessions((all) => all.map((session) => ({ ...session, takes: new Map() })))
+    }
+  }
+
+  function selectScript(i: number) {
+    if (i === activeScript || busy) return
+    prepareReference()
+    setActiveScript(i)
+  }
+
+  function saveScript(title: string, lines: string[], edit: boolean) {
+    prepareReference()
+    const session = newSession({ kind: 'custom', title, lines, sections: [] })
+    if (edit && script.kind === 'custom') updateCurrent(session)
+    else {
+      setSessions((all) => [...all, session])
+      setActiveScript(sessions.length)
+    }
+  }
+
+  function clearSession() {
+    prepareReference()
+    setSessions(library.map(newSession))
+    setActiveScript(0)
   }
 
   async function analyze(input: Promise<AudioBuffer>) {
@@ -149,7 +180,7 @@ export function usePractice(settings: Settings) {
         const previousGrades = words?.map((w, i) =>
           w && w.text === next?.words?.[i]?.text ? w.grade : null,
         )
-        setTakes((all) => new Map(all).set(index, { ...result, buffer, previousGrades }))
+        updateCurrent({ takes: new Map(takes).set(index, { ...result, buffer, previousGrades }) })
         // Follow a new suggestion, or keep practicing the same word across retries.
         setSelectedWord(
           next?.focus == null && wordIndex !== undefined && previousGrades?.[wordIndex] != null
@@ -210,6 +241,13 @@ export function usePractice(settings: Settings) {
   }
 
   return {
+    sessions,
+    activeScript,
+    section,
+    script,
+    selectScript,
+    saveScript,
+    clearSession,
     lines,
     index,
     speed,

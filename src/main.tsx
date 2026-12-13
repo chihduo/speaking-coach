@@ -2,17 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   AudioLines,
-  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   CircleHelp,
-  FileText,
   Gauge,
   Keyboard,
   LoaderCircle,
   Mic,
-  Pencil,
   Play,
   Plus,
   RotateCcw,
@@ -26,62 +23,9 @@ import { Landscape } from './Landscape'
 import { Pitch } from './Pitch'
 import { PracticeSentence, WordFeedback } from './Pronunciation'
 import { usePractice, type Practice } from './usePractice'
-import { api, logo, standalone, starter, type Settings } from './session'
+import { ScriptPanel } from './ScriptPanel'
+import { api, logo, standalone, type Settings } from './session'
 import './studio.css'
-
-function Script({ p, edit }: { p: Practice; edit: () => void }) {
-  const list = useRef<HTMLOListElement>(null)
-  useEffect(() => {
-    const el = list.current!
-    const current = el.children[p.index] as HTMLElement
-    if (
-      current.offsetTop < el.scrollTop ||
-      current.offsetTop + current.clientHeight > el.scrollTop + el.clientHeight
-    )
-      el.scrollTop = Math.max(0, current.offsetTop - 20)
-  }, [p.index, p.lines])
-  return (
-    <aside className="card script">
-      <header className="row">
-        <h2>
-          <FileText size={20} />
-          Practice script
-        </h2>
-        <button className="link" disabled={p.busy} onClick={edit}>
-          <Pencil size={15} /> Edit
-        </button>
-      </header>
-      <div className="progress">
-        <span>
-          {p.takes.size === p.lines.length
-            ? 'All sentences practiced'
-            : `${p.takes.size} of ${p.lines.length} practiced`}
-        </span>
-        <progress max={p.lines.length} value={p.takes.size} aria-label="Sentences practiced" />
-      </div>
-      <ol ref={list}>
-        {p.lines.map((text, i) => (
-          <li key={i}>
-            <button
-              aria-current={i === p.index ? 'step' : undefined}
-              className={(i === p.index ? 'current ' : '') + (p.takes.has(i) ? 'done' : '')}
-              onClick={() => {
-                if (i !== p.index) p.change({ index: i })
-              }}
-              disabled={p.busy}
-            >
-              <span className="number">
-                {p.takes.has(i) ? <Check size={16} aria-label="Practiced" /> : i + 1}
-              </span>
-              <span className="line">{text}</span>
-              {i === p.index && <AudioLines size={19} />}
-            </button>
-          </li>
-        ))}
-      </ol>
-    </aside>
-  )
-}
 
 function Studio({ settings }: { settings: Settings }) {
   const p = usePractice(settings)
@@ -157,14 +101,14 @@ function Studio({ settings }: { settings: Settings }) {
     setPanel(which)
   }
   function choose(next: { voice: string } | { speed: number }) {
-    if (!p.takes.size) p.change(next)
+    if (!p.sessions.some((session) => session.takes.size)) p.change(next)
     else {
       setPending(next)
       show('voice' in next ? 'voice' : 'speed')
     }
   }
-  function apply(entries: string[]) {
-    p.change({ lines: [...entries], index: 0 })
+  function apply(title: string, entries: string[]) {
+    p.saveScript(title, entries, panel === 'edit')
     setPanel(undefined)
   }
   function upload() {
@@ -214,6 +158,7 @@ function Studio({ settings }: { settings: Settings }) {
                 </button>
                 <div className="sentence" aria-live="polite">
                   <span>
+                    {p.section?.role && p.section.role + ' · '}
                     Sentence {index + 1} of {lines.length}
                   </span>
                   <p
@@ -339,7 +284,7 @@ function Studio({ settings }: { settings: Settings }) {
             )}
             <Pitch p={p} help={() => show('help')} upload={upload} />
           </div>
-          <Script p={p} edit={() => show('edit')} />
+          <ScriptPanel p={p} edit={() => show('edit')} />
         </div>
         <div className="bottom">
           <button onClick={() => show('clear')} disabled={busy}>
@@ -362,13 +307,15 @@ function Studio({ settings }: { settings: Settings }) {
       {panel && (
         <Dialog
           panel={panel}
-          lines={lines}
+          script={p.script}
           hasTakes={p.takes.size > 0}
           close={() => setPanel(undefined)}
           apply={apply}
           confirm={() => {
-            if (panel === 'clear') apply(starter)
-            else if (pending) {
+            if (panel === 'clear') {
+              p.clearSession()
+              setPanel(undefined)
+            } else if (pending) {
               p.change(pending)
               setPending(undefined)
               setPanel(undefined)

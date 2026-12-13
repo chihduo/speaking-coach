@@ -1,19 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
 import { X, ListRestart, Scissors } from 'lucide-react'
-import { splitScript, starter } from './session'
+import { splitScript } from './session'
+import { sample, type PracticeScript } from './scripts'
 
 export type Panel = 'help' | 'keys' | 'new' | 'edit' | 'clear' | 'voice' | 'speed'
 type DialogProps = {
   panel: Panel
-  lines: string[]
+  script: PracticeScript
   close: () => void
-  apply: (lines: string[]) => void
+  apply: (title: string, lines: string[]) => void
   confirm: () => void
   hasTakes: boolean
 }
 
-function Editor({ panel, lines, close, apply, hasTakes }: DialogProps) {
-  const [text, setText] = useState(panel === 'edit' ? lines.join('\n') : '')
+function Editor({ panel, script, close, apply, hasTakes }: DialogProps) {
+  const copying = panel === 'edit' && script.kind !== 'custom'
+  const [title, setTitle] = useState(
+    panel === 'new' ? '' : script.title + (copying ? ' (copy)' : ''),
+  )
+  const [text, setText] = useState(panel === 'edit' ? script.lines.join('\n') : '')
   const [automatic, setAutomatic] = useState(panel !== 'edit')
   const entries = automatic
     ? splitScript(text)
@@ -37,6 +42,14 @@ function Editor({ panel, lines, close, apply, hasTakes }: DialogProps) {
           ? 'Paste English text. We’ll split it into sentences for you.'
           : 'Use one sentence per line. Add or remove line breaks to adjust the split.'}
       </p>
+      <input
+        className="scriptTitle"
+        aria-label="Script title"
+        value={title}
+        onChange={(event) => setTitle(event.target.value)}
+        placeholder="Script title (optional)"
+        maxLength={80}
+      />
       <textarea
         ref={area}
         aria-label="Practice text"
@@ -68,7 +81,7 @@ function Editor({ panel, lines, close, apply, hasTakes }: DialogProps) {
         <button
           className="link"
           onClick={() => {
-            setText(starter.join('\n'))
+            setText(sample.lines.join('\n'))
             setAutomatic(false)
           }}
         >
@@ -80,13 +93,21 @@ function Editor({ panel, lines, close, apply, hasTakes }: DialogProps) {
           {problem}
         </p>
       )}
-      {hasTakes && <p className="warning">Starting this script clears your current recordings.</p>}
+      {panel === 'edit' && !copying && hasTakes && (
+        <p className="warning">Editing clears the recordings for this script.</p>
+      )}
+      {copying && (
+        <p className="notice">Your changes will open as a separate script in this tab.</p>
+      )}
+      {panel === 'new' && (
+        <p>New scripts stay in this tab until you reload or clear the session.</p>
+      )}
       <footer>
         <button onClick={close}>Cancel</button>
         <button
           className="solid"
           disabled={!entries.length || !!problem}
-          onClick={() => apply(entries)}
+          onClick={() => apply(title.trim() || entries[0].slice(0, 80), entries)}
         >
           Start practice
         </button>
@@ -137,8 +158,11 @@ export function Dialog(props: DialogProps) {
         ) : panel === 'help' ? (
           <>
             <p>
-              <b>1. Listen.</b> Pick a sentence, voice and speed. Play the AI example as often as
-              you like. Drag the slider below the chart to start at a word you want to practice.
+              <b>1. Listen.</b> Choose a script under <b>Practice scripts</b>. Use <b>Sections</b>
+              to jump to a classroom activity or a host or presenter role. Each script keeps its
+              place and recordings in this tab. Choose a voice and speed. Play the AI example as
+              often as you like. Drag the slider below the chart to start at a word you want to
+              practice.
             </p>
             <p>
               <b>2. Repeat.</b> Press Record, speak the line, then press Stop. If you see Upload,
@@ -192,8 +216,8 @@ export function Dialog(props: DialogProps) {
           <>
             <p>
               {panel === 'clear'
-                ? 'Your script and takes will be removed and the sample script restored.'
-                : 'Changing this setting clears the current takes so comparisons use the new reference.'}
+                ? 'This removes all your custom scripts and recordings from this tab and returns to the sample.'
+                : 'Changing this setting clears recordings across all scripts so comparisons use the new reference.'}
             </p>
             <footer>
               <button onClick={close}>Cancel</button>

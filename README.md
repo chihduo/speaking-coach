@@ -5,9 +5,19 @@ record yourself, and try a specific change in the next take.
 
 ## Practice
 
-1. Try the six sample sentences or choose **New script**. Use **Review split**
-   to check the suggested sentence boundaries. Add or remove line breaks to
-   correct them. Use up to 60 lines of 240 characters each.
+1. Choose a script in **Practice scripts** on the right, or below the player
+   on a phone. Use **Sections** to jump to an activity or a speaking role.
+   The coach reads one phrase at a time and skips the headings.
+
+   | Script | Lines | What you can practice |
+   | --- | ---: | --- |
+   | A weekend walk | 6 | A short conversation to try the controls |
+   | University classroom | 30 | Open a lecture, give examples, explain a graph, lead a discussion, answer questions and assign work |
+   | Paper presentation session | 42 | Host a session, introduce a speaker, present a study, describe findings, take questions and close on time |
+
+   Switch scripts to resume each one at the sentence you last practiced.
+   The **Host** and **Presenter** labels show whose turn it is. The sample
+   paper and its findings are fictional.
 2. Choose one of five US and UK voices and a speed from 0.7× to 1.2×. Press
    **Listen**, then **Record**. Press **Stop** when you finish. Recording stops
    automatically at 45 seconds. You can also upload a short audio file.
@@ -24,9 +34,14 @@ record yourself, and try a specific change in the next take.
    word or use the menu to see its estimated grade and a sound to practice.
    **Compare word** plays the reference word, then your version. Say the full
    sentence again with **Retry** to compare grades for the same word.
-5. Press **Clear session** to discard the current script and recordings.
-   Reloading also clears the session. Switching voice or speed starts a new
-   comparison and asks before discarding existing takes.
+5. Choose **New script** to add your own text and an optional title. Use
+   **Review split** to adjust sentence boundaries. Use up to 60 lines of
+   240 characters each. **Edit** opens a copy of a built-in script. Editing
+   your own script replaces that entry and clears its recordings.
+
+Recordings, progress and custom scripts stay in this tab until you reload or
+use **Clear session**. The three built-in scripts remain available. Changing
+the voice or speed asks before clearing recordings across all scripts.
 
 ### Playback controls
 

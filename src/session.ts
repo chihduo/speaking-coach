@@ -13,14 +13,6 @@ export type Clip = { buffer: AudioBuffer; profile: Profile; words?: (WordSpan | 
 export type Cue = { title: string; text: string; focus: string; progress: string | null }
 export type Result = { profile: Profile; cue: Cue; pronunciation?: Pronunciation }
 export type Take = Result & { buffer: AudioBuffer; previousGrades?: (number | null)[] }
-export const starter = [
-  'Let’s take the scenic route home.',
-  'Do you have time for a short walk?',
-  'There’s a little café just past the bridge.',
-  'We could sit outside and enjoy the view.',
-  'I haven’t been here in such a long time.',
-  'Let’s come back again next weekend.',
-]
 
 export function splitScript(input: string) {
   const segmenter = new Intl.Segmenter('en', { granularity: 'sentence' })
