@@ -1207,3 +1207,195 @@ footer {
     background: #f2f8f6;
   }
 }
+
+/* The transport fits the chart column, including narrow split-screen windows. */
+.feedback {
+  container-type: inline-size;
+}
+.playback {
+  --track: var(--teal);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: -2px 0 15px;
+  padding-block: 4px;
+}
+.playback.take,
+.playback .take {
+  --track: #d96c40;
+}
+.playback .source {
+  padding-inline: 2px;
+  min-width: 121px;
+  margin-right: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  gap: 6px;
+}
+.source:not(:has(select)) {
+  cursor: default;
+  color: var(--ink);
+}
+.source i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: linear-gradient(to right, var(--teal) 50%, #ee8055 50%);
+}
+.reference .source i,
+.take .source i {
+  background: var(--track);
+}
+.playback .play {
+  height: 38px;
+  width: 95px;
+  font-size: 13px;
+  gap: 6px;
+  padding: 0;
+  border-radius: 10px;
+  margin-right: 4px;
+}
+.playback .icon {
+  width: 36px;
+  height: 38px;
+  color: #395552;
+}
+.seek {
+  margin-left: 8px;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 540;
+  font-variant-numeric: tabular-nums;
+}
+.seek span {
+  min-width: 6ch;
+}
+.seek span:first-child {
+  text-align: right;
+  color: var(--ink);
+}
+.seekBar {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+/* Match the thumb's travel. The rails sit side by side for sequential audio
+   and stack for two voices on the same clock. */
+.rails {
+  position: absolute;
+  inset: 50% 8px auto;
+  transform: translateY(-50%);
+  height: 6px;
+  background: #edf1f0;
+  border-radius: 5px;
+  pointer-events: none;
+}
+.rails > div {
+  position: absolute;
+  height: 100%;
+  border-radius: inherit;
+  overflow: hidden;
+  background: #cfe5e1;
+}
+.rails .take {
+  background: #f9d9ca;
+}
+.rails i {
+  display: block;
+  height: 100%;
+  background: var(--track);
+}
+.together .rails {
+  height: 10px;
+  background: transparent;
+}
+.together .rails > div {
+  height: 4px;
+}
+.together .rails .take {
+  bottom: 0;
+}
+.seek input {
+  position: relative;
+  display: block;
+  appearance: none;
+  margin: 0;
+  min-width: 0;
+  width: 100%;
+  height: 40px;
+  cursor: pointer;
+  touch-action: pan-y;
+  background: transparent;
+}
+.seek input:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.seek input:focus-visible {
+  outline: 2px solid var(--track);
+  outline-offset: 1px;
+  border-radius: 8px;
+}
+.seek input::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--track);
+  border: 2px solid white;
+  box-shadow: 0 0 0 1px var(--track);
+}
+.seek input::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--track);
+  border: 2px solid white;
+  box-shadow: 0 0 0 1px var(--track);
+}
+@container (max-width: 560px) {
+  .playback {
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding: 0;
+    margin-bottom: 6px;
+  }
+  .playback .source {
+    min-width: 0;
+    margin-right: auto;
+  }
+  .seek {
+    margin: 0;
+    flex: 0 0 100%;
+  }
+  .seek span:first-child {
+    text-align: left;
+  }
+  .seek span:last-child {
+    text-align: right;
+  }
+}
+@container (max-width: 315px) {
+  .playback {
+    column-gap: 1px;
+  }
+  .playback .source {
+    gap: 3px;
+    font-size: 12px;
+    padding-inline: 0;
+  }
+  .playback .play {
+    font-size: 12px;
+    width: 78px;
+    margin-right: 0;
+    gap: 4px;
+  }
+  .playback .icon {
+    width: 32px;
+  }
+}

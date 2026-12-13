@@ -23,9 +23,26 @@ record yourself, and try a specific change in the next take.
    Reloading also clears the session. Switching voice or speed starts a new
    comparison and asks before discarding existing takes.
 
-Keyboard controls include Space to listen, R to start or stop a recording,
-P for sequential playback, T for simultaneous playback, arrow keys to navigate,
-and Escape to discard a take in progress.
+### Playback controls
+
+The player below the pitch chart starts on **Reference**. After a recording,
+use its source menu to choose **My take**, **In sequence**, **Together** or
+**Endings**. The one-click listening buttons also select the source.
+The slider shows the reference in teal and your take in orange. The bars
+appear side by side in sequence and stack when both voices play together.
+
+- Drag the slider before pressing **Play** to start at a particular word.
+  Drag while listening to keep playing from the new point. **Pause** holds
+  the audio and pitch cursors in place until you **Resume**.
+- **Replay** (circular arrow) starts the selection again. **Stop** (square)
+  returns to zero. The slider shows playback time, including the short margins
+  around speech and the gap in sequential comparisons. Speaking time measures
+  just the span from the first detected sound to the last.
+- Space plays, pauses or resumes. With the slider focused, the left and right
+  arrows move 0.05 seconds or 0.01 seconds with Shift. Home and End jump to
+  the beginning and end. Away from the slider, the arrows change sentences.
+- R starts or stops recording, P plays both clips in sequence, T plays them
+  together and Escape stops playback or discards a take in progress.
 
 ## Run locally
 

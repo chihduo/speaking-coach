@@ -138,7 +138,7 @@ export function Dialog(props: DialogProps) {
           <>
             <p>
               <b>1. Listen.</b> Pick a sentence, voice and speed. Play the AI example as often as
-              you like.
+              you like. Drag the slider below the chart to start at a word you want to practice.
             </p>
             <p>
               <b>2. Repeat.</b> Press Record, speak the line, then press Stop. If you see Upload,
@@ -152,9 +152,14 @@ export function Dialog(props: DialogProps) {
               Gaps mean no reliable pitch was detected.
             </p>
             <p>
+              Choose <b>Reference</b> or <b>My take</b> in the player. Press <b>Pause</b> to hold
+              your place and <b>Resume</b> to continue. The circular arrow replays from the start.
+              The square stops playback and returns the slider to zero.
+            </p>
+            <p>
               Use <b>Play both</b> to hear the clips in sequence or <b>Play together</b> to hear
-              them simultaneously. The two cursors follow each voice at its own pace. The coach
-              compares delivery. It doesn’t check the words or grade your accent.
+              them simultaneously. The slider controls both voices. The coach compares delivery. It
+              doesn’t check the words or grade your accent.
             </p>
             <p className="notice">
               Audio and text go to the computer hosting this app for local processing. No paid
@@ -164,12 +169,13 @@ export function Dialog(props: DialogProps) {
         ) : panel === 'keys' ? (
           <div className="keys">
             {Object.entries({
-              Space: 'Listen or stop playback',
+              Space: 'Play, pause or resume',
               R: 'Record or stop recording',
               P: 'Play both clips in sequence',
               T: 'Play both clips together',
-              '← →': 'Previous or next sentence',
-              Esc: 'Discard recording or close dialog',
+              '← →': 'Change sentences or seek 0.05 s on the slider',
+              'Shift + ← →': 'Seek 0.01 s on the slider',
+              Esc: 'Stop playback, discard recording or close dialog',
             }).map(([key, label]) => (
               <div key={key}>
                 <span>{label}</span>

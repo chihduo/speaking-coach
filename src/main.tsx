@@ -90,7 +90,7 @@ function Studio({ settings }: { settings: Settings }) {
   const { index, lines, take, mode, loading, busy, voice, speed } = p
   const current = lines[index]
   const selected = settings.voices.find((v) => v.id === voice)!
-  const isPlaying = p.playhead?.mode === 'reference'
+  const isPlaying = p.player.playing && p.player.mode === 'reference'
   const canRecord =
     window.isSecureContext &&
     !!navigator.mediaDevices?.getUserMedia &&
@@ -98,8 +98,18 @@ function Studio({ settings }: { settings: Settings }) {
   const actions = useRef(p)
   actions.current = p
   useEffect(() => {
+    // Chrome makes a clicked button :focus-visible on the next keydown.
+    // Remember keyboard focus early so Space after a click controls the player.
+    let keyboardButton: EventTarget | null = null
+    function focusChanged(e: FocusEvent) {
+      keyboardButton =
+        e.target instanceof HTMLButtonElement && e.target.matches(':focus-visible')
+          ? e.target
+          : null
+    }
     function shortcuts(e: KeyboardEvent) {
       if (
+        e.defaultPrevented ||
         e.metaKey ||
         e.ctrlKey ||
         e.altKey ||
@@ -110,7 +120,8 @@ function Studio({ settings }: { settings: Settings }) {
         return
       const app = actions.current
       if (e.code === 'Escape') {
-        app.cancel()
+        if (app.busy || app.error) app.cancel()
+        else app.player.stop()
         return
       }
       if (e.code === 'KeyR' && canRecord) {
@@ -124,19 +135,24 @@ function Studio({ settings }: { settings: Settings }) {
       if (e.code === 'ArrowLeft' && app.index > 0) app.change({ index: app.index - 1 })
       if (
         e.code === 'Space' &&
-        !(e.target instanceof HTMLButtonElement && e.target.matches(':focus-visible'))
+        e.target !== keyboardButton &&
+        !(e.target instanceof HTMLElement && e.target.tagName === 'SUMMARY')
       ) {
         e.preventDefault()
-        void app.play('reference')
+        void app.player.toggle()
       }
-      if (e.code === 'KeyP' && app.take) void app.play('both')
-      if (e.code === 'KeyT' && app.take) void app.play('together')
+      if (e.code === 'KeyP' && app.take) app.player.play('both')
+      if (e.code === 'KeyT' && app.take) app.player.play('together')
     }
+    window.addEventListener('focusin', focusChanged)
     window.addEventListener('keydown', shortcuts)
-    return () => window.removeEventListener('keydown', shortcuts)
+    return () => {
+      window.removeEventListener('focusin', focusChanged)
+      window.removeEventListener('keydown', shortcuts)
+    }
   }, [panel, canRecord])
   function show(which: Panel) {
-    p.stopPlayback()
+    p.player.pause()
     setPanel(which)
   }
   function choose(next: { voice: string } | { speed: number }) {
@@ -262,7 +278,7 @@ function Studio({ settings }: { settings: Settings }) {
                       <button
                         className="outline"
                         disabled={!p.clip}
-                        onClick={() => p.play('reference')}
+                        onClick={() => p.player.play('reference')}
                       >
                         {loading ? (
                           <LoaderCircle className="spin" size={17} />

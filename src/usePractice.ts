@@ -9,11 +9,9 @@ import {
   type Settings,
   type Take,
 } from './session'
+import { usePlayback } from './usePlayback'
 
 type Mode = 'idle' | 'requesting' | 'recording' | 'analyzing'
-type Part = 'reference' | 'take'
-type Playback = Part | 'both' | 'together' | 'endings'
-type Playhead = { mode: Playback; positions: Partial<Record<Part, number>> }
 
 export function usePractice(settings: Settings) {
   const [lines, setLines] = useState(starter)
@@ -24,26 +22,20 @@ export function usePractice(settings: Settings) {
   const [takes, setTakes] = useState<Map<number, Take>>(new Map())
   const take = takes.get(index)
   const [mode, setMode] = useState<Mode>('idle')
-  const [playhead, setPlayhead] = useState<Playhead>()
   const [meter, setMeter] = useState({ rms: 0, time: 0 })
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
   const [loading, setLoading] = useState(true)
   const refs = useMemo(() => new References(lines, voice, speed), [lines, voice, speed])
   const active = useRef(new AbortController())
-  const playback = useRef<AbortController | undefined>(undefined)
   const mic = useRef<Recording | undefined>(undefined)
   const timeout = useRef<number | undefined>(undefined)
   const busy = mode !== 'idle'
 
-  function stopPlayback() {
-    playback.current?.abort()
-    playback.current = undefined
-    setPlayhead(undefined)
-  }
+  const player = usePlayback(clip, take, busy, setError)
 
   function cancel() {
-    stopPlayback()
+    player.reset()
     window.clearTimeout(timeout.current)
     active.current.abort()
     active.current = new AbortController()
@@ -79,7 +71,7 @@ export function usePractice(settings: Settings) {
   useEffect(() => {
     const leave = () => {
       if (mic.current || mode === 'requesting') cancel()
-      else stopPlayback()
+      else player.pause()
     }
     window.addEventListener('pagehide', leave)
     const hidden = () => {
@@ -95,7 +87,6 @@ export function usePractice(settings: Settings) {
     () => () => {
       window.clearTimeout(timeout.current)
       active.current.abort()
-      playback.current?.abort()
     },
     [],
   )
@@ -110,94 +101,6 @@ export function usePractice(settings: Settings) {
     if (next.voice) setVoice(next.voice)
     if (next.lines || next.voice || next.speed) setTakes(new Map())
     setReload((x) => x + 1)
-  }
-
-  async function play(mode: Playback) {
-    if (busy || !clip || (mode !== 'reference' && !take)) return
-    stopPlayback()
-    if (playhead?.mode === mode) return
-    const ctl = new AbortController()
-    playback.current = ctl
-    try {
-      const ctx = await audio()
-      const reference = mode !== 'take' && (await ctx.decodeAudioData(clip.audio.slice(0)))
-      if (ctl.signal.aborted) return
-
-      const together = mode === 'together'
-      // Leave room for soft consonants. Simultaneous playback needs equal lead-ins.
-      const preRoll = 0.05
-      const lead = together
-        ? Math.min(preRoll, clip.profile.start, take?.profile.start ?? 0)
-        : preRoll
-      const tracks: {
-        part: Part
-        source: AudioBufferSourceNode
-        profile: Clip['profile']
-        delay: number
-        offset: number
-        length: number
-      }[] = []
-      const output = ctx.createGain()
-      output.gain.value = together ? 0.5 : 1
-      output.connect(ctx.destination)
-      let frame = 0
-      ctl.signal.addEventListener('abort', () => {
-        cancelAnimationFrame(frame)
-        output.disconnect()
-        for (const { source } of tracks) {
-          source.onended = null
-          source.stop()
-          source.disconnect()
-        }
-      })
-
-      function enqueue(part: Part, buffer: AudioBuffer, profile: Clip['profile']) {
-        // Play one continuous range of the original buffer so pauses and pitch timing stay intact.
-        let offset = 0
-        let end = buffer.duration
-        if (part === 'take' || together || mode === 'endings') {
-          offset = Math.max(0, profile.start - lead)
-          end = Math.min(end, profile.start + profile.summary.duration + 0.1)
-          if (mode === 'endings') offset = Math.max(offset, end - 1.1)
-        }
-        const length = end - offset
-        const delay = !together && tracks.length ? tracks[0].length + 0.3 : 0
-        const source = ctx.createBufferSource()
-        source.buffer = buffer
-        source.connect(output)
-        tracks.push({ part, source, profile, delay, offset, length })
-      }
-      if (reference) enqueue('reference', reference, clip.profile)
-      if (mode !== 'reference' && take) enqueue('take', take.buffer, take.profile)
-
-      // Schedule both sources on one audio clock. Either voice may finish first.
-      const start = ctx.currentTime + 0.025
-      let remaining = tracks.length
-      for (const { source, delay, offset, length } of tracks) {
-        source.onended = () => {
-          if (--remaining === 0 && !ctl.signal.aborted) stopPlayback()
-        }
-        source.start(start + delay, offset, length)
-      }
-      function tick() {
-        const time = Math.max(0, ctx.currentTime - start)
-        const positions: Playhead['positions'] = {}
-        for (const { part, profile, delay, offset, length } of tracks) {
-          const elapsed = time - delay
-          if (elapsed < 0 || elapsed > length) continue
-          const fraction = (offset + elapsed - profile.start) / profile.summary.duration
-          positions[part] = Math.min(1, Math.max(0, fraction))
-        }
-        setPlayhead({ mode, positions })
-        frame = requestAnimationFrame(tick)
-      }
-      tick()
-    } catch (e) {
-      if (!ctl.signal.aborted) {
-        stopPlayback()
-        setError(audioError(e))
-      }
-    }
   }
 
   async function analyze(input: Promise<AudioBuffer>) {
@@ -280,12 +183,10 @@ export function usePractice(settings: Settings) {
     mode,
     busy,
     meter,
-    playhead,
+    player,
     error,
     loading,
-    stopPlayback,
     change,
-    play,
     cancel,
     upload,
     toggleRecording,

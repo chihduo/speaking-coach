@@ -11,6 +11,7 @@ import {
   Square,
   TriangleAlert,
 } from 'lucide-react'
+import { PlaybackControls } from './Playback'
 import type { Profile } from './session'
 import type { Practice } from './usePractice'
 
@@ -93,7 +94,7 @@ function Graph({ p }: { p: Practice }) {
             <path key={i} d={d} className="curve" stroke="#ee8055" />
           ))}
         </svg>
-        {Object.entries(p.playhead?.positions ?? {}).map(([part, position]) => (
+        {Object.entries(p.player.positions).map(([part, position]) => (
           <i key={part} className={'cursor ' + part} style={{ left: position * 100 + '%' }} />
         ))}
         <div className="axis">
@@ -149,7 +150,7 @@ const replayOptions = [
 ] as const
 
 export function Pitch({ p, help, upload }: { p: Practice; help: () => void; upload: () => void }) {
-  const { take, clip, error, mode, playhead } = p
+  const { take, clip, error, mode, player } = p
   const ref = clip?.profile.summary
   const self = take?.profile.summary
   return (
@@ -178,6 +179,7 @@ export function Pitch({ p, help, upload }: { p: Practice; help: () => void; uplo
           {p.loading ? 'Preparing your reference…' : 'No audio available'}
         </div>
       )}
+      {clip && <PlaybackControls p={p} />}
       {take && ref && self && (
         <div className="review">
           <div className="durations">
@@ -190,12 +192,12 @@ export function Pitch({ p, help, upload }: { p: Practice; help: () => void; uplo
           </div>
           <div className="replay">
             {replayOptions.map(({ mode, label, stop, description, icon: Icon }) => {
-              const playing = playhead?.mode === mode
+              const playing = player.playing && player.mode === mode
               return (
                 <button
                   key={mode}
                   disabled={p.busy}
-                  onClick={() => p.play(mode)}
+                  onClick={() => player.play(mode)}
                   title={playing ? 'Stop playback' : description}
                 >
                   {playing ? <Square size={15} fill="currentColor" /> : <Icon size={16} />}

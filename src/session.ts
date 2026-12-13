@@ -2,9 +2,9 @@ export type Voice = { id: string; name: string; locale: string }
 export type Settings = { voices: Voice[]; voice: string; speed: number }
 export type Summary = { duration: number; pause: number; spread: number; ending: number | null }
 export type Profile = { start: number; summary: Summary; points: [number, number][] }
-export type Clip = { audio: ArrayBuffer; profile: Profile }
+export type Clip = { buffer: AudioBuffer; profile: Profile }
 export type Cue = { title: string; text: string; focus: string; progress: string | null }
-export type Take = { buffer: AudioBuffer; profile: Profile; cue: Cue }
+export type Take = Clip & { cue: Cue }
 export type Result = { profile: Profile; cue: Cue }
 export const starter = [
   'Let’s take the scenic route home.',
@@ -80,10 +80,12 @@ export class References {
       },
       this.abort.signal,
     )
-      .then(({ profile, audio }) => ({
-        profile,
-        audio: Uint8Array.from(atob(audio), (x) => x.charCodeAt(0)).buffer,
-      }))
+      .then(async ({ profile, audio }) => {
+        // Decode once so the full timeline is available before the first user gesture.
+        const bytes = Uint8Array.from(atob(audio), (x) => x.charCodeAt(0))
+        const decoder = new OfflineAudioContext(1, 1, 24000)
+        return { profile, buffer: await decoder.decodeAudioData(bytes.buffer) }
+      })
       .catch((error) => {
         this.clips.delete(index)
         throw error
