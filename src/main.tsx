@@ -24,6 +24,7 @@ import {
 import { Dialog, type Panel } from './Dialogs'
 import { Landscape } from './Landscape'
 import { Pitch } from './Pitch'
+import { PracticeSentence, WordFeedback } from './Pronunciation'
 import { usePractice, type Practice } from './usePractice'
 import { api, logo, standalone, starter, type Settings } from './session'
 import './studio.css'
@@ -218,7 +219,7 @@ function Studio({ settings }: { settings: Settings }) {
                   <p
                     className={current.length > 108 ? 'long' : current.length > 53 ? 'medium' : ''}
                   >
-                    {current}
+                    <PracticeSentence p={p} />
                   </p>
                 </div>
                 <button
@@ -317,6 +318,7 @@ function Studio({ settings }: { settings: Settings }) {
                   </select>
                 </label>
               </div>
+              {take && !p.error && !p.busy && <WordFeedback p={p} />}
             </section>
             {!canRecord && (
               <div className="access">

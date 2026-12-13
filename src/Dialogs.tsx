@@ -158,8 +158,13 @@ export function Dialog(props: DialogProps) {
             </p>
             <p>
               Use <b>Play both</b> to hear the clips in sequence or <b>Play together</b> to hear
-              them simultaneously. The slider controls both voices. The coach compares delivery. It
-              doesn’t check the words or grade your accent.
+              them simultaneously. The slider controls both voices.
+            </p>
+            <p>
+              <b>4. Practice a word.</b> With a US voice, look for a highlighted word or choose one
+              yourself. <b>Compare word</b> plays the example first, then your voice. Try the sound
+              cue and record the whole sentence again. Grades are estimates. A sound cue is a
+              practice suggestion, and natural accents can vary.
             </p>
             <p className="notice">
               Audio and text go to the computer hosting this app for local processing. No paid

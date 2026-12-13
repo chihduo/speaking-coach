@@ -8,7 +8,7 @@ save_recordings = false
 voice = "kokoro-onnx"
 acoustics = "praat"
 transcription = "off"  # Planned for milestone 3
-pronunciation = "off"
+pronunciation = "pronunciada"  # Set to "off" for pitch and timing only
 coach = "rules"
 
 # Applies to all providers during practice, including any future cloud free tiers.

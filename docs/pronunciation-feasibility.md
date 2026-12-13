@@ -1,8 +1,44 @@
 # English pronunciation feedback in Speaking Coach
 
-Feasibility study, 13 December 2026. The live app was unchanged.
+The original feasibility study and the later word selection comparison used
+the same test corpus. The studio now uses the grade approach described below.
 
-## Recommendation
+## Word grades in the studio
+
+For US voices, the studio ranks eligible words by Pronunciada 1.3.1’s
+unrounded `WordResult.score`. Multiplying by ten puts the estimate on the
+expert rating scale. A grade below 6.8 triggers at most one suggestion.
+A learner can still select any scored word. The sound cue uses the lowest
+scored target phone with a general listening tip as a fallback. Playback uses
+separate reference and take timings with 45 ms of padding on each side.
+
+In the follow-up comparison, 14,227 words in 2,240 recordings from the
+[SpeechOcean762 test split](https://huggingface.co/datasets/mispeech/speechocean762/tree/06385584fad212b26134c656fdd3ccf9f093f33e/data)
+were eligible for both Pronunciada and OpenPronounce distilled. Exclusions
+covered mismatched word sequences, retry or alignment warnings, omissions
+and guessed words from either model. There were 837 expert ratings of 1–6.
+
+For each recording, choose the lowest eligible word under each measure.
+Sort those candidates from lowest to highest, then count matches with expert
+ratings of 1–6 at equal suggestion counts.
+
+| Ranking measure | Matches among 200 | Matches among 400 |
+| --- | ---: | ---: |
+| Pronunciada pass probability (`prob`) | 120 (60%) | 199 (49.8%) |
+| Pronunciada word grade (`score`) | 151 (75.5%) | 240 (60%) |
+
+The 6.8 cutoff produced those 200 grade suggestions on the shared set.
+It was chosen after seeing the results. Live precision can differ, especially
+with different speakers or recording conditions. The app only runs Pronunciada.
+It also skips unreliable word timings and withholds tips if less than half the
+words are usable or, with at least three usable words, a majority score below
+6. These checks help when the learner speaks a different sentence. The study
+assessed word selection. The accuracy and usefulness of individual sound
+cues still need evaluation with learners.
+
+## Original feasibility study, 13 December 2026
+
+### Recommendation
 
 Start with an optional **Practice this word** action for US English. Let the
 learner pick a word or accept one suggested by the coach. Play the same short
@@ -16,7 +52,7 @@ lightly between your front teeth. Let air flow gently without using your voice.
 Try ‘think’, then ‘I think so’.” This teaches the target without asserting
 which sound the learner produced. See [BBC Learning English on /θ/](https://downloads.bbc.co.uk/learningenglish/features/the_pronunciation_lounge/pron_lounge_episode__13_transcript.pdf).
 
-## Local experiment
+### Local experiment
 
 I tested [Pronunciada 1.3.1](https://pypi.org/project/pronunciada/1.3.1/) in
 a temporary environment on the coach host. It takes the sentence and the
@@ -25,7 +61,7 @@ The [English dictionary](https://github.com/moglearn/pronunciada/blob/main/pronu
 targets US English. Validate British English separately before offering
 automatic corrections for the UK voices.
 
-### How reliable would a suggested word be?
+#### How reliable would a suggested word be?
 
 I scored the full [SpeechOcean762 test split](https://huggingface.co/datasets/mispeech/speechocean762/tree/06385584fad212b26134c656fdd3ccf9f093f33e/data)
 from Zhang et al. It has 2,500 recordings from 125 speakers. Five experts
@@ -58,7 +94,7 @@ issues, with 579 suggestions. These figures measure word selection. They
 cannot establish whether the coach identified the exact sound or gave a
 useful correction.
 
-### Can it distinguish two sounds?
+#### Can it distinguish two sounds?
 
 I synthesized “Please say the word ___ again” at normal speed with all five
 Kokoro voices. For each pair I scored both versions against the first word.
@@ -104,10 +140,10 @@ Use `audio["retry_recommended"]`, `word.omitted` and `word.prob` for selection.
 For **think**, call `result.contrast(word_index, 0, against="s")` when
 the target starts with /θ/. A value of `prob` below 0.5 favors /s/.
 
-## How it fits this project
+## Original integration notes
 
 - Add the sentence and voice ID to the take analysis when pronunciation is
-  enabled. The current request has audio and pitch summaries only. Match the
+  enabled. The original request had audio and pitch summaries only. Match the
   selected voice to its locale. Keep the provider optional, provision the
   model at setup, disable cross-session caching and keep takes in memory.
 - Prepare [word replay ranges](https://github.com/moglearn/pronunciada/blob/main/docs/TIMINGS.md)

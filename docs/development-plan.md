@@ -1,6 +1,6 @@
 # Development plan
 
-**Prototype status.** Milestones 1 and 2 are implemented. The [practice guide](../README.md) covers the local app and [private access](private-access.md) covers remote use. Word alignment and hosted services remain future work.
+**Prototype status.** Milestones 1 and 2 are implemented. The [practice guide](../README.md) covers the local app and [private access](private-access.md) covers remote use. Milestone 3 includes US English word grades, sound cues and aligned replay. Further human evaluation and hosted services remain future work.
 
 Build a personal English shadowing coach. The first release answers one question
 after each take. **What can I change when I say that sentence again?**
@@ -87,12 +87,13 @@ navigation, progress, and automatic preparation of the next reference.
 
 ### 3. Give word-specific feedback
 
-Run local Whisper on both clips, match recognized words to the script, and
-use estimated word times for phrase replay. Compare relative pitch, duration,
-and energy as clues to emphasis. Track recurring differences within the session.
+Use local Pronunciada to align the script to both clips for US English.
+Rank eligible words by estimated grade and suggest at most one word.
+Let the learner choose another word, hear both versions, try an articulation
+cue and compare the next grade. Transcription remains optional future work.
 
 - Compare timing estimates against a small set of manually marked recordings
-  from different speakers. Calibrate thresholds before enabling word-level cues.
+  from different speakers. Validate the initial 6.8 cutoff on fresh recordings.
 - Test repeated, skipped, and substituted words. Fall back to phrase-level
   guidance when the match is ambiguous. A transcript mismatch alone cannot
   establish a pronunciation error.

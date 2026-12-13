@@ -19,7 +19,12 @@ record yourself, and try a specific change in the next take.
    the last second of each clip. Expand **Timing and pitch details** for the
    numbers. **Retry** compares your delivery with the same reference again.
    The script list marks completed sentences.
-4. Press **Clear session** to discard the current script and recordings.
+4. For US voices (Bella, Michael and Heart), look for **Pronunciation** under
+   the recording controls. The coach may highlight one word. Pick any underlined
+   word or use the menu to see its estimated grade and a sound to practice.
+   **Compare word** plays the reference word, then your version. Say the full
+   sentence again with **Retry** to compare grades for the same word.
+5. Press **Clear session** to discard the current script and recordings.
    Reloading also clears the session. Switching voice or speed starts a new
    comparison and asks before discarding existing takes.
 
@@ -27,7 +32,8 @@ record yourself, and try a specific change in the next take.
 
 The player below the pitch chart starts on **Reference**. After a recording,
 use its source menu to choose **My take**, **In sequence**, **Together** or
-**Endings**. The one-click listening buttons also select the source.
+**Endings**. **Word pair** is available when a selected word has matching
+times in both clips. The one-click listening buttons also select the source.
 The slider shows the reference in teal and your take in orange. The bars
 appear side by side in sequence and stack when both voices play together.
 
@@ -47,8 +53,9 @@ appear side by side in sequence and stack when both voices play together.
 ## Run locally
 
 Tested with Python 3.12, Node 22.23, npm 12, and Chrome on Linux. A CPU is
-sufficient. Initial setup needs internet access for packages and about 354 MB
-of model files. No cloud account or API key is needed.
+sufficient. Initial setup needs internet access for packages and about 406 MB
+of model files. The first pronunciation run prepares another 52 MB locally.
+No cloud account or API key is needed.
 
 ```sh
 python3 -m venv .venv
@@ -66,9 +73,11 @@ on another computer, see [Tailscale access](docs/private-access.md).
 ### Audio and privacy
 
 The browser holds the latest successful take per sentence. It sends the current
-and upcoming sentences to the host for synthesis and sends a mono recording
-after each take for analysis. The host processes these in memory and has no
-practice database. No third-party service receives the recordings or scripts.
+and upcoming sentences to the host for synthesis. After each take it sends a
+mono recording and, with pronunciation enabled, the selected sentence, voice
+and speed. The browser retains the preceding word grades to show changes.
+The host processes these in memory and has no practice database. No third-party
+service receives the recordings or scripts.
 On a remote connection, the host and the device running the browser are separate
 computers. A file selected for upload stays on its original device.
 
@@ -77,15 +86,34 @@ graph shows changes relative to each speaker's median pitch and scales the
 horizontal axis to fit each clip. Use the duration readout to compare real
 seconds. Gaps indicate no reliable pitch. The cue compares pitch range,
 ending movement, pace and pauses. A different delivery can still be natural
-English. This version cannot check the spoken words, identify phoneme errors
-or evaluate intent. Treat its suggestions as practice cues.
+English.
+
+### Pronunciation
+
+[Pronunciada 1.3.1](https://pypi.org/project/pronunciada/1.3.1/) matches
+the known US English script to each recording. It ranks words by the model’s
+continuous word grade (`WordResult.score`), displayed on a 0–10 scale. The
+pass probability (`prob`) is excluded from the ranking. A grade below 6.8
+can trigger one suggestion per sentence. The coach skips uncertain matches,
+omissions and guessed pronunciations. It also withholds word feedback if
+the recording appears unrelated to the script.
+
+The sound tip describes how to practice one target sound. Accents, reductions,
+noise and alignment errors can affect both grades and word boundaries.
+The model cannot establish exactly what you said. See the [word selection
+experiment](docs/pronunciation-feasibility.md#word-grades-in-the-studio).
+
+UK voices and sessions without the word model keep pitch and timing feedback.
+For pitch and timing only, set `pronunciation = "off"` under `[providers]`
+in `config/local.toml` and restart. When upgrading a private configuration
+with the old default, set `pronunciation = "pronunciada"` to enable word feedback.
 
 ### Development
 
 - [Development plan](docs/development-plan.md) describes the milestones and acceptance checks.
 - [Provider options](docs/provider-options.md) covers the local tools, alternatives and integration boundaries.
 - [Local settings](config/local.example.toml) are active by default. Copy to `config/local.toml` for private overrides. The prototype rejects cloud providers and persistent recording.
-- [Model setup](coach/models.py) pins the [Kokoro v1.0 model and voices](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0) by SHA-256. Run the setup command again to repair an invalid download. [Kokoro weights](https://huggingface.co/hexgrad/Kokoro-82M) use Apache 2.0. Runtime components include kokoro-onnx (MIT), phonemizer (GPLv3), eSpeak NG and Praat through Parselmouth (GPLv3). Review the individual components before redistributing a bundle.
+- [Model setup](coach/models.py) pins the [Kokoro v1.0 model and voices](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0) and [Pronunciada Q4 model](https://huggingface.co/kimitonatsu/pronunciada/tree/5859863ba5b627e5690c5ac707be723af2ea2f7f/zipa-small-crctc-500k) by SHA-256. Run the setup command again to repair an invalid download. [Kokoro weights](https://huggingface.co/hexgrad/Kokoro-82M) use Apache 2.0. Runtime components include kokoro-onnx (MIT), phonemizer (GPLv3), eSpeak NG and Praat through Parselmouth (GPLv3). Review the individual components before redistributing a bundle.
 
 ### Verification
 
@@ -96,14 +124,17 @@ npm test
 ```
 
 The Python tests use synthetic signals and a test voice. The browser tests
-need the local model and Chrome. They run their own server on loopback port
-8766 and feed generated audio into a simulated microphone.
+need the local models, the default pronunciation setting and Chrome. They run
+their own server on loopback port 8766 and feed generated audio into a
+simulated microphone.
 
 With the normal server running on port 8765, run `node tools/benchmark.mjs`
 for the local app or `node tools/benchmark.mjs --desktop` for the downloaded
 client. The benchmark makes 30 simulated takes, blocks external browser
-requests, and measures from Stop to the rendered cue. A local run on an AMD
-Ryzen 9 9950X3D with a 4.3-second clip in the downloaded client measured
-89 ms median and 93 ms at the 95th percentile. Remote latency depends on the
-connection. This test measures responsiveness. It does not establish coaching
-accuracy for human speakers.
+requests and measures from Stop to the rendered cue. It counts the takes with
+selectable words. On an AMD Ryzen 9 9950X3D, the local Chrome app with
+Pronunciada returned word feedback for all 30 takes of a 4.3-second synthetic
+clip. Feedback took about 320 ms at the median and 328 ms at the 95th
+percentile. Reference synthesis and analysis took 553 ms separately.
+Remote latency depends on the connection. Assessing accuracy for human
+speakers requires a separate evaluation.

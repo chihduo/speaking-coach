@@ -9,6 +9,7 @@ const labels: Record<Playback, string> = {
   both: 'In sequence',
   together: 'Together',
   endings: 'Endings',
+  word: 'Word pair',
 }
 
 export function PlaybackControls({ p }: { p: Practice }) {
@@ -32,11 +33,13 @@ export function PlaybackControls({ p }: { p: Practice }) {
               disabled={disabled}
               onChange={(e) => player.select(e.target.value as Playback)}
             >
-              {Object.entries(labels).map(([id, label]) => (
-                <option key={id} value={id}>
-                  {label}
-                </option>
-              ))}
+              {Object.entries(labels)
+                .filter(([id]) => id !== 'word' || p.canCompareWord)
+                .map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
             </select>
           </>
         )}

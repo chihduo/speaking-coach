@@ -4,6 +4,7 @@ import base64
 import binascii
 import io
 import ipaddress
+import logging
 import os
 import secrets
 import wave
@@ -20,6 +21,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .analysis import BadTake, Summary
 from .desktop import portable_html
 from .models import ROOT
+from .pronunciation import Review
 from .providers import Providers, build_providers
 
 
@@ -40,6 +42,7 @@ class Attempt(BaseModel):
     pcm: str = Field(min_length=1, max_length=1_920_000)
     reference: Summary
     previous: Summary | None = None
+    sentence: Sentence | None = None
 
 
 def wav_data(audio: np.ndarray, rate: int) -> str:
@@ -103,12 +106,17 @@ def create_app(providers: Providers | None = None):
         }:
             return JSONResponse({"detail": "Open the coach directly."}, status_code=403)
         if request.method == "POST":
-            if request.headers.get("content-type", "").split(";")[0] != "application/json":
+            if (
+                request.headers.get("content-type", "").split(";")[0]
+                != "application/json"
+            ):
                 return JSONResponse({"detail": "Use a JSON request."}, status_code=415)
             length = request.headers.get("content-length", "")
             limit = 2_000_000 if request.url.path == "/api/take" else 4096
             if not length.isdecimal() or len(length) > 9 or int(length) > limit:
-                return JSONResponse({"detail": "Try a shorter clip or sentence."}, status_code=413)
+                return JSONResponse(
+                    {"detail": "Try a shorter clip or sentence."}, status_code=413
+                )
         response = await call_next(request)
         if desktop:
             response.headers["Access-Control-Allow-Origin"] = "*"
@@ -127,7 +135,8 @@ def create_app(providers: Providers | None = None):
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request, exc):
         return JSONResponse(
-            {"detail": "Check the sentence length and recording settings."}, status_code=422
+            {"detail": "Check the sentence length and recording settings."},
+            status_code=422,
         )
 
     @app.get("/api/settings")
@@ -137,6 +146,9 @@ def create_app(providers: Providers | None = None):
             "voices": services.voice.voices,
             "voice": services.default_voice,
             "speed": services.speed,
+            "pronunciation": bool(
+                services.pronunciation or services.pronunciation_unavailable
+            ),
         }
 
     @app.post("/api/reference")
@@ -153,7 +165,17 @@ def create_app(providers: Providers | None = None):
                 422,
                 "Couldn’t generate a clear example. Try a longer English phrase or another voice.",
             ) from None
-        return {"audio": wav_data(samples, rate), "profile": profile}
+        response = {"audio": wav_data(samples, rate), "profile": profile}
+        provider = services.pronunciation
+        if provider and voice.locale in provider.locales:
+            try:
+                response["words"] = provider.align(samples, rate, sentence.text)
+            except Exception:  # noqa: BLE001 - optional provider failures must preserve pitch
+                # Never write text, samples or provider exception details to logs.
+                logging.getLogger(__name__).warning(
+                    "Word timing unavailable for this reference."
+                )
+        return response
 
     @app.post("/api/take")
     def assess(attempt: Attempt):
@@ -162,13 +184,39 @@ def create_app(providers: Providers | None = None):
             raw = base64.b64decode(attempt.pcm, validate=True)
             samples = np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768
         except (binascii.Error, ValueError):
-            raise HTTPException(422, "Invalid audio. Please record another take.") from None
+            raise HTTPException(
+                422, "Invalid audio. Please record another take."
+            ) from None
         try:
             profile = services.acoustics.analyze(samples, 16000)
         except BadTake as issue:
             raise HTTPException(422, str(issue)) from None
-        cue = services.coach.explain(attempt.reference, profile.summary, attempt.previous)
-        return {"profile": profile, "cue": cue}
+        cue = services.coach.explain(
+            attempt.reference, profile.summary, attempt.previous
+        )
+        response = {"profile": profile, "cue": cue}
+        sentence, provider = attempt.sentence, services.pronunciation
+        if sentence and services.pronunciation_unavailable:
+            response["pronunciation"] = Review("unavailable")
+        elif sentence and provider:
+            voice = next(
+                (v for v in services.voice.voices if v.id == sentence.voice), None
+            )
+            if not voice:
+                raise HTTPException(422, "Select an available voice.")
+            if voice.locale not in provider.locales:
+                response["pronunciation"] = Review("unsupported")
+            else:
+                try:
+                    response["pronunciation"] = provider.assess(
+                        samples, 16000, sentence.text
+                    )
+                except Exception:  # noqa: BLE001 - preserve the take on any provider failure
+                    logging.getLogger(__name__).warning(
+                        "Word analysis unavailable for this take."
+                    )
+                    response["pronunciation"] = Review("unavailable")
+        return response
 
     app.mount("/", StaticFiles(directory=ROOT / "dist", html=True, check_dir=False))
     return app

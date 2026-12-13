@@ -78,3 +78,60 @@ def test_provider_and_input_boundaries():
             ).status_code == 400
 
     asyncio.run(check())
+
+
+def test_optional_word_provider(monkeypatch, caplog):
+    from coach.providers import LOCAL
+
+    cfg = tomllib.loads((ROOT / "config/local.example.toml").read_text())
+    monkeypatch.setitem(LOCAL["voice"], "kokoro-onnx", ToneVoice)
+
+    class Unavailable:
+        locales = ("en-US",)
+
+        def align(self, samples, rate, text):
+            raise ValueError(text)
+
+        def assess(self, samples, rate, text):
+            raise RuntimeError(text)
+
+    def missing_model():
+        raise RuntimeError("missing model")
+
+    monkeypatch.setitem(LOCAL["pronunciation"], "pronunciada", missing_model)
+    providers = build_providers(cfg)
+    assert providers.pronunciation is None and providers.pronunciation_unavailable
+    monkeypatch.setitem(LOCAL["pronunciation"], "pronunciada", Unavailable)
+
+    async def check():
+        app = create_app(build_providers(cfg))
+        transport = httpx.ASGITransport(app=app)
+        async with (
+            app.router.lifespan_context(app),
+            httpx.AsyncClient(
+                transport=transport, base_url="http://127.0.0.1:8765"
+            ) as client,
+        ):
+            assert (await client.get("/api/settings")).json()["pronunciation"]
+            sentence = {"text": "Private practice.", "voice": "test", "speed": 1}
+            data = (await client.post("/api/reference", json=sentence)).json()
+            assert "words" not in data
+            attempt = {
+                "sentence": sentence,
+                "reference": data["profile"]["summary"],
+                "pcm": base64.b64encode(base64.b64decode(data["audio"])[44:]).decode(),
+            }
+            result = (await client.post("/api/take", json=attempt)).json()
+            assert result["cue"]["focus"] == "match"
+            assert result["pronunciation"]["status"] == "unavailable"
+            assert sentence["text"] not in caplog.text
+            attempt["sentence"]["voice"] = "unknown"
+            assert (await client.post("/api/take", json=attempt)).status_code == 422
+
+    asyncio.run(check())
+    cfg["providers"]["pronunciation"] = "off"
+    providers = build_providers(cfg)
+    assert providers.pronunciation is None and not providers.pronunciation_unavailable
+    cfg["providers"]["pronunciation"] = "unknown"
+    with pytest.raises(ValueError):
+        build_providers(cfg)

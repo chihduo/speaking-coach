@@ -32,7 +32,26 @@ export function usePractice(settings: Settings) {
   const timeout = useRef<number | undefined>(undefined)
   const busy = mode !== 'idle'
 
-  const player = usePlayback(clip, take, busy, setError)
+  const [selectedWord, setSelectedWord] = useState<number>()
+  const review = take?.pronunciation
+  const wordIndex = selectedWord ?? review?.focus ?? undefined
+  const word = wordIndex === undefined ? undefined : review?.words?.[wordIndex]
+  // Use positions, not a text lookup. A sentence can contain the same word twice.
+  const spans = clip?.words
+  const words = review?.words
+  const wordPair = useMemo(() => {
+    if (wordIndex === undefined || !word || !words || !spans || words.length !== spans.length)
+      return
+    const reference = spans[wordIndex]
+    if (!reference || words.some((w, i) => w && spans[i] && w.text !== spans[i]?.text)) return
+    return { reference, take: word }
+  }, [wordIndex, word, spans, words])
+  const player = usePlayback(clip, take, busy, setError, wordPair)
+
+  function chooseWord(index: number) {
+    player.reset()
+    setSelectedWord(index)
+  }
 
   function cancel() {
     player.reset()
@@ -93,6 +112,7 @@ export function usePractice(settings: Settings) {
 
   function change(next: { index?: number; lines?: string[]; speed?: number; voice?: string }) {
     cancel()
+    setSelectedWord(undefined)
     setClip(undefined)
     setLoading(true)
     if (next.index !== undefined) setIndex(next.index)
@@ -116,10 +136,27 @@ export function usePractice(settings: Settings) {
       const pcm = await encode(buffer)
       const result = await api<Result>(
         'take',
-        { pcm, reference: clip.profile.summary, previous: take?.profile.summary },
+        {
+          pcm,
+          reference: clip.profile.summary,
+          previous: take?.profile.summary,
+          sentence: settings.pronunciation ? { text: lines[index], voice, speed } : undefined,
+        },
         signal,
       )
-      if (!signal.aborted) setTakes((all) => new Map(all).set(index, { ...result, buffer }))
+      if (!signal.aborted) {
+        const next = result.pronunciation
+        const previousGrades = words?.map((w, i) =>
+          w && w.text === next?.words?.[i]?.text ? w.grade : null,
+        )
+        setTakes((all) => new Map(all).set(index, { ...result, buffer, previousGrades }))
+        // Follow a new suggestion, or keep practicing the same word across retries.
+        setSelectedWord(
+          next?.focus == null && wordIndex !== undefined && previousGrades?.[wordIndex] != null
+            ? wordIndex
+            : undefined,
+        )
+      }
     } catch (e) {
       if (!signal.aborted) setError(audioError(e))
     } finally {
@@ -184,6 +221,10 @@ export function usePractice(settings: Settings) {
     busy,
     meter,
     player,
+    wordIndex,
+    word,
+    canCompareWord: !!wordPair,
+    chooseWord,
     error,
     loading,
     change,

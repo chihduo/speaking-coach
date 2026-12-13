@@ -52,6 +52,8 @@ test('a good take stays available through replay and navigation, then clears on 
     .setInputFiles({ name: 'take.wav', mimeType: 'audio/wav', buffer: wav })
   await expect(page.getByText('1 of 6 practiced')).toBeVisible()
   await expect(page.locator('.advice strong')).toContainText('close')
+  await expect(page.locator('.pronunciation')).toContainText('No clear word to flag')
+  await expect(page.locator('.wordGrade')).toHaveCount(0)
   await button(page, 'Play endings').click()
   await expect(page.locator('.cursor.take')).toBeVisible()
   await button(page, 'Stop endings').click()
@@ -398,4 +400,83 @@ test('scrub a take while paused or playing and seek directly into the second voi
   expect(endings).toHaveLength(1)
   expect(endings[0].duration).toBeCloseTo(1.1, 3)
   expect(endings[0].offset).toBeCloseTo(own.offset + own.duration - 1.1, 3)
+})
+
+test('word grade selects a practice word, compares both clips and tracks a retry', async ({
+  page,
+  request,
+}) => {
+  await observePlayback(page)
+  const prompt = 'Let’s take the peaceful route home.'
+  const ref = await (
+    await request.post('/api/reference', { data: { text: prompt, voice: 'af_bella', speed: 1 } })
+  ).json()
+  await page.goto('/')
+  await button(page, 'New script').click()
+  await page.getByLabel('Practice text').fill(prompt)
+  await button(page, 'Start practice').click()
+  await expect(page.locator('.graph')).toBeVisible()
+  const upload = async (buffer) =>
+    page
+      .locator('input[type=file]')
+      .setInputFiles({ name: 'take.wav', mimeType: 'audio/wav', buffer })
+  // The synthetic take says "scenic" in place of "peaceful".
+  // Leave half a second of silence so double-trimming would replay the wrong word.
+  const wav = await example(request)
+  const padded = Buffer.concat([
+    wav.subarray(0, 44),
+    Buffer.alloc(wav.readUInt32LE(24)),
+    wav.subarray(44),
+  ])
+  padded.writeUInt32LE(padded.length - 8, 4)
+  padded.writeUInt32LE(padded.length - 44, 40)
+  const response = page.waitForResponse('**/api/take')
+  await upload(padded)
+  const { pronunciation } = await (await response).json()
+  expect(pronunciation.focus).toBe(3)
+  const target = pronunciation.words[3]
+  expect(target.grade).toBeLessThan(6.8)
+  const grade = page.locator('.wordGrade')
+  await expect(grade).toContainText(target.grade.toFixed(1) + '/10')
+  await expect(page.locator('.sentence p')).toHaveText(prompt)
+  await expect(page.locator('.practiceWord[aria-pressed=true]')).toHaveText('peaceful')
+  await expect(page.locator('.pronunciation p')).toContainText('Try /')
+  await button(page, 'Compare word').click()
+  await expect.poll(() => page.evaluate(() => window.starts.length)).toBe(2)
+  const [reference, own] = await page.evaluate(() => window.starts)
+  expect(reference.offset).toBeCloseTo(ref.words[3].start, 3)
+  expect(reference.duration).toBeCloseTo(ref.words[3].end - ref.words[3].start, 3)
+  expect(own.offset - reference.offset).toBeGreaterThan(0.35)
+  expect(own.offset).toBeCloseTo(target.start, 3)
+  expect(own.duration).toBeCloseTo(target.end - target.start, 3)
+  expect(own.when - reference.when).toBeCloseTo(reference.duration + 0.3, 3)
+  await expect(page.getByLabel('Playback source')).toHaveValue('word')
+  await button(page, 'Practice take, word 2').click()
+  await expect(page.getByLabel('Playback source')).toHaveValue('reference')
+  await expect(page.getByLabel('Word to practice')).toHaveValue('1')
+  await page.getByLabel('Word to practice').selectOption('3')
+  const retry = page.waitForResponse('**/api/take')
+  await upload(Buffer.from(ref.audio, 'base64'))
+  const updated = (await (await retry).json()).pronunciation
+  expect(updated.focus).toBeNull()
+  expect(updated.words[3].grade).toBeGreaterThan(target.grade)
+  await expect(grade).toContainText(
+    'Last ' + target.grade.toFixed(1) + ' → Est. ' + updated.words[3].grade.toFixed(1) + '/10',
+  )
+  await expect(page.locator('.practiceWord[aria-pressed=true]')).toHaveText('peaceful')
+  await page.setViewportSize({ width: 320, height: 740 })
+  expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBeTruthy()
+})
+
+test('word feedback stays optional on UK voices', async ({ page, request }) => {
+  await page.goto('/')
+  await page.getByLabel('AI voice').selectOption('bf_emma')
+  await expect(page.locator('.graph')).toBeVisible()
+  await page
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'uk.wav', mimeType: 'audio/wav', buffer: await example(request) })
+  await expect(page.locator('.advice.hasCue')).toBeVisible()
+  await expect(page.locator('.pronunciation')).toContainText('US voice')
+  await expect(page.locator('.wordGrade')).toHaveCount(0)
+  await expect(page.getByLabel('Playback source').locator('option[value=word]')).toHaveCount(0)
 })

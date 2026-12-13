@@ -54,6 +54,7 @@ try {
   await action('Start practice').click()
   await page.locator('.graph').waitFor()
   const elapsed = []
+  let wordsReady = 0
   for (let i = 0; i < 30; i++) {
     await action(i === 0 ? 'Record' : 'Retry').click()
     await action('Stop').waitFor()
@@ -62,9 +63,10 @@ try {
     await action('Stop').click()
     await page.locator('.advice.hasCue').waitFor({ timeout: 5000 })
     elapsed.push(Math.round(performance.now() - t))
+    if (await page.getByLabel('Word to practice').isVisible()) wordsReady++
   }
   elapsed.sort((a, b) => a - b)
-  console.log({ times: elapsed, median: elapsed[14], p95: elapsed[28], external })
+  console.log({ times: elapsed, median: elapsed[14], p95: elapsed[28], wordsReady, external })
   if (external.length || elapsed[28] >= 2000) process.exitCode = 1
 } finally {
   await browser?.close()

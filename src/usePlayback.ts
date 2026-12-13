@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { audio, audioError } from './audio'
-import type { Clip } from './session'
+import type { Clip, WordSpan } from './session'
 
 type Part = 'reference' | 'take'
-export type Playback = Part | 'both' | 'together' | 'endings'
+export type Playback = Part | 'both' | 'together' | 'endings' | 'word'
+type WordPair = Record<Part, WordSpan>
 type Track = Clip & { part: Part; delay: number; offset: number; length: number }
 type Transport = {
   mode: Playback
@@ -13,9 +14,10 @@ type Transport = {
 const initial: Transport = { mode: 'reference', time: 0, status: 'ready' }
 
 // Map each clip's original audio onto a common playback clock, in seconds.
-function timeline(mode: Playback, reference?: Clip, take?: Clip) {
+function timeline(mode: Playback, reference?: Clip, take?: Clip, wordPair?: WordPair) {
   const tracks: Track[] = []
-  if (!reference || (mode !== 'reference' && !take)) return { tracks, duration: 0 }
+  if (!reference || (mode !== 'reference' && !take) || (mode === 'word' && !wordPair))
+    return { tracks, duration: 0 }
 
   const together = mode === 'together'
   // Leave room for soft consonants. Simultaneous playback needs equal lead-ins.
@@ -23,7 +25,11 @@ function timeline(mode: Playback, reference?: Clip, take?: Clip) {
   function add(part: Part, { buffer, profile }: Clip) {
     let offset = 0
     let end = buffer.duration
-    if (part === 'take' || together || mode === 'endings') {
+    if (mode === 'word' && wordPair) {
+      // Both alignments refer to untrimmed audio, including any leading silence.
+      offset = wordPair[part].start
+      end = Math.min(end, wordPair[part].end)
+    } else if (part === 'take' || together || mode === 'endings') {
       offset = Math.max(0, profile.start - lead)
       end = Math.min(end, profile.start + profile.summary.duration + 0.1)
       if (mode === 'endings') offset = Math.max(offset, end - 1.1)
@@ -41,12 +47,16 @@ export function usePlayback(
   take: Clip | undefined,
   busy: boolean,
   report: (message: string) => void,
+  wordPair?: WordPair,
 ) {
   const [state, setState] = useState(initial)
   const active = useRef<{ controller: AbortController; time: () => number } | undefined>(undefined)
   const { mode, status, time } = state
   const playing = status === 'playing'
-  const schedule = useMemo(() => timeline(mode, reference, take), [mode, reference, take])
+  const schedule = useMemo(
+    () => timeline(mode, reference, take, wordPair),
+    [mode, reference, take, wordPair],
+  )
   const { tracks, duration } = schedule
 
   function release() {
@@ -68,7 +78,7 @@ export function usePlayback(
   }
 
   async function start(target: Playback, from: number) {
-    const plan = target === mode ? schedule : timeline(target, reference, take)
+    const plan = target === mode ? schedule : timeline(target, reference, take, wordPair)
     if (busy || !plan.duration) return
     release()
     const position = from >= plan.duration ? 0 : from

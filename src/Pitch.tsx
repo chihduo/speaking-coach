@@ -236,7 +236,7 @@ export function Pitch({ p, help, upload }: { p: Practice; help: () => void; uplo
         ) : mode === 'analyzing' ? (
           <>
             <AudioLines />
-            Comparing your pitch and timing…
+            Analyzing your take…
           </>
         ) : take ? (
           <>

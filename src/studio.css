@@ -1399,3 +1399,92 @@ footer {
     width: 32px;
   }
 }
+
+/* Selectable words keep the script's typography and punctuation. */
+.sentence .practiceWord {
+  display: inline;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font: inherit;
+  letter-spacing: inherit;
+  text-decoration: underline dotted #3f817680 1.5px;
+  text-underline-offset: 0.16em;
+  border-radius: 0.14em;
+}
+.sentence .practiceWord[aria-pressed='true'] {
+  color: #893914;
+  background: #ffebd9;
+  text-decoration: underline solid #dc703d 2px;
+}
+.player {
+  container-type: inline-size;
+}
+.pronunciation {
+  margin-inline: var(--pad);
+  padding: 14px 0 18px;
+  border-top: 1px solid var(--edge);
+  color: #476360;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+.wordTools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 12px;
+  align-items: center;
+  margin-bottom: 7px;
+  color: var(--ink);
+}
+.wordTools strong {
+  font-size: 15px;
+  letter-spacing: -0.016em;
+}
+.wordPicker {
+  min-height: 32px;
+  max-width: 100%;
+  padding: 4px 9px;
+  gap: 4px;
+  background: var(--soft);
+  color: #09695f;
+}
+.wordPicker b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 640;
+}
+.wordGrade {
+  color: #516764;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.compareWord {
+  margin-left: auto;
+  gap: 6px;
+  border: 1px solid #acd6cd;
+  color: #087066;
+  font-size: 13px;
+  min-height: 32px;
+  border-radius: 8px;
+  padding-inline: 10px;
+}
+.compareWord:hover {
+  background: var(--soft);
+}
+.pronunciation p b {
+  color: var(--ink);
+}
+@container (max-width: 475px) {
+  .pronunciation {
+    margin-inline: 16px;
+    padding-block: 12px 15px;
+  }
+  .wordTools {
+    column-gap: 9px;
+  }
+  .wordTools strong {
+    flex-basis: 100%;
+  }
+  .compareWord {
+    margin-left: 0;
+  }
+}

@@ -1,11 +1,18 @@
 export type Voice = { id: string; name: string; locale: string }
-export type Settings = { voices: Voice[]; voice: string; speed: number }
+export type Settings = { voices: Voice[]; voice: string; speed: number; pronunciation?: boolean }
 export type Summary = { duration: number; pause: number; spread: number; ending: number | null }
 export type Profile = { start: number; summary: Summary; points: [number, number][] }
-export type Clip = { buffer: AudioBuffer; profile: Profile }
+export type WordSpan = { text: string; start: number; end: number }
+type ScoredWord = WordSpan & { grade: number; sound: string | null; tip: string }
+type Pronunciation = {
+  status: 'ready' | 'uncertain' | 'unsupported' | 'unavailable'
+  words: (ScoredWord | null)[] | null
+  focus: number | null
+}
+export type Clip = { buffer: AudioBuffer; profile: Profile; words?: (WordSpan | null)[] }
 export type Cue = { title: string; text: string; focus: string; progress: string | null }
-export type Take = Clip & { cue: Cue }
-export type Result = { profile: Profile; cue: Cue }
+export type Result = { profile: Profile; cue: Cue; pronunciation?: Pronunciation }
+export type Take = Result & { buffer: AudioBuffer; previousGrades?: (number | null)[] }
 export const starter = [
   'Let’s take the scenic route home.',
   'Do you have time for a short walk?',
@@ -71,7 +78,7 @@ export class References {
   get(index: number): Promise<Clip> {
     const existing = this.clips.get(index)
     if (existing) return existing
-    const result = api<{ audio: string; profile: Profile }>(
+    const result = api<Omit<Clip, 'buffer'> & { audio: string }>(
       'reference',
       {
         text: this.script[index],
@@ -80,11 +87,11 @@ export class References {
       },
       this.abort.signal,
     )
-      .then(async ({ profile, audio }) => {
+      .then(async ({ profile, audio, words }) => {
         // Decode once so the full timeline is available before the first user gesture.
         const bytes = Uint8Array.from(atob(audio), (x) => x.charCodeAt(0))
         const decoder = new OfflineAudioContext(1, 1, 24000)
-        return { profile, buffer: await decoder.decodeAudioData(bytes.buffer) }
+        return { profile, words, buffer: await decoder.decodeAudioData(bytes.buffer) }
       })
       .catch((error) => {
         this.clips.delete(index)

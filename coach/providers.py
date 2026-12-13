@@ -1,5 +1,6 @@
 """Provider construction is separate from the HTTP layer. No runtime downloads."""
 
+import logging
 import tomllib
 from dataclasses import dataclass
 from threading import Lock
@@ -9,6 +10,7 @@ import numpy as np
 
 from .analysis import Cue, LocalCoach, Praat, Profile, Summary
 from .models import DIRECTORY, ROOT, check_models
+from .pronunciation import Pronunciada, Review, Span
 
 
 @dataclass(frozen=True)
@@ -21,11 +23,21 @@ class Voice:
 class Speaker(Protocol):
     voices: tuple[Voice, ...]
 
-    def render(self, text: str, voice: Voice, speed: float) -> tuple[np.ndarray, int]: ...
+    def render(
+        self, text: str, voice: Voice, speed: float
+    ) -> tuple[np.ndarray, int]: ...
 
 
 class Acoustics(Protocol):
     def analyze(self, samples: np.ndarray, rate: int) -> Profile: ...
+
+
+class Pronunciation(Protocol):
+    locales: tuple[str, ...]
+
+    def align(self, samples: np.ndarray, rate: int, text: str) -> list[Span | None]: ...
+
+    def assess(self, samples: np.ndarray, rate: int, text: str) -> Review: ...
 
 
 class Coach(Protocol):
@@ -52,7 +64,9 @@ class KokoroVoice:
         options.add_session_config_entry("session.intra_op.allow_spinning", "0")
         self.lock = Lock()
         session = ort.InferenceSession(
-            str(DIRECTORY / "kokoro-v1.0.onnx"), options, providers=["CPUExecutionProvider"]
+            str(DIRECTORY / "kokoro-v1.0.onnx"),
+            options,
+            providers=["CPUExecutionProvider"],
         )
         self.engine = Kokoro.from_session(session, str(DIRECTORY / "voices-v1.0.bin"))
 
@@ -72,6 +86,7 @@ LOCAL = {
     "voice": {"kokoro-onnx": KokoroVoice},
     "acoustics": {"praat": Praat},
     "coach": {"rules": LocalCoach},
+    "pronunciation": {"pronunciada": Pronunciada, "off": lambda: None},
 }
 
 
@@ -82,6 +97,8 @@ class Providers:
     coach: Coach
     default_voice: str
     speed: float
+    pronunciation: Pronunciation | None = None
+    pronunciation_unavailable: bool = False
 
 
 def build_providers(config=None):
@@ -95,10 +112,22 @@ def build_providers(config=None):
     practice = config["practice"]
     if config["cloud"]["enabled"] or practice["save_recordings"]:
         raise ValueError("Only local, in-memory practice is supported.")
-    if any(selection[key] != "off" for key in ("transcription", "pronunciation")):
-        raise ValueError("Transcription and phoneme assessment are not installed.")
+    if selection["transcription"] != "off":
+        raise ValueError("Transcription is not installed.")
     if any(selection[key] not in choices for key, choices in LOCAL.items()):
         raise ValueError("Unknown provider. Check config/local.toml.")
-    instances = {name: choices[selection[name]]() for name, choices in LOCAL.items()}
-    voice = next(v for v in instances["voice"].voices if v.locale == practice["language"])
+    instances = {}
+    for name, choices in LOCAL.items():
+        try:
+            instances[name] = choices[selection[name]]()
+        except Exception:
+            if name != "pronunciation":
+                raise
+            logging.getLogger(__name__).warning(
+                "Word feedback unavailable. Install dependencies and run python -m coach.models."
+            )
+            instances["pronunciation_unavailable"] = True
+    voice = next(
+        v for v in instances["voice"].voices if v.locale == practice["language"]
+    )
     return Providers(**instances, default_voice=voice.id, speed=practice["speed"])
