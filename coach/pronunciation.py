@@ -58,6 +58,62 @@ SOUNDS = {
 }
 IPA = {"l̴": "ɫ", "g": "ɡ", "ɜ˞": "ɝ", "ə˞": "ɚ"}
 
+# Target first, then the possible alternative. These drills teach a contrast
+# without claiming that the learner definitely produced a particular word.
+PAIR_TIPS = {
+    ("θ", "s"): (
+        "as in think. "
+        "Move your tongue tip forward until it just shows between your teeth. Keep the air soft. Alternate sink and think."
+    ),
+    ("θ", "t"): (
+        "as in three. "
+        "Keep air flowing gently between your tongue and teeth. Alternate tree and three."
+    ),
+    ("ð", "d"): (
+        "as in they. "
+        "Let air flow past your tongue tip between your teeth while your voice buzzes. Alternate day and they."
+    ),
+    ("ɹ", "l"): (
+        "as in right. "
+        "Pull your tongue tip slightly back so it stays off the ridge behind your teeth. Alternate light and right."
+    ),
+    ("l", "ɹ"): (
+        "as in light. "
+        "Touch the ridge behind your front teeth with your tongue tip. Alternate right and light."
+    ),
+    ("ɪ", "i"): (
+        "as in ship. "
+        "Relax your lips and lower the front of your tongue a little. Alternate sheep and ship."
+    ),
+    ("i", "ɪ"): (
+        "as in sheep. "
+        "Lift the front of your tongue and spread your lips slightly. Alternate ship and sheep."
+    ),
+    ("v", "w"): (
+        "as in vest. "
+        "Touch your lower lip to your top teeth and add a gentle buzz. Alternate west and vest."
+    ),
+    ("w", "v"): (
+        "as in west. "
+        "Keep your teeth off your lower lip. Round both lips and glide into the vowel. Alternate vest and west."
+    ),
+    ("v", "f"): (
+        "as in van. "
+        "Keep your lip against your teeth and add voice. Feel your throat vibrate as you alternate fan and van."
+    ),
+    ("f", "v"): (
+        "as in fan. "
+        "Keep air flowing between your top teeth and lower lip without a buzz. Alternate van and fan."
+    ),
+    ("z", "s"): (
+        "as in rise. Let the final sound buzz gently. Alternate rice and rise."
+    ),
+    ("s", "z"): (
+        "as in rice. "
+        "Let a steady stream of air hiss out without a buzz. Alternate rise and rice."
+    ),
+}
+
 
 @dataclass(frozen=True)
 class Span:
@@ -67,10 +123,28 @@ class Span:
 
 
 @dataclass(frozen=True)
+class Sound:
+    expected: str
+    detected: str | None
+    tip: str
+
+
+@dataclass(frozen=True)
+class Stress:
+    syllable: int  # one-based for display
+    total: int
+    ipa: str
+    match: bool | None
+
+
+@dataclass(frozen=True)
 class Word(Span):
     grade: float
     sound: str | None
     tip: str
+    sounds: list[Sound]
+    practice: int | None
+    stress: Stress | None
 
 
 @dataclass(frozen=True)
@@ -92,16 +166,108 @@ def span_for(timing, duration):
     return Span(timing.text, start, min(duration, end))
 
 
-def sound_cue(phones):
-    ranked = [p for p in phones if p.score is not None and math.isfinite(p.score)]
-    if ranked:
-        target = min(ranked, key=lambda p: p.score).ipa
-        sound = IPA.get(target, target)
-        if sound in SOUNDS:
-            return sound, SOUNDS[sound]
+LISTEN = "Listen for the beginning and ending. Say the word slowly, then repeat the sentence."
+# A two-way contrast is conditional on the two candidates. Leave the middle
+# range undecided and never present the runner-up as a transcription.
+CONTRAST_LIMIT = 0.10
+
+
+def ipa(symbol):
+    return IPA.get(symbol, symbol)
+
+
+def aligned(phone):
     return (
-        None,
-        "Listen for the beginning and ending. Say the word slowly, then repeat the sentence.",
+        phone.start is not None
+        and phone.end is not None
+        and 0 <= phone.start < phone.end < math.inf
+    )
+
+
+def detected_sound(result, wi, pi, phone):
+    if not aligned(phone):
+        return None
+    try:
+        pair = result.contrast(wi, pi)
+    except (ValueError, IndexError, ArithmeticError, RuntimeError):
+        # A result can lack the acoustic evidence needed for contrast.
+        return None
+    if not pair:
+        return None
+    prob, other = pair.get("prob"), pair.get("against")
+    if (
+        pair.get("expected") != phone.ipa
+        or not other
+        or other == phone.ipa
+        or prob is None
+        or not 0 <= prob <= 1
+    ):
+        return None
+    if prob >= 1 - CONTRAST_LIMIT:
+        return ipa(phone.ipa)
+    if prob <= CONTRAST_LIMIT:
+        return ipa(other)
+    return None
+
+
+def word_stress(word):
+    syllables = word.syllables
+    primary = [i for i, s in enumerate(syllables) if s.stress_expected == 1]
+    if len(syllables) < 2 or len(primary) != 1:
+        return None
+    index = primary[0]
+    target = syllables[index]
+    # English syllable text is often empty. Its time span groups the target phones.
+    group = ""
+    # Skip the IPA fragment if we might only have part of a syllable.
+    if aligned(target) and all(aligned(p) for p in word.phones):
+        group = "".join(
+            ipa(p.ipa)
+            for p in word.phones
+            if target.start <= p.start and p.end <= target.end
+        )
+    prob = target.stress_prob if aligned(target) else None
+    match = None
+    if prob is not None and 0 <= prob <= 1:
+        if prob >= 0.8:
+            match = True
+        elif prob <= 0.2:
+            match = False
+    return Stress(index + 1, len(syllables), group, match)
+
+
+def word_feedback(result, wi, span):
+    word = result.words[wi]
+    sounds = []
+    for pi, phone in enumerate(word.phones):
+        expected = ipa(phone.ipa)
+        detected = detected_sound(result, wi, pi, phone)
+        tip = PAIR_TIPS.get((expected, detected), SOUNDS.get(expected, LISTEN))
+        sounds.append(Sound(expected, detected, tip))
+    # A concrete contrast is a more useful place to start than a generic cue.
+    # This choice only affects the selected *sound*, never the grade or word ranking.
+    differences = [
+        i
+        for i, sound in enumerate(sounds)
+        if sound.detected and sound.detected != sound.expected
+    ]
+
+    def grade(index):
+        value = word.phones[index].score
+        return value if value is not None and math.isfinite(value) else math.inf
+
+    practice = min(differences or range(len(sounds)), key=grade, default=None)
+    chosen = sounds[practice] if practice is not None else None
+    return Word(
+        span.text,
+        span.start,
+        span.end,
+        float(word.score) * 10,
+        chosen.expected if chosen and chosen.expected in SOUNDS else None,
+        chosen.tip if chosen else LISTEN,
+        sounds,
+        practice,
+        word_stress(word),
     )
 
 
@@ -111,7 +277,7 @@ def review(result, timings):
     if len(result.words) != len(timings.words):
         return Review("uncertain")
     guesses = {w[4:].casefold() for w in result.warnings if w.startswith("oov:")}
-    words = []
+    spans = []
     for w, timing in zip(result.words, timings.words):
         if w.text != timing.text:
             return Review("uncertain")
@@ -124,26 +290,25 @@ def review(result, timings):
             or w.score is None
             or not 0 <= w.score <= 1
         ):
-            words.append(None)
-            continue
-        sound, tip = sound_cue(w.phones)
-        words.append(
-            Word(w.text, span.start, span.end, float(w.score) * 10, sound, tip)
-        )
+            span = None
+        spans.append(span)
 
-    usable = [i for i, w in enumerate(words) if w is not None]
+    usable = [i for i, span in enumerate(spans) if span is not None]
     # Forced alignment sometimes assigns many low scores to an unrelated sentence.
     if (
         not usable
-        or len(usable) * 2 < len(words)
+        or len(usable) * 2 < len(spans)
         or (
             len(usable) >= 3
-            and sum(words[i].grade < 6 for i in usable) * 2 > len(usable)
+            and sum(result.words[i].score < 0.6 for i in usable) * 2 > len(usable)
         )
     ):
         return Review("uncertain")
-    best = min(usable, key=lambda i: words[i].grade)
-    focus = best if words[best].grade < FOCUS_BELOW * 10 else None
+    best = min(usable, key=lambda i: result.words[i].score)
+    focus = best if result.words[best].score < FOCUS_BELOW else None
+    words = [
+        word_feedback(result, i, span) if span else None for i, span in enumerate(spans)
+    ]
     return Review("ready", words, focus)
 
 

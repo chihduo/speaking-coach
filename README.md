@@ -30,10 +30,10 @@ record yourself, and try a specific change in the next take.
    numbers. **Retry** compares your delivery with the same reference again.
    The script list marks completed sentences.
 4. For US voices (Bella, Michael and Heart), look for **Pronunciation** under
-   the recording controls. The coach may highlight one word. Pick any underlined
-   word or use the menu to see its estimated grade and a sound to practice.
+   the recording controls. Select an underlined word or use the menu. Compare
+   the **Expected** and **Detected** sounds, then tap a symbol for a practice tip.
    **Compare word** plays the reference word, then your version. Say the full
-   sentence again with **Retry** to compare grades for the same word.
+   sentence again with **Retry** to compare grades and listen for the change.
 5. Choose **New script** to add your own text and an optional title. Use
    **Review split** to adjust sentence boundaries. Use up to 60 lines of
    240 characters each. **Edit** opens a copy of a built-in script. Editing
@@ -113,10 +113,28 @@ can trigger one suggestion per sentence. The coach skips uncertain matches,
 omissions and guessed pronunciations. It also withholds word feedback if
 the recording appears unrelated to the script.
 
-The sound tip describes how to practice one target sound. Accents, reductions,
-noise and alignment errors can affect both grades and word boundaries.
-The model cannot establish exactly what you said. See the [word selection
-experiment](docs/pronunciation-feasibility.md#word-grades-in-the-studio).
+#### Reading the IPA comparison
+
+The two rows use the International Phonetic Alphabet (IPA). Read each column
+from top to bottom. For example, the first sound of *think* is /θ/. If the
+recording sounds closer to /s/, the app may show this comparison.
+
+| | 1 | 2 | 3 | 4 |
+| --- | --- | --- | --- | --- |
+| Expected | θ | ɪ | ŋ | k |
+| Detected | s | ɪ | ŋ | k |
+
+Orange underlines mark possible differences. A **?** means the sound was
+unclear. Tap either symbol in a column to practice the target. Some pairs
+include a short drill, such as alternating *sink* and *think*. On longer
+words, the larger dot marks the syllable to emphasize.
+
+A high word grade can coexist with a sound difference. The grade estimates
+how a listener would rate the whole word. The [two-sound check](https://github.com/moglearn/pronunciada/blob/main/docs/CONTRAST.md)
+compares each target sound with its strongest alternative at that position
+in the script. It cannot transcribe extra sounds or establish exactly what
+you said. Natural reductions, accents, noise and timing can affect the
+results. See the [word selection experiment](docs/pronunciation-feasibility.md#word-grades-in-the-studio).
 
 UK voices and sessions without the word model keep pitch and timing feedback.
 For pitch and timing only, set `pronunciation = "off"` under `[providers]`

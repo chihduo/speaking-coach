@@ -15,15 +15,19 @@ def word(text, grade, prob=0.5, *, omitted=False):
         prob=prob,
         omitted=omitted,
         phones=[
-            SimpleNamespace(ipa="ɪ", score=0.93),
-            SimpleNamespace(ipa="θ", score=0.27),
+            SimpleNamespace(ipa="ɪ", score=0.93, start=0.1, end=0.2),
+            SimpleNamespace(ipa="θ", score=0.27, start=0.2, end=0.3),
         ],
+        syllables=[],
     )
 
 
 def inputs(*words):
+    def contrast(wi, pi):
+        return {"expected": words[wi].phones[pi].ipa, "against": "s", "prob": 0.95}
+
     return (
-        SimpleNamespace(words=words, warnings=[], audio={}),
+        SimpleNamespace(words=words, warnings=[], audio={}, contrast=contrast),
         SimpleNamespace(
             duration=len(words),
             fits=True,
@@ -105,3 +109,81 @@ def test_unreliable_alignment_suppresses_word_advice(condition):
     feedback = review(result, times)
     assert feedback.status == "uncertain"
     assert feedback.words is None and feedback.focus is None
+
+
+def test_estimated_sounds_are_positional_and_separate_from_grades():
+    result, times = inputs(word("with", 0.93), word("with", 0.84))
+
+    def contrast(wi, pi):
+        return {
+            "expected": result.words[wi].phones[pi].ipa,
+            "against": "i" if pi == 0 else "s",
+            "prob": 0.05 if (wi, pi) == (1, 0) else 0.98,
+        }
+
+    result.contrast = contrast
+    review_data = review(result, times)
+    first, second = review_data.words
+    assert review_data.focus is None
+    assert [p.detected for p in first.sounds] == ["ɪ", "θ"]
+    assert [p.detected for p in second.sounds] == ["i", "θ"]
+    assert second.practice == 0 and second.sound == "ɪ"
+    assert "sheep and ship" in second.tip
+    assert second.grade == pytest.approx(8.4)
+
+
+@pytest.mark.parametrize(
+    "prob,detected",
+    [
+        (None, None),
+        (float("nan"), None),
+        (-0.01, None),
+        (0.1, "s"),
+        (0.35, None),
+        (0.79, None),
+        (0.9, "θ"),
+        (1.1, None),
+    ],
+)
+def test_conditional_estimate_never_automatically_uses_the_competitor(prob, detected):
+    result, times = inputs(word("with", 0.8))
+    result.contrast = lambda wi, pi: {"expected": "θ", "against": "s", "prob": prob}
+    sounds = review(result, times).words[0].sounds
+    # First position belongs to another target, even a decisive value must be ignored.
+    assert sounds[0].expected == "ɪ" and sounds[0].detected is None
+    assert sounds[1].expected == "θ" and sounds[1].detected == detected
+
+
+def test_missing_evidence_preserves_word_tip_and_does_not_invent_a_sound():
+    result, times = inputs(word("with", 0.56))
+    result.words[0].phones[0].end = 0.1
+
+    def unavailable(wi, pi):
+        assert pi == 1
+        raise ValueError("No acoustic evidence")
+
+    result.contrast = unavailable
+    target = review(result, times).words[0]
+    assert target.grade == pytest.approx(5.6)
+    assert [s.detected for s in target.sounds] == [None, None]
+    assert "tongue" in target.tip
+
+
+@pytest.mark.parametrize(
+    "prob,match", [(0.01, False), (0.5, None), (0.99, True), (None, None)]
+)
+def test_word_stress_is_an_estimate_for_the_expected_syllable(prob, match):
+    result, times = inputs(word("ago", 0.95))
+    unit = result.words[0]
+    unit.phones[0].ipa = "ə"
+    unit.phones[1].ipa = "g"
+    unit.phones.append(SimpleNamespace(ipa="oʊ", score=0.99, start=0.3, end=0.6))
+    unit.syllables = [
+        SimpleNamespace(stress_expected=0),
+        SimpleNamespace(stress_expected=1, stress_prob=prob, start=0.2, end=0.6),
+    ]
+    reviewed = review(result, times).words[0]
+    assert reviewed.stress.ipa == "ɡoʊ"
+    assert (reviewed.stress.syllable, reviewed.stress.total) == (2, 2)
+    assert reviewed.stress.match is match
+    assert reviewed.sounds[1].detected == "ɡ"

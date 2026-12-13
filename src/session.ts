@@ -3,7 +3,18 @@ export type Settings = { voices: Voice[]; voice: string; speed: number; pronunci
 export type Summary = { duration: number; pause: number; spread: number; ending: number | null }
 export type Profile = { start: number; summary: Summary; points: [number, number][] }
 export type WordSpan = { text: string; start: number; end: number }
-type ScoredWord = WordSpan & { grade: number; sound: string | null; tip: string }
+export type Sound = { expected: string; detected: string | null; tip: string }
+export type ScoredWord = WordSpan & {
+  grade: number
+  sound: string | null
+  tip: string
+  sounds?: Sound[]
+  practice?: number | null
+  stress?: { syllable: number; total: number; ipa: string; match: boolean | null } | null
+}
+export function differs(sound: Sound) {
+  return sound.detected !== null && sound.detected !== sound.expected
+}
 type Pronunciation = {
   status: 'ready' | 'uncertain' | 'unsupported' | 'unavailable'
   words: (ScoredWord | null)[] | null

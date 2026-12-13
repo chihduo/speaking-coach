@@ -1,6 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { audio, audioError, encode, maxTime, record, type Recording } from './audio'
-import { api, References, type Clip, type Result, type Settings, type Take } from './session'
+import {
+  api,
+  differs,
+  References,
+  type Clip,
+  type Result,
+  type Settings,
+  type Take,
+} from './session'
 import { library, type PracticeScript } from './scripts'
 import { usePlayback } from './usePlayback'
 
@@ -33,11 +41,15 @@ export function usePractice(settings: Settings) {
 
   const [selectedWord, setSelectedWord] = useState<number>()
   const review = take?.pronunciation
-  const wordIndex = selectedWord ?? review?.focus ?? undefined
+  const words = review?.words
+  // Lead with the existing grade recommendation. Otherwise open a possible
+  // sound contrast, or simply preview the first scored word on a clean take.
+  const contrastIndex = words?.findIndex((w) => w?.sounds?.some(differs)) ?? -1
+  const preview = contrastIndex >= 0 ? contrastIndex : (words?.findIndex(Boolean) ?? -1)
+  const wordIndex = selectedWord ?? review?.focus ?? (preview < 0 ? undefined : preview)
   const word = wordIndex === undefined ? undefined : review?.words?.[wordIndex]
   // Use positions, not a text lookup. A sentence can contain the same word twice.
   const spans = clip?.words
-  const words = review?.words
   const wordPair = useMemo(() => {
     if (wordIndex === undefined || !word || !words || !spans || words.length !== spans.length)
       return
@@ -183,7 +195,10 @@ export function usePractice(settings: Settings) {
         updateCurrent({ takes: new Map(takes).set(index, { ...result, buffer, previousGrades }) })
         // Follow a new suggestion, or keep practicing the same word across retries.
         setSelectedWord(
-          next?.focus == null && wordIndex !== undefined && previousGrades?.[wordIndex] != null
+          next?.focus == null &&
+            wordIndex !== undefined &&
+            (selectedWord !== undefined || review?.focus != null || contrastIndex >= 0) &&
+            previousGrades?.[wordIndex] != null
             ? wordIndex
             : undefined,
         )
@@ -261,6 +276,7 @@ export function usePractice(settings: Settings) {
     player,
     wordIndex,
     word,
+    hasContrast: contrastIndex >= 0,
     canCompareWord: !!wordPair,
     chooseWord,
     error,

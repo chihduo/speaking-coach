@@ -1,5 +1,6 @@
-import { Fragment } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { ChevronDown, Play, Square } from 'lucide-react'
+import { differs, type ScoredWord, type Sound } from './session'
 import type { Practice } from './usePractice'
 
 function normalize(text: string) {
@@ -28,7 +29,10 @@ export function PracticeSentence({ p }: { p: Practice }) {
         return (
           <button
             key={i}
-            className="practiceWord"
+            className={
+              'practiceWord' + (words[index]?.sounds?.some(differs) ? ' hasDifference' : '')
+            }
+            data-focus={p.take?.pronunciation?.focus === index || undefined}
             aria-label={'Practice ' + piece + ', word ' + (index + 1)}
             aria-pressed={index === p.wordIndex}
             onClick={() => p.chooseWord(index)}
@@ -45,6 +49,113 @@ const messages = {
   uncertain: 'I couldn’t match enough words reliably. Try the full sentence again in a quiet spot.',
   unsupported: 'Choose a US voice for word feedback. UK voices support pitch and timing.',
   unavailable: 'Word feedback is unavailable. You can still compare pitch and timing.',
+}
+
+function SoundComparison({ word }: { word: ScoredWord }) {
+  const { sounds, stress } = word
+  const [selected, setSelected] = useState(word.practice ?? 0)
+  const study = useRef<HTMLDivElement>(null)
+  const [capacity, setCapacity] = useState(32)
+  useEffect(() => {
+    if (!study.current) return
+    // Keep the two IPA rows together. Allow for the row label and both slashes.
+    const observer = new ResizeObserver(([entry]) =>
+      setCapacity(Math.max(4, Math.floor((entry.contentRect.width - 90) / 35))),
+    )
+    observer.observe(study.current)
+    return () => observer.disconnect()
+  }, [])
+  const sound = sounds?.[selected]
+  if (!sounds || !sound)
+    return (
+      <p>
+        {word.sound && <b>Try /{word.sound}/ </b>}
+        {word.tip}
+      </p>
+    )
+  const rows = Math.ceil(sounds.length / capacity)
+  const perRow = Math.ceil(sounds.length / rows)
+  const uncertain = sounds.some((s) => s.detected === null)
+
+  function cell(s: Sound, i: number, row: 'expected' | 'detected') {
+    const status = differs(s) ? 'differentSound' : s.detected === null ? 'unsureSound' : ''
+    const label = row === 'expected' ? 'Sound ' : 'Estimate '
+    const estimate = s.detected ? 'detected /' + s.detected + '/' : 'unclear'
+    return (
+      <td key={i} className={(i === selected ? 'currentSound ' : '') + status}>
+        <button
+          type="button"
+          aria-label={label + (i + 1) + ', expected /' + s.expected + '/, ' + estimate}
+          aria-pressed={i === selected}
+          tabIndex={row === 'expected' ? 0 : -1}
+          onClick={() => setSelected(i)}
+        >
+          {s[row] ?? '?'}
+        </button>
+      </td>
+    )
+  }
+
+  return (
+    <>
+      <div className="soundStudy" ref={study}>
+        <div className="ipaPanel">
+          <div className="ipaViewport">
+            <table className="ipaTable" aria-label={'IPA comparison for ' + word.text}>
+              {Array.from({ length: rows }, (_, part) => {
+                const start = part * perRow
+                return (
+                  <tbody key={start}>
+                    {(['expected', 'detected'] as const).map((row) => (
+                      <tr key={row} className={row === 'expected' ? 'ipaExpected' : 'ipaDetected'}>
+                        <th scope="row">{row === 'expected' ? 'Expected' : 'Detected'}</th>
+                        <td className="ipaSlash">/</td>
+                        {sounds.slice(start, start + perRow).map((s, j) => cell(s, start + j, row))}
+                        <td className="ipaSlash">/</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                )
+              })}
+            </table>
+          </div>
+          <div className="ipaNote">
+            IPA estimates · {uncertain ? '? = unclear · ' : ''}Tap a sound
+          </div>
+        </div>
+        <div className="soundLesson">
+          {differs(sound) && (
+            <div className="contrastHint">
+              Your /{sound.expected}/ may sound like /{sound.detected}/
+            </div>
+          )}
+          {sound.detected === null && <div className="unclearHint">This sound was unclear.</div>}
+          <p>
+            <b>Try /{sound.expected}/ </b>
+            {sound.tip}
+          </p>
+        </div>
+      </div>
+      {stress && (
+        <div className="stressCue">
+          <span className="stressPattern" aria-hidden="true">
+            {Array.from({ length: stress.total }, (_, i) => (
+              <i key={i} className={i + 1 === stress.syllable ? 'primaryBeat' : ''} />
+            ))}
+          </span>
+          <span>
+            <b>Word stress</b> · Syllable {stress.syllable} of {stress.total}
+            {stress.ipa && ' /' + stress.ipa + '/'}
+            {stress.match === true
+              ? ' · Your emphasis sounds close.'
+              : stress.match === false
+                ? ' · Try making this syllable stand out a little more.'
+                : ''}
+          </span>
+        </div>
+      )}
+    </>
+  )
 }
 
 export function WordFeedback({ p }: { p: Practice }) {
@@ -100,16 +211,12 @@ export function WordFeedback({ p }: { p: Practice }) {
               </button>
             )}
           </div>
-          <p>
-            {word ? (
-              <>
-                {word.sound && <b>Try /{word.sound}/ </b>}
-                {word.tip}
-              </>
-            ) : (
-              'No clear word to flag. Choose a word to practice a sound.'
-            )}
-          </p>
+          {review.focus === null && !p.hasContrast && (
+            <div className="noFlag">
+              No clear word to flag. Choose any underlined word to explore its sounds.
+            </div>
+          )}
+          {word && <SoundComparison key={wordIndex} word={word} />}
         </>
       )}
     </section>

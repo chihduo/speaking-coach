@@ -53,7 +53,9 @@ test('a good take stays available through replay and navigation, then clears on 
   await expect(page.getByText('1 of 6 practiced')).toBeVisible()
   await expect(page.locator('.advice strong')).toContainText('close')
   await expect(page.locator('.pronunciation')).toContainText('No clear word to flag')
-  await expect(page.locator('.wordGrade')).toHaveCount(0)
+  await expect(page.locator('.practiceWord[data-focus]')).toHaveCount(0)
+  await expect(page.locator('.ipaTable')).toBeVisible()
+  await expect(page.locator('.differentSound')).toHaveCount(0)
   await button(page, 'Play endings').click()
   await expect(page.locator('.cursor.take')).toBeVisible()
   await button(page, 'Stop endings').click()
@@ -560,4 +562,99 @@ test('switching scripts preserves takes and edits to built-ins create tab-only c
   await expect(page.getByText('0 of 6 practiced')).toBeVisible()
   await expect(button(page, 'University classroom')).toBeVisible()
   expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0])
+})
+
+test('IPA shows a likely substitution, offers a drill and refreshes on retry', async ({
+  page,
+  request,
+}) => {
+  const prompt = 'Please say the word think again.'
+  await page.goto('/')
+  await button(page, 'New script').click()
+  await page.getByLabel('Practice text').fill(prompt)
+  await button(page, 'Start practice').click()
+  await expect(page.locator('.graph')).toBeVisible()
+  async function speak(text) {
+    const raw = await request.post('/api/reference', {
+      data: { text, voice: 'af_bella', speed: 1 },
+    })
+    const response = page.waitForResponse('**/api/take')
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'sample.wav',
+      mimeType: 'audio/wav',
+      buffer: Buffer.from((await raw.json()).audio, 'base64'),
+    })
+    return (await (await response).json()).pronunciation
+  }
+  const review = await speak('Please say the word sink again.')
+  expect(review.focus).toBeNull()
+  expect(review.words[4].sounds[0]).toMatchObject({ expected: 'θ', detected: 's' })
+  const table = page.getByRole('table', { name: 'IPA comparison for think' })
+  await expect(table.locator('.ipaExpected button')).toHaveText(['θ', 'ɪ', 'ŋ', 'k'])
+  await expect(table.locator('.ipaDetected button')).toHaveText(['s', 'ɪ', 'ŋ', 'k'])
+  await expect(table.locator('.differentSound')).toHaveCount(2)
+  await expect(page.locator('.soundLesson')).toContainText('Alternate sink and think')
+  await table.locator('.ipaDetected button').nth(1).click()
+  await expect(page.locator('.soundLesson')).toContainText('Try /ɪ/')
+  await expect(page.locator('.contrastHint')).toHaveCount(0)
+  await table.locator('.ipaExpected button').nth(2).press('Enter')
+  await expect(page.locator('.soundLesson')).toContainText('Try /ŋ/')
+  await button(page, 'Practice again, word 6').click()
+  await expect(page.locator('.stressCue')).toContainText('Syllable 2 of 2')
+  await expect(page.locator('.primaryBeat')).toHaveCount(1)
+  await page.getByLabel('Word to practice').selectOption('4')
+  await expect(page.locator('.soundLesson')).toContainText('Try /θ/')
+  await speak(prompt)
+  await expect(page.locator('.wordGrade')).toContainText('Last')
+  await expect(table.locator('.ipaDetected button').first()).toHaveText('θ')
+  await expect(table.locator('.differentSound')).toHaveCount(0)
+  await expect(page.locator('.contrastHint')).toHaveCount(0)
+})
+
+test('long IPA stays paired and selectable on a phone, including unclear sounds', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 320, height: 760 })
+  const text = 'We practice pronunciation every day.'
+  const raw = await request.post('/api/reference', { data: { text, voice: 'af_bella', speed: 1 } })
+  await page.goto('/')
+  await button(page, 'New script').click()
+  await page.getByLabel('Practice text').fill(text)
+  await button(page, 'Start practice').click()
+  await expect(page.locator('.graph')).toBeVisible()
+  await page.route('**/api/take', async (route) => {
+    const response = await route.fetch()
+    const json = await response.json()
+    // Simulate missing evidence at one position, independent of local audio resampling.
+    json.pronunciation.words[2].sounds.at(-1).detected = null
+    await route.fulfill({ response, json })
+  })
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'long.wav',
+    mimeType: 'audio/wav',
+    buffer: Buffer.from((await raw.json()).audio, 'base64'),
+  })
+  await page.getByLabel('Word to practice').selectOption('2')
+  const table = page.getByRole('table', { name: 'IPA comparison for pronunciation' })
+  await expect(table.locator('.ipaExpected button')).toHaveCount(12)
+  await expect.poll(() => table.locator('tbody').count()).toBeGreaterThan(1)
+  await expect(table.locator('.ipaDetected button').last()).toHaveText('?')
+  await table.locator('.ipaDetected button').last().click()
+  await expect(page.locator('.soundLesson')).toContainText('This sound was unclear')
+  await expect(page.locator('.ipaExpected .currentSound')).toHaveText('n')
+  await expect(page.locator('.stressCue')).toContainText('Syllable 4 of 5')
+  expect(
+    await table.evaluate((el) => {
+      const columns = (row) =>
+        Array.from(row.querySelectorAll('button'), (b) => b.getBoundingClientRect().x)
+      return (
+        [...el.tBodies].every(
+          (body) => JSON.stringify(columns(body.rows[0])) === JSON.stringify(columns(body.rows[1])),
+        ) &&
+        el.parentElement.scrollWidth <= el.parentElement.clientWidth &&
+        document.body.scrollWidth <= innerWidth
+      )
+    }),
+  ).toBe(true)
 })

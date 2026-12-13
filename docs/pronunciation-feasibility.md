@@ -8,9 +8,34 @@ the same test corpus. The studio now uses the grade approach described below.
 For US voices, the studio ranks eligible words by Pronunciada 1.3.1’s
 unrounded `WordResult.score`. Multiplying by ten puts the estimate on the
 expert rating scale. A grade below 6.8 triggers at most one suggestion.
-A learner can still select any scored word. The sound cue uses the lowest
-scored target phone with a general listening tip as a fallback. Playback uses
-separate reference and take timings with 45 ms of padding on each side.
+A learner can still select any scored word. Playback uses separate reference
+and take timings with 45 ms of padding on each side.
+
+### Sound and stress feedback
+
+For each eligible word, the studio calls Pronunciada’s
+[contrast check](https://github.com/moglearn/pronunciada/blob/main/docs/CONTRAST.md)
+at each sound position with the alternative left open. It displays the US
+English target in the Expected row. The Detected row uses the alternative
+when the model’s conditional probability for the target is at most 0.10,
+and the target when it is at least 0.90. A question mark covers intermediate
+values and missing evidence. These are conservative display choices. The
+probability compares two candidates and cannot establish the exact sound
+among all possibilities.
+
+The grade recommendation takes priority. If there is none, the app previews
+the first word with a possible contrast, then falls back to the first scored
+word. Within a word, the lowest graded sound with a contrast gets the first
+tip. If there is no contrast, the lowest graded sound gets the first tip.
+Selecting another sound shows its articulation cue and any applicable drill.
+
+For words with a single primary stress among several syllables, a large dot
+marks that syllable. The app shows its IPA when the sound times are available.
+It suggests practicing emphasis when the estimated match is at most 0.20
+and reports a close match at 0.80 or higher. These settings still need
+validation with human learners.
+
+### Word selection results
 
 In the follow-up comparison, 14,227 words in 2,240 recordings from the
 [SpeechOcean762 test split](https://huggingface.co/datasets/mispeech/speechocean762/tree/06385584fad212b26134c656fdd3ccf9f093f33e/data)

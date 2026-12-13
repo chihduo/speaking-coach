@@ -1412,6 +1412,15 @@ footer {
   border-radius: 0.14em;
 }
 .sentence .practiceWord[aria-pressed='true'] {
+  background: #d6f4e9;
+  color: #08574c;
+  text-decoration: underline solid var(--teal) 2px;
+}
+.sentence .practiceWord.hasDifference,
+.sentence .practiceWord[data-focus] {
+  text-decoration: underline solid #dc703d 2px;
+}
+.sentence .practiceWord:is(.hasDifference, [data-focus])[aria-pressed='true'] {
   color: #893914;
   background: #ffebd9;
   text-decoration: underline solid #dc703d 2px;
@@ -1470,8 +1479,166 @@ footer {
 .compareWord:hover {
   background: var(--soft);
 }
-.pronunciation p b {
+.pronunciation b {
   color: var(--ink);
+}
+.pronunciation .wordPicker b {
+  color: inherit;
+}
+.noFlag {
+  margin: 8px 0;
+  font-size: 13px;
+}
+.soundStudy {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 22px;
+  row-gap: 10px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #f4f8f7;
+  margin-top: 12px;
+}
+.ipaPanel {
+  flex: 0 1 max-content;
+  min-width: 0;
+  max-width: 100%;
+}
+.ipaViewport {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #99bab2 transparent;
+}
+.ipaTable {
+  border-spacing: 2px 0;
+  color: var(--ink);
+  font:
+    19px/1.18 'DejaVu Sans',
+    'Segoe UI',
+    Arial,
+    sans-serif;
+  font-variant-ligatures: none;
+}
+.ipaTable tbody + tbody .ipaExpected > * {
+  padding-top: 7px;
+}
+.ipaTable th {
+  font:
+    570 13px/1.3 Inter,
+    sans-serif;
+  padding-right: 7px;
+  text-align: left;
+  color: #45615e;
+}
+.ipaTable td {
+  padding: 0;
+  text-align: center;
+}
+.ipaSlash {
+  color: #728681;
+  width: 10px;
+}
+.ipaTable button {
+  width: 100%;
+  min-width: 31px;
+  min-height: 34px;
+  padding: 2px 4px;
+  color: inherit;
+  font: inherit;
+  letter-spacing: 0;
+}
+.ipaExpected button {
+  border-radius: 7px 7px 0 0;
+}
+.ipaDetected button {
+  border-radius: 0 0 7px 7px;
+}
+.ipaTable .currentSound button,
+.ipaTable button:hover:not(:disabled) {
+  color: #056458;
+  background: #dcefe9;
+}
+.ipaTable button:focus-visible {
+  outline-offset: -2px;
+}
+.ipaTable .differentSound button {
+  color: #a34018;
+  text-decoration: underline 2px #db703f;
+  text-underline-offset: 4px;
+}
+.ipaTable .differentSound.currentSound button {
+  color: #8c3410;
+  background: #ffe4d5;
+}
+.ipaDetected .unsureSound button {
+  color: #637875;
+}
+.ipaNote {
+  margin: 8px 0 0 2px;
+  color: #526a66;
+  font-size: 11.5px;
+}
+.soundLesson {
+  flex: 1 1 230px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.contrastHint,
+.unclearHint {
+  margin-bottom: 4px;
+  font-size: 13px;
+  font-weight: 660;
+}
+.contrastHint {
+  color: #a3411b;
+}
+.stressCue {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 12px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.stressPattern {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  max-width: 96px;
+  flex-shrink: 0;
+}
+.stressPattern i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #adc4be;
+}
+.stressPattern .primaryBeat {
+  width: 12px;
+  height: 12px;
+  background: var(--teal);
+}
+@container (max-width: 510px) {
+  .soundStudy {
+    padding: 12px;
+  }
+  .ipaPanel {
+    flex-basis: 100%;
+  }
+  .ipaTable {
+    border-spacing: 1px 0;
+    font-size: 18px;
+  }
+  .ipaTable th {
+    font-size: 12px;
+    padding-right: 3px;
+  }
+  .ipaTable button {
+    min-width: 28px;
+    padding-inline: 3px;
+  }
 }
 @container (max-width: 475px) {
   .pronunciation {

@@ -186,9 +186,18 @@ export function Dialog(props: DialogProps) {
             </p>
             <p>
               <b>4. Practice a word.</b> With a US voice, look for a highlighted word or choose one
-              yourself. <b>Compare word</b> plays the example first, then your voice. Try the sound
-              cue and record the whole sentence again. Grades are estimates. A sound cue is a
-              practice suggestion, and natural accents can vary.
+              yourself. <b>Compare word</b> plays the example first, then your voice. Each IPA
+              symbol represents one sound. Tap a symbol to see how to make it.
+            </p>
+            <p>
+              <b>Expected</b> shows the US English target. <b>Detected</b> estimates which sound
+              your recording was closer to at each position. Orange marks a possible difference. A
+              question mark means the comparison was unclear. Accents and connected speech can
+              affect the estimate, even for a high-scoring word.
+            </p>
+            <p>
+              For longer words, the large dot marks the syllable to emphasize. Try the tip, then
+              record the full sentence again to compare grades.
             </p>
             <p className="notice">
               Audio and text go to the computer hosting this app for local processing. No paid
