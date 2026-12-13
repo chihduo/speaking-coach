@@ -1,0 +1,112 @@
+# Development plan
+
+Build a personal English shadowing coach. The first release answers one question
+after each take. **What can I change when I say that sentence again?**
+
+## Practice loop
+
+1. Paste a script. Suggest sentence boundaries, preserve paragraph breaks, and let
+   the learner split long sentences or join fragments before practicing.
+2. Choose an English voice and pace. Generate one reference clip per sentence.
+   The learner can replay it as often as needed.
+3. Stop playback, then record the learner. Offer explicit start and stop controls,
+   a microphone level meter, and a way to discard a take.
+4. Play the two clips back to back. Show their pitch curves and speaking times.
+   Give one specific cue based on the clearest reliable difference.
+5. Retry, go back, or advance. On a retry, check the last cue first so the learner
+   can hear what changed. Keep the reference fixed across attempts.
+
+Start with listen-and-repeat to isolate the learner's voice. Later, offer
+simultaneous shadowing with headphones and test for playback leaking into the mic.
+
+## Implementation
+
+Use a React and TypeScript interface served by a loopback-only Python service
+with FastAPI. Use [browser microphone capture](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia)
+and [Web Audio](https://developer.mozilla.org/en-US/docs/Web/API/AudioWorklet)
+for recording and playback. Package dependencies and assets locally.
+
+The service handles synthesis, audio conversion, measurements, and cue selection.
+Keep a single session in memory. Associate each take with a sentence ID and a
+reference ID. A voice, text, or speed change creates a new reference. Discard
+late results from older attempts and release the microphone after recording.
+
+See [provider options](provider-options.md) for the boundaries between services.
+Start with the [local profile](../config/local.example.toml). Download and verify
+model files during setup, then load them from local paths during practice. Report
+missing files with a repair action. Never fetch a replacement during a session.
+
+## How feedback works
+
+- **Prepare both clips.** Decode to mono PCM at a common analysis rate, retaining
+  originals for playback. Trim leading and trailing silence for timing, preserve
+  internal pauses, and check for clipping and insufficient speech.
+- **Measure pitch.** Estimate fundamental frequency (F0) on voiced frames. Express
+  each value as `12 × log2(F0 / median voiced F0)` in semitones for that speaker's
+  clip. A lower voice can then match the same rise or fall. Leave gaps where
+  pitch is uncertain. Keep pitch range differences visible.
+- **Compare the delivery.** Measure speech duration, internal pause length,
+  pitch range, and the direction of the final voiced phrase. Use normalized time
+  for the first overlay and real seconds for pace. Only name a specific word once
+  its boundaries are reliable in both clips.
+- **Choose a cue.** If the ending clearly rises in the reference and falls in the
+  take, suggest a small lift at the end. If the recording is noisy or too short,
+  ask for another take. If the measured features agree, acknowledge the match.
+  Do not infer emotion, accent quality, or phoneme errors from pitch alone.
+
+## Milestones and acceptance tests
+
+### 1. Practice one sentence offline
+
+Start with one short sentence, one local voice, and a fixed speaking rate.
+Generate, listen, record, replay, compare the ending and pace, then retry.
+
+- After setup, block external networking and remove all service credentials.
+  Complete two attempts with the same reference and no external requests.
+- Check a synthetic rising contour against a pitch-shifted copy and a falling
+  version. Only the falling version should trigger a direction cue. Added
+  leading silence should leave the pace result unchanged.
+- Test silence, a clipped recording, and denied microphone access. Show a
+  recovery action and suppress unsupported advice.
+- Measure time from stopping a take to seeing the first cue. Target a warm
+  95th percentile under two seconds for 3–10 second sentences on a documented
+  CPU, over at least 30 takes. Report cold startup and synthesis separately.
+
+### 2. Practice a script
+
+Add editable sentence boundaries, selectable US and UK voices, speed control,
+navigation, progress, and automatic preparation of the next reference.
+
+- Exercise abbreviations, quotes, decimals, and manual line breaks.
+- Change speed and voice during practice. Verify that the audio, graph, and
+  suggestion always refer to the current reference and take.
+- Clear the session and confirm that raw recordings and script text are absent
+  from files, logs, and persistent browser storage.
+
+### 3. Give word-specific feedback
+
+Run local Whisper on both clips, match recognized words to the script, and
+use estimated word times for phrase replay. Compare relative pitch, duration,
+and energy as clues to emphasis. Track recurring differences within the session.
+
+- Compare timing estimates against a small set of manually marked recordings
+  from different speakers. Calibrate thresholds before enabling word-level cues.
+- Test repeated, skipped, and substituted words. Fall back to phrase-level
+  guidance when the match is ambiguous. A transcript mismatch alone cannot
+  establish a pronunciation error.
+- Let the learner replay just the relevant phrase and compare retries.
+  Revisit the first build's latency target with word analysis running separately.
+
+### 4. Evaluate optional services
+
+Add a hosted provider only for a demonstrated need, such as sound-level
+pronunciation assessment. First exercise the integration with a test double.
+
+- Switch a single provider without changing the practice screen or scoring rules.
+- Verify privacy, spending limits, failure handling, and offline behavior using
+  the [provider checklist](provider-options.md#adding-a-provider).
+- Only evaluate a real paid service after the user opts in. Compare its
+  usefulness, latency, and cost per session against the local baseline.
+
+Defer long-term history, accounts, and video import until the repeat-and-review
+loop works well. Persistent history should be optional and deletable.

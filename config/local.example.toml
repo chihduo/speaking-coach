@@ -1,0 +1,18 @@
+# Proposed first milestone defaults. This file does not launch an application.
+[practice]
+language = "en-US"
+speed = 1.0
+save_recordings = false
+
+[providers]
+voice = "kokoro-onnx"
+acoustics = "praat"
+transcription = "off"  # Switch to "faster-whisper" in milestone 3
+pronunciation = "off"
+coach = "rules"
+
+# Applies to all providers during practice, including any future cloud free tiers.
+[cloud]
+enabled = false
+allowed_providers = []
+session_budget_usd = 0

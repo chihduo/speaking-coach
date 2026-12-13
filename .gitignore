@@ -1,0 +1,15 @@
+# Private local settings, scripts, practice audio, and downloaded weights
+.env
+.env.*
+!.env.example
+/config/local.toml
+/data/
+/recordings/
+/models/
+
+# Python and web development
+.venv/
+__pycache__/
+.pytest_cache/
+node_modules/
+dist/
