@@ -80,7 +80,7 @@ function SoundComparison({ word }: { word: ScoredWord }) {
   function cell(s: Sound, i: number, row: 'expected' | 'detected') {
     const status = differs(s) ? 'differentSound' : s.detected === null ? 'unsureSound' : ''
     const label = row === 'expected' ? 'Sound ' : 'Estimate '
-    const estimate = s.detected ? 'detected /' + s.detected + '/' : 'unclear'
+    const estimate = s.detected ? 'detected /' + s.detected + '/' : 'model unsure'
     return (
       <td key={i} className={(i === selected ? 'currentSound ' : '') + status}>
         <button
@@ -120,7 +120,7 @@ function SoundComparison({ word }: { word: ScoredWord }) {
             </table>
           </div>
           <div className="ipaNote">
-            IPA estimates · {uncertain ? '? = unclear · ' : ''}Tap a sound
+            IPA estimates · {uncertain ? '? = model unsure · ' : ''}Tap a sound
           </div>
         </div>
         <div className="soundLesson">
@@ -129,9 +129,15 @@ function SoundComparison({ word }: { word: ScoredWord }) {
               Your /{sound.expected}/ may sound like /{sound.detected}/
             </div>
           )}
-          {sound.detected === null && <div className="unclearHint">This sound was unclear.</div>}
+          {sound.detected === null && (
+            <div className="unclearHint">
+              The model is unsure which sound it heard here. The grade covers the whole word.
+            </div>
+          )}
           <p>
-            <b>Try /{sound.expected}/ </b>
+            <b>
+              {sound.detected === null ? 'Practice' : 'Try'} /{sound.expected}/{' '}
+            </b>
             {sound.tip}
           </p>
         </div>
@@ -195,8 +201,8 @@ export function WordFeedback({ p }: { p: Practice }) {
               </select>
             </label>
             {word && (
-              <span className="wordGrade" title="Estimated pronunciation grade out of 10">
-                {previous != null ? <>Last {previous.toFixed(1)} → </> : null}Est.{' '}
+              <span className="wordGrade" title="Estimated pronunciation grade for the whole word">
+                Word grade {previous != null && <>· Last {previous.toFixed(1)} → </>}
                 {word.grade.toFixed(1)}/10
               </span>
             )}

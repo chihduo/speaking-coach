@@ -463,7 +463,11 @@ test('word grade selects a practice word, compares both clips and tracks a retry
   expect(updated.focus).toBeNull()
   expect(updated.words[3].grade).toBeGreaterThan(target.grade)
   await expect(grade).toContainText(
-    'Last ' + target.grade.toFixed(1) + ' → Est. ' + updated.words[3].grade.toFixed(1) + '/10',
+    'Word grade · Last ' +
+      target.grade.toFixed(1) +
+      ' → ' +
+      updated.words[3].grade.toFixed(1) +
+      '/10',
   )
   await expect(page.locator('.practiceWord[aria-pressed=true]')).toHaveText('peaceful')
   await page.setViewportSize({ width: 320, height: 740 })
@@ -611,10 +615,7 @@ test('IPA shows a likely substitution, offers a drill and refreshes on retry', a
   await expect(page.locator('.contrastHint')).toHaveCount(0)
 })
 
-test('long IPA stays paired and selectable on a phone, including unclear sounds', async ({
-  page,
-  request,
-}) => {
+test('a high word grade and uncertain IPA stay distinct on a phone', async ({ page, request }) => {
   await page.setViewportSize({ width: 320, height: 760 })
   const text = 'We practice pronunciation every day.'
   const raw = await request.post('/api/reference', { data: { text, voice: 'af_bella', speed: 1 } })
@@ -626,8 +627,10 @@ test('long IPA stays paired and selectable on a phone, including unclear sounds'
   await page.route('**/api/take', async (route) => {
     const response = await route.fetch()
     const json = await response.json()
-    // Simulate missing evidence at one position, independent of local audio resampling.
-    json.pronunciation.words[2].sounds.at(-1).detected = null
+    // Keep this high-grade example independent of local audio resampling.
+    const word = json.pronunciation.words[2]
+    word.grade = 9.91
+    word.sounds.at(-1).detected = null
     await route.fulfill({ response, json })
   })
   await page.locator('input[type=file]').setInputFiles({
@@ -641,7 +644,12 @@ test('long IPA stays paired and selectable on a phone, including unclear sounds'
   await expect.poll(() => table.locator('tbody').count()).toBeGreaterThan(1)
   await expect(table.locator('.ipaDetected button').last()).toHaveText('?')
   await table.locator('.ipaDetected button').last().click()
-  await expect(page.locator('.soundLesson')).toContainText('This sound was unclear')
+  await expect(page.locator('.wordGrade')).toHaveText('Word grade 9.9/10')
+  await expect(page.locator('.ipaNote')).toContainText('? = model unsure')
+  await expect(page.locator('.unclearHint')).toContainText('The grade covers the whole word')
+  await expect(table.locator('.ipaDetected button').last()).toHaveAccessibleName(/model unsure/)
+  await expect(table.locator('.currentSound.differentSound')).toHaveCount(0)
+  await expect(page.locator('.contrastHint')).toHaveCount(0)
   await expect(page.locator('.ipaExpected .currentSound')).toHaveText('n')
   await expect(page.locator('.stressCue')).toContainText('Syllable 4 of 5')
   expect(

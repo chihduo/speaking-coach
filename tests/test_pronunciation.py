@@ -154,6 +154,20 @@ def test_conditional_estimate_never_automatically_uses_the_competitor(prob, dete
     assert sounds[1].expected == "θ" and sounds[1].detected == detected
 
 
+def test_uncertain_contrast_does_not_penalize_a_high_word_grade():
+    result, times = inputs(word("pronunciation", 0.9911))
+    result.words[0].phones[0].ipa = "oʊ"
+    result.contrast = lambda wi, pi: {
+        "expected": result.words[wi].phones[pi].ipa,
+        "against": "ʊ",
+        "prob": 0.8539 if pi == 0 else 0.95,
+    }
+    feedback = review(result, times)
+    assert feedback.words[0].sounds[0].detected is None
+    assert feedback.words[0].grade == pytest.approx(9.911)
+    assert feedback.focus is None
+
+
 def test_missing_evidence_preserves_word_tip_and_does_not_invent_a_sound():
     result, times = inputs(word("with", 0.56))
     result.words[0].phones[0].end = 0.1

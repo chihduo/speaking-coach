@@ -191,9 +191,9 @@ export function Dialog(props: DialogProps) {
             </p>
             <p>
               <b>Expected</b> shows the US English target. <b>Detected</b> estimates which sound
-              your recording was closer to at each position. Orange marks a possible difference. A
-              question mark means the comparison was unclear. Accents and connected speech can
-              affect the estimate, even for a high-scoring word.
+              your recording was closer to at each position. Orange marks a possible difference. A{' '}
+              <b>?</b> means the model couldn’t identify one sound confidently. The whole word can
+              still earn a high grade. A question mark carries no extra penalty.
             </p>
             <p>
               For longer words, the large dot marks the syllable to emphasize. Try the tip, then
