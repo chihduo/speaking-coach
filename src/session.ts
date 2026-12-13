@@ -1,0 +1,98 @@
+export type Voice = { id: string; name: string; locale: string }
+export type Settings = { voices: Voice[]; voice: string; speed: number }
+export type Summary = { duration: number; pause: number; spread: number; ending: number | null }
+export type Profile = { start: number; summary: Summary; points: [number, number][] }
+export type Clip = { audio: ArrayBuffer; profile: Profile }
+export type Cue = { title: string; text: string; focus: string; progress: string | null }
+export type Take = { buffer: AudioBuffer; profile: Profile; cue: Cue }
+export type Result = { profile: Profile; cue: Cue }
+export const starter = [
+  'Let’s take the scenic route home.',
+  'Do you have time for a short walk?',
+  'There’s a little café just past the bridge.',
+  'We could sit outside and enjoy the view.',
+  'I haven’t been here in such a long time.',
+  'Let’s come back again next weekend.',
+]
+
+export function splitScript(input: string) {
+  const segmenter = new Intl.Segmenter('en', { granularity: 'sentence' })
+  return input.split(/\r?\n/).flatMap((line) => {
+    const result: string[] = []
+    for (const { segment } of segmenter.segment(line)) {
+      const s = segment.trim()
+      if (!s) continue
+      const prev = result.at(-1)
+      if (prev && /(?:\b(?:mr|ms|mrs|dr|prof|st|e\.g|i\.e)|\b[A-Z])\.$/i.test(prev)) {
+        result[result.length - 1] += ' ' + s
+      } else result.push(s)
+    }
+    return result
+  })
+}
+
+const desktop = document.querySelector<HTMLMetaElement>('meta[name="coach"]')
+export const standalone = !!desktop
+export const logo = document.querySelector<HTMLLinkElement>('link[rel="icon"]')!.href
+
+export async function api<T>(url: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  const headers = new Headers()
+  if (desktop) headers.set('X-Coach-Client', desktop.dataset.client!)
+  if (body !== undefined) headers.set('Content-Type', 'application/json')
+  const res = await fetch((desktop?.content ?? '') + '/api/' + url, {
+    signal,
+    headers,
+    credentials: 'omit',
+    ...(body === undefined
+      ? {}
+      : {
+          method: 'POST',
+          body: JSON.stringify(body),
+        }),
+  })
+  if (!res.ok) {
+    const detail = (await res.json().catch(() => ({}))).detail
+    throw new Error(
+      typeof detail === 'string' ? detail : 'The coach is unavailable. Please try again.',
+    )
+  }
+  return res.json()
+}
+
+// A cache belongs to one in-memory script and voice setting. No persistence.
+export class References {
+  private clips = new Map<number, Promise<Clip>>()
+  private abort = new AbortController()
+  constructor(
+    private script: string[],
+    private voice: string,
+    private speed: number,
+  ) {}
+  get(index: number): Promise<Clip> {
+    const existing = this.clips.get(index)
+    if (existing) return existing
+    const result = api<{ audio: string; profile: Profile }>(
+      'reference',
+      {
+        text: this.script[index],
+        voice: this.voice,
+        speed: this.speed,
+      },
+      this.abort.signal,
+    )
+      .then(({ profile, audio }) => ({
+        profile,
+        audio: Uint8Array.from(atob(audio), (x) => x.charCodeAt(0)).buffer,
+      }))
+      .catch((error) => {
+        this.clips.delete(index)
+        throw error
+      })
+    this.clips.set(index, result)
+    return result
+  }
+  clear() {
+    this.abort.abort()
+    this.clips.clear()
+  }
+}

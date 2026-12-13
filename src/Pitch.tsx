@@ -1,0 +1,297 @@
+import { useMemo } from 'react'
+import {
+  AudioLines,
+  CheckCircle2,
+  CircleHelp,
+  FileAudio,
+  Headphones,
+  Lightbulb,
+  Play,
+  Square,
+  TriangleAlert,
+} from 'lucide-react'
+import type { Profile } from './session'
+import type { Practice } from './usePractice'
+
+function line(profile: Profile, limit: number) {
+  const { start, points, summary } = profile
+  const segments: number[][][] = []
+  // A small symmetric smoothing window reduces jitter without bridging silent gaps.
+  points.forEach(([time, pitch], i) => {
+    const x = ((time - start) / summary.duration) * 1000
+    if (i === 0 || time - points[i - 1][0] > 0.105) segments.push([])
+    let total = pitch * 3,
+      count = 3
+    for (const j of [i - 2, i - 1, i + 1, i + 2]) {
+      if (points[j] && Math.abs(points[j][0] - time) <= 0.065) {
+        total += points[j][1]
+        count++
+      }
+    }
+    segments.at(-1)!.push([x, 60 - ((total / count) * 54) / limit])
+  })
+  return segments.map((path) => {
+    let d = 'M' + path[0].join(' ')
+    for (let i = 1; i < path.length - 1; i++) {
+      const [x, y] = path[i],
+        [nx, ny] = path[i + 1]
+      d += ' Q' + x + ' ' + y + ' ' + (x + nx) / 2 + ' ' + (y + ny) / 2
+    }
+    const last = path.at(-1)!
+    return {
+      d: d + ' L' + last.join(' '),
+      area: d + ' L' + last.join(' ') + ' V120 H' + path[0][0] + ' Z',
+    }
+  })
+}
+
+function Graph({ p }: { p: Practice }) {
+  const ref = p.clip!.profile,
+    own = p.take?.profile
+  const paths = useMemo(() => {
+    const max = (clip: Profile) => clip.points.reduce((m, [, v]) => Math.max(m, Math.abs(v)), 4)
+    const limit = Math.max(max(ref), own ? max(own) : 0)
+    return { ref: line(ref, limit), own: own && line(own, limit) }
+  }, [ref, own])
+  const head = p.playhead
+  const current = head?.part === 'take' && own ? own : ref
+  const position =
+    head && Math.min(1, Math.max(0, (head.time - current.start) / current.summary.duration))
+  return (
+    <div className="graph">
+      <div className="yaxis">
+        <span>High</span>
+        <span>Low</span>
+      </div>
+      <div className="plot">
+        <svg
+          viewBox="0 0 1000 120"
+          preserveAspectRatio="none"
+          role="img"
+          aria-label="Relative pitch from start to end of each sentence. Gaps indicate no reliable pitch."
+        >
+          <defs>
+            <linearGradient id="area" x2="0" y2="1">
+              <stop stopColor="#159d8c" stopOpacity=".18" />
+              <stop offset="1" stopColor="#159d8c" stopOpacity=".01" />
+            </linearGradient>
+          </defs>
+          {[0, 30, 60, 90, 120].map((y) => (
+            <path
+              key={y}
+              d={`M0 ${y}h1000`}
+              vectorEffect="non-scaling-stroke"
+              fill="none"
+              stroke={y === 60 ? '#ccd8d5' : '#e4eae8'}
+              strokeDasharray="4 5"
+            />
+          ))}
+          {paths.ref.map(({ d, area }, i) => (
+            <g key={i}>
+              <path d={area} fill="url(#area)" />
+              <path d={d} className="curve" stroke="#079587" />
+            </g>
+          ))}
+          {paths.own?.map(({ d }, i) => (
+            <path key={i} d={d} className="curve" stroke="#ee8055" />
+          ))}
+        </svg>
+        {position !== undefined && (
+          <i className={'cursor ' + head!.part} style={{ left: position * 100 + '%' }} />
+        )}
+        <div className="axis">
+          <span>Start</span>
+          <span>Middle</span>
+          <span>End</span>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Meter({ p }: { p: Practice }) {
+  return (
+    <div className="level" aria-live="off">
+      <span>
+        <i /> Recording · {p.meter.time.toFixed(1)}s
+      </span>
+      <meter aria-label="Microphone level" min="0" max="1" value={Math.min(1, p.meter.rms * 6)} />
+    </div>
+  )
+}
+
+export function Pitch({ p, help, upload }: { p: Practice; help: () => void; upload: () => void }) {
+  const { take, clip, error, mode, playhead } = p
+  const ref = clip?.profile.summary
+  const self = take?.profile.summary
+  const playingTake = playhead?.part === 'take' && !playhead.sequence
+  return (
+    <section className="card feedback">
+      <header className="row">
+        <h2>
+          Pitch comparison{' '}
+          <button
+            aria-label="How to read the pitch chart"
+            className="icon explain"
+            onClick={help}
+            disabled={p.busy}
+          >
+            <CircleHelp size={16} />
+          </button>
+        </h2>
+        <div className="legend">
+          <span>Reference</span>
+          <span className="mine">You</span>
+        </div>
+      </header>
+      {clip ? (
+        <Graph p={p} />
+      ) : (
+        <div className="blank">
+          {p.loading ? 'Preparing your reference…' : 'No audio available'}
+        </div>
+      )}
+      {take && ref && self && (
+        <div className="review">
+          <div className="durations">
+            <span>
+              Reference <b>{ref.duration.toFixed(1)}s</b>
+            </span>
+            <span>
+              You <b>{self.duration.toFixed(1)}s</b>
+            </span>
+          </div>
+          <div className="replay">
+            <button disabled={p.busy} onClick={() => p.play('take')}>
+              {playingTake ? (
+                <Square size={14} fill="currentColor" />
+              ) : (
+                <Play size={14} fill="currentColor" />
+              )}
+              {playingTake ? 'Stop' : 'My take'}
+            </button>
+            <button disabled={p.busy} onClick={() => p.play('reference', 'both')}>
+              {playhead?.sequence === 'both' ? (
+                <Square size={15} fill="currentColor" />
+              ) : (
+                <Headphones size={16} />
+              )}
+              {playhead?.sequence === 'both' ? 'Stop both' : 'Play both'}
+            </button>
+            <button disabled={p.busy} onClick={() => p.play('reference', 'endings')}>
+              {playhead?.sequence === 'endings' ? (
+                <Square size={15} fill="currentColor" />
+              ) : (
+                <AudioLines size={16} />
+              )}
+              {playhead?.sequence === 'endings' ? 'Stop endings' : 'Play endings'}
+            </button>
+          </div>
+        </div>
+      )}
+      <div
+        className={
+          'advice' + (error ? ' error' : '') + (take && !error && !p.busy ? ' hasCue' : '')
+        }
+        role="status"
+      >
+        {error ? (
+          <>
+            <TriangleAlert />
+            <div>
+              {error}{' '}
+              {!clip && (
+                <button className="link" onClick={() => p.change({})}>
+                  Try again
+                </button>
+              )}
+            </div>
+          </>
+        ) : mode === 'recording' ? (
+          <Meter p={p} />
+        ) : mode === 'requesting' ? (
+          <>
+            <AudioLines />
+            Waiting for microphone permission…
+          </>
+        ) : mode === 'analyzing' ? (
+          <>
+            <AudioLines />
+            Comparing your pitch and timing…
+          </>
+        ) : take ? (
+          <>
+            {take.cue.focus === 'match' ? <CheckCircle2 /> : <Lightbulb />}
+            <div>
+              <strong>{take.cue.title}</strong> {take.cue.text}
+              {take.cue.progress && <span className="improved">{take.cue.progress}</span>}
+            </div>
+          </>
+        ) : (
+          <>
+            <Lightbulb />
+            <span>Add your take to see your pitch and get personalized feedback.</span>
+          </>
+        )}
+      </div>
+      {ref && self && (
+        <details className="stats">
+          <summary>Timing and pitch details</summary>
+          <table>
+            <thead>
+              <tr>
+                <th>Measure</th>
+                <th>Reference</th>
+                <th>You</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th>Speaking time</th>
+                {[ref, self].map((m, i) => (
+                  <td key={i}>{m.duration.toFixed(2)} s</td>
+                ))}
+              </tr>
+              <tr>
+                <th>Longest pause</th>
+                {[ref, self].map((m, i) => (
+                  <td key={i}>{m.pause ? m.pause.toFixed(2) + ' s' : 'Under 0.25 s'}</td>
+                ))}
+              </tr>
+              <tr>
+                <th>Pitch range</th>
+                {[ref, self].map((m, i) => (
+                  <td key={i}>{m.spread.toFixed(1)} st</td>
+                ))}
+              </tr>
+              <tr>
+                <th>Final pitch change</th>
+                {[ref, self].map((m, i) => (
+                  <td key={i}>
+                    {m.ending === null
+                      ? 'Unclear'
+                      : (m.ending > 0 ? '+' : '') + m.ending.toFixed(1) + ' st'}
+                  </td>
+                ))}
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            Pitch is measured in semitones (st). The range covers the middle 80% of voiced sounds. A
+            positive ending change means a rise. A negative change means a fall.
+          </p>
+        </details>
+      )}
+      <div className="smallActions">
+        <button disabled={!clip || p.busy} onClick={upload}>
+          <FileAudio size={15} /> Upload a take
+        </button>
+        {take && !p.busy && (
+          <button onClick={p.cancel} hidden={!error}>
+            Show last feedback
+          </button>
+        )}
+      </div>
+    </section>
+  )
+}

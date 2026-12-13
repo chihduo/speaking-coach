@@ -1,0 +1,177 @@
+"""Stateless local API. Audio and script text only live for one request."""
+
+import base64
+import binascii
+import io
+import ipaddress
+import os
+import secrets
+import wave
+from contextlib import asynccontextmanager
+
+import numpy as np
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field, field_validator
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from .analysis import BadTake, Summary
+from .desktop import portable_html
+from .models import ROOT
+from .providers import Providers, build_providers
+
+
+class Sentence(BaseModel):
+    text: str = Field(min_length=1, max_length=240)
+    voice: str = Field(max_length=60)
+    speed: float = Field(ge=0.65, le=1.25, allow_inf_nan=False)
+
+    @field_validator("text")
+    @classmethod
+    def readable(cls, value):
+        if not any(c.isascii() and c.isalnum() for c in value):
+            raise ValueError("Use an English sentence")
+        return " ".join(value.split())
+
+
+class Attempt(BaseModel):
+    pcm: str = Field(min_length=1, max_length=1_920_000)
+    reference: Summary
+    previous: Summary | None = None
+
+
+def wav_data(audio: np.ndarray, rate: int) -> str:
+    stream = io.BytesIO()
+    with wave.open(stream, "wb") as file:
+        file.setparams((1, 2, rate, 0, "NONE", "NONE"))
+        file.writeframes((audio.clip(-1, 1) * 32767).astype("<i2").tobytes())
+    return base64.b64encode(stream.getvalue()).decode("ascii")
+
+
+def create_app(providers: Providers | None = None):
+    @asynccontextmanager
+    async def lifespan(app):
+        app.state.providers = providers or build_providers()
+        yield
+
+    app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    hosts = ["127.0.0.1", "localhost"] + os.environ.get("COACH_HOSTS", "").split(",")
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=[h for h in hosts if h])
+
+    # Only a client downloaded from this running instance can call the API
+    # from a local file. Ordinary web requests remain same-origin.
+    desktop_key = secrets.token_urlsafe(32)
+    paths = {"/api/settings", "/api/reference", "/api/take"}
+
+    @app.get("/microphone.html")
+    def download(request: Request):
+        # Construct the address from our bound socket, never from the Host header.
+        address, port = request.scope["server"]
+        endpoint = f"http://{ipaddress.IPv4Address(address)}:{int(port)}"
+        return HTMLResponse(
+            portable_html(ROOT / "dist", endpoint, desktop_key),
+            headers={
+                "Content-Disposition": 'attachment; filename="Speaking-Coach.html"',
+            },
+        )
+
+    @app.middleware("http")
+    async def private_session(request: Request, call_next):
+        origin = request.headers.get("origin")
+        desktop = origin == "null" and request.url.path in paths
+        if desktop:
+            if request.method == "OPTIONS":
+                return Response(
+                    status_code=204,
+                    headers={
+                        "Access-Control-Allow-Origin": "*",
+                        "Access-Control-Allow-Headers": "content-type, x-coach-client",
+                        "Access-Control-Allow-Methods": "GET, POST",
+                        "Access-Control-Max-Age": "600",
+                    },
+                )
+            key = request.headers.get("x-coach-client", "")
+            if not key.isascii() or not secrets.compare_digest(key, desktop_key):
+                return JSONResponse(
+                    {"detail": "Download a fresh microphone version."}, status_code=403
+                )
+        elif origin and origin not in {
+            "http://" + request.headers.get("host", ""),
+            "https://" + request.headers.get("host", ""),
+        }:
+            return JSONResponse({"detail": "Open the coach directly."}, status_code=403)
+        if request.method == "POST":
+            if request.headers.get("content-type", "").split(";")[0] != "application/json":
+                return JSONResponse({"detail": "Use a JSON request."}, status_code=415)
+            length = request.headers.get("content-length", "")
+            limit = 2_000_000 if request.url.path == "/api/take" else 4096
+            if not length.isdecimal() or len(length) > 9 or int(length) > limit:
+                return JSONResponse({"detail": "Try a shorter clip or sentence."}, status_code=413)
+        response = await call_next(request)
+        if desktop:
+            response.headers["Access-Control-Allow-Origin"] = "*"
+        response.headers.update(
+            {
+                "Cache-Control": "no-store",
+                "Referrer-Policy": "no-referrer",
+                "X-Content-Type-Options": "nosniff",
+                "Permissions-Policy": "microphone=(self), camera=(), geolocation=()",
+                "Content-Security-Policy": "default-src 'self'; object-src 'none'; frame-ancestors 'none'; "
+                "base-uri 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:",
+            }
+        )
+        return response
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(request, exc):
+        return JSONResponse(
+            {"detail": "Check the sentence length and recording settings."}, status_code=422
+        )
+
+    @app.get("/api/settings")
+    def settings():
+        services = app.state.providers
+        return {
+            "voices": services.voice.voices,
+            "voice": services.default_voice,
+            "speed": services.speed,
+        }
+
+    @app.post("/api/reference")
+    def reference(sentence: Sentence):
+        services = app.state.providers
+        voice = next((v for v in services.voice.voices if v.id == sentence.voice), None)
+        if not voice:
+            raise HTTPException(422, "Select an available voice.")
+        try:
+            samples, rate = services.voice.render(sentence.text, voice, sentence.speed)
+            profile = services.acoustics.analyze(samples, rate)
+        except ValueError:
+            raise HTTPException(
+                422,
+                "Couldn’t generate a clear example. Try a longer English phrase or another voice.",
+            ) from None
+        return {"audio": wav_data(samples, rate), "profile": profile}
+
+    @app.post("/api/take")
+    def assess(attempt: Attempt):
+        services = app.state.providers
+        try:
+            raw = base64.b64decode(attempt.pcm, validate=True)
+            samples = np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768
+        except (binascii.Error, ValueError):
+            raise HTTPException(422, "Invalid audio. Please record another take.") from None
+        try:
+            profile = services.acoustics.analyze(samples, 16000)
+        except BadTake as issue:
+            raise HTTPException(422, str(issue)) from None
+        cue = services.coach.explain(attempt.reference, profile.summary, attempt.previous)
+        return {"profile": profile, "cue": cue}
+
+    app.mount("/", StaticFiles(directory=ROOT / "dist", html=True, check_dir=False))
+    return app
+
+
+app = create_app()

@@ -1,5 +1,7 @@
 # Development plan
 
+**Prototype status.** Milestones 1 and 2 are implemented. The [practice guide](../README.md) covers the local app and [private access](private-access.md) covers remote use. Word alignment and hosted services remain future work.
+
 Build a personal English shadowing coach. The first release answers one question
 after each take. **What can I change when I say that sentence again?**
 
@@ -22,9 +24,9 @@ simultaneous shadowing with headphones and test for playback leaking into the mi
 ## Implementation
 
 Use a React and TypeScript interface served by a loopback-only Python service
-with FastAPI. Use [browser microphone capture](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia)
+with FastAPI by default. Tailnet mode also binds the assigned Tailscale IPv4 address. Use [browser microphone capture](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia)
 and [Web Audio](https://developer.mozilla.org/en-US/docs/Web/API/AudioWorklet)
-for recording and playback. Package dependencies and assets locally.
+for recording and playback. The downloadable client uses the browser’s native recorder. Package dependencies and assets locally.
 
 The service handles synthesis, audio conversion, measurements, and cue selection.
 Keep a single session in memory. Associate each take with a sentence ID and a

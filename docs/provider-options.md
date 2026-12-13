@@ -1,6 +1,6 @@
 # Provider options
 
-## Recommended starting point
+## Local prototype
 
 Use one local tool for each task. A cloud service with a free allowance still
 requires network access and may incur charges. The default path has no metered
@@ -39,7 +39,7 @@ would require permission to send the recording.
 
 ## Framework design
 
-The Python service owns a registry keyed by capability and provider ID. Read
+The [Python service](../coach/providers.py) implements the voice, acoustics and coach contracts. Transcription and pronunciation are planned extensions. The registry uses capability and provider ID. Read
 the selected IDs from the [local profile](../config/local.example.toml) at
 startup. Construct only the enabled adapters. Keep vendor SDKs and response
 formats inside the adapters. The session code sees these contracts.
@@ -52,9 +52,8 @@ formats inside the adapters. The session code sees these contracts.
 | `pronunciation` | Take, sentence and locale | Optional word and sound findings with provider and score scale |
 | `coach` | Selected finding and supporting measurements | One suggestion and an optional replay span |
 
-Use milliseconds from the start of the original clip for all time spans.
-Keep the trim offset for mapping analysis back to playback. Include provider,
-model version, and locale with results. Represent unavailable features as
+Use seconds from the start of the original clip for all time spans, matching the Web Audio playback clock.
+Keep the trim offset for mapping analysis back to playback. When multiple providers become available, include provider, model version, and locale with results. Represent unavailable features as
 missing. A missing score is distinct from a score of zero.
 
 The comparison code owns pitch normalization, time alignment, reliability

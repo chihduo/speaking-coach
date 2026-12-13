@@ -1,4 +1,4 @@
-# Proposed first milestone defaults. This file does not launch an application.
+# Active defaults. Copy to config/local.toml for private overrides.
 [practice]
 language = "en-US"
 speed = 1.0
@@ -7,7 +7,7 @@ save_recordings = false
 [providers]
 voice = "kokoro-onnx"
 acoustics = "praat"
-transcription = "off"  # Switch to "faster-whisper" in milestone 3
+transcription = "off"  # Planned for milestone 3
 pronunciation = "off"
 coach = "rules"
 
