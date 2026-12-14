@@ -123,15 +123,23 @@ for (const portable of [false, true]) {
           }
         })
         await page.goto(target)
+        const replay = button(page, 'Replay my recording')
+        await expect(replay).toHaveCount(0)
         await button(page, 'Record').click()
         await expect(button(page, 'Stop')).toBeVisible()
         await page.waitForTimeout(1450)
         await button(page, 'Stop').click()
         await expect(page.locator('.advice.hasCue')).toBeVisible()
         await expect(button(page, 'Retry')).toBeEnabled()
+        await expect(page.locator('.transport button')).toHaveText(['Listen', 'Retry', 'Replay'])
+        await replay.click()
+        await expect(page.getByLabel('Playback source')).toHaveValue('take')
+        await button(page, 'Stop replay').click()
         await button(page, 'Retry').click()
         await expect(button(page, 'Stop')).toBeVisible()
+        await expect(replay).toHaveCount(0)
         await button(page, 'Discard').click()
+        await expect(replay).toBeEnabled()
         await expect(button(page, 'My take')).toBeEnabled()
         expect(await page.evaluate(() => window.testStream.active)).toBe(false)
       } finally {
@@ -219,6 +227,20 @@ test('My take and Play both skip outer silence and keep a pause mid-sentence', a
   expect(reference.offset).toBe(0)
   expect(own.offset).toBe(solo.offset)
   expect(own.duration).toBe(solo.duration)
+
+  // Replay beside Retry always starts the full, trimmed take, even after a comparison or pause.
+  const replay = button(page, 'Replay my recording')
+  await replay.click()
+  await expect(page.getByLabel('Playback source')).toHaveValue('take')
+  await expect.poll(() => page.evaluate(() => window.starts.length)).toBe(4)
+  await button(page, 'Pause').click()
+  await page.getByRole('slider').fill('0.4')
+  await replay.click()
+  await expect.poll(() => page.evaluate(() => window.starts.length)).toBe(5)
+  for (const event of await page.evaluate(() => window.starts.slice(3))) {
+    expect(event.offset).toBe(solo.offset)
+    expect(event.duration).toBe(solo.duration)
+  }
 })
 
 test('Play together aligns speech starts, lets the longer clip finish and stops both on demand', async ({
@@ -460,6 +482,10 @@ test('word grade selects a practice word, compares both clips and tracks a retry
   expect(own.duration).toBeCloseTo(target.end - target.start, 3)
   expect(own.when - reference.when).toBeCloseTo(reference.duration + 0.3, 3)
   await expect(page.getByLabel('Playback source')).toHaveValue('word')
+  await button(page, 'Replay my recording').click()
+  await expect(page.getByLabel('Playback source')).toHaveValue('take')
+  await expect.poll(() => page.evaluate(() => window.starts.length)).toBe(3)
+  expect(await page.evaluate(() => window.starts[2].duration)).toBeGreaterThan(own.duration)
   await button(page, 'Practice take, word 2').click()
   await expect(page.getByLabel('Playback source')).toHaveValue('reference')
   await expect(page.getByLabel('Word to practice')).toHaveValue('1')
@@ -480,6 +506,11 @@ test('word grade selects a practice word, compares both clips and tracks a retry
     'Practice peaceful, word 4',
   )
   await page.setViewportSize({ width: 320, height: 740 })
+  const retryBox = await button(page, 'Retry').boundingBox()
+  const replay = await button(page, 'Replay my recording').boundingBox()
+  expect(replay.y).toBe(retryBox.y)
+  expect(replay.x).toBeGreaterThan(retryBox.x + retryBox.width)
+  expect(replay.x + replay.width).toBeLessThanOrEqual(320)
   expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBeTruthy()
 })
 

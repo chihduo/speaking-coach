@@ -21,6 +21,7 @@ record yourself, and try a specific change in the next take.
 2. Choose one of five US and UK voices and a speed from 0.7× to 1.2×. Press
    **Listen**, then **Record**. Press **Stop** when you finish. Recording stops
    automatically at 45 seconds. You can also upload a short audio file.
+   Press **Replay** next to **Retry** to hear your latest take from the start.
    Playback trims silence around your speech automatically, keeping a small
    margin at each end and preserving pauses within the sentence.
 3. **Play both** plays the reference followed by your take. **Play together**

@@ -36,6 +36,7 @@ function Studio({ settings }: { settings: Settings }) {
   const current = lines[index]
   const selected = settings.voices.find((v) => v.id === voice)!
   const isPlaying = p.player.playing && p.player.mode === 'reference'
+  const replayingTake = p.player.playing && p.player.mode === 'take'
   const canRecord =
     window.isSecureContext &&
     !!navigator.mediaDevices?.getUserMedia &&
@@ -243,6 +244,23 @@ function Studio({ settings }: { settings: Settings }) {
                         {canRecord ? <Mic size={19} /> : <Upload size={18} />}
                         {canRecord ? (take ? 'Retry' : 'Record') : 'Upload'}
                       </button>
+                      {take && (
+                        <button
+                          className="outline"
+                          aria-label={replayingTake ? 'Stop replay' : 'Replay my recording'}
+                          title={
+                            replayingTake ? 'Stop playback' : 'Hear your recording from the start'
+                          }
+                          onClick={replayingTake ? p.player.stop : () => p.player.replay('take')}
+                        >
+                          {replayingTake ? (
+                            <Square size={15} fill="currentColor" />
+                          ) : (
+                            <RotateCcw size={17} />
+                          )}
+                          {replayingTake ? 'Stop' : 'Replay'}
+                        </button>
+                      )}
                     </>
                   )}
                 </div>

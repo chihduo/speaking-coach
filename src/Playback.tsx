@@ -53,7 +53,7 @@ export function PlaybackControls({ p }: { p: Practice }) {
         aria-label="Replay"
         title="Replay from the beginning"
         disabled={disabled}
-        onClick={player.replay}
+        onClick={() => player.replay(mode)}
       >
         <RotateCcw size={18} />
       </button>
