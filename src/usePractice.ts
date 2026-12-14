@@ -12,6 +12,7 @@ import {
 } from './session'
 import { library, type PracticeScript } from './scripts'
 import { usePlayback } from './usePlayback'
+import { useSoundProfile } from './useSoundProfile'
 
 type Mode = 'idle' | 'requesting' | 'recording' | 'analyzing'
 
@@ -22,6 +23,7 @@ function newSession(script: PracticeScript) {
 export function usePractice(settings: Settings) {
   const [sessions, setSessions] = useState(() => library.map(newSession))
   const [activeScript, setActiveScript] = useState(0)
+  const soundProfile = useSoundProfile()
   const { script, index, takes } = sessions[activeScript]
   const { lines } = script
   const section = script.sections.filter((part) => part.start <= index).at(-1)
@@ -174,6 +176,7 @@ export function usePractice(settings: Settings) {
 
   function clearSession() {
     prepareReference()
+    soundProfile.clear()
     setSessions(library.map(newSession))
     setActiveScript(0)
   }
@@ -211,7 +214,10 @@ export function usePractice(settings: Settings) {
           reference: clip,
           pairs: pairWords(clip, next),
           previousGrades,
+          previousScores: review?.scores,
+          attempt: (take?.attempt ?? 0) + 1,
         }
+        soundProfile.add(next)
         updateCurrent({ takes: new Map(takes).set(index, recording) })
         // Follow a new suggestion, or keep practicing the same word across retries.
         setSelectedWord(
@@ -277,6 +283,7 @@ export function usePractice(settings: Settings) {
 
   return {
     sessions,
+    soundProfile,
     activeScript,
     section,
     script,

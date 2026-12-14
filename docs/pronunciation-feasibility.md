@@ -35,6 +35,32 @@ It suggests practicing emphasis when the estimated match is at most 0.20
 and reports a close match at 0.80 or higher. These settings still need
 validation with human learners.
 
+### Sentence scores and practice guidance
+
+The report uses Pronunciada’s continuous accuracy, fluency, prosodic and
+total scores scaled to ten, plus completeness scaled to 100%. Unavailable
+measurements stay blank. A word is a possible omission only when the model
+marks it omitted and it has a known pronunciation.
+
+For each aligned word, the browser measures duration before playback padding,
+median pitch from at least three voiced contour points, and mean-square
+signal level in dB for words at least 65 ms long. It centers level on the
+median of at least three words measurable in both clips. That removes
+a constant gain difference between microphones. A boundary gap is compared
+only when both neighboring words were aligned in both recordings.
+
+Initial practice thresholds are 85 ms and 28% for duration, 4 dB for level
+and 2.5 semitones for pitch. A pause of at least 300 ms that differs by
+240 ms or more takes priority. These are coaching heuristics for matching
+a particular example. They do not change any model grades or establish that
+another reading is wrong.
+
+The personal profile counts only confident two-way sound estimates. Each
+expected/detected pair has an occurrence count and a count of distinct takes
+containing the pair. Repeated differences are ranked by number of takes,
+then by the share of that expected sound’s clear estimates. Only the counts
+and IPA labels can be saved, with explicit opt-in on this browser.
+
 ### Word selection results
 
 In the follow-up comparison, 14,227 words in 2,240 recordings from the

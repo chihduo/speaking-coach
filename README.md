@@ -37,7 +37,10 @@ record yourself, and try a specific change in the next take.
    and press **Compare word**. Tap an individual sound in the word details
    for a practice tip. Use **Retry** to record the sentence again and compare
    grades.
-5. Choose **New script** to add your own text and an optional title. Use
+5. Open **Report** below Replay to choose a practice target. Play the example
+   and try the suggested exercise. **Rhythm & stress**, **Profile** and
+   **Pitch chart** jump to the corresponding panels.
+6. Choose **New script** to add your own text and an optional title. Use
    **Review split** to adjust sentence boundaries. Use up to 60 lines of
    240 characters each. **Edit** opens a copy of a built-in script. Editing
    your own script replaces that entry and clears its recordings.
@@ -45,6 +48,33 @@ record yourself, and try a specific change in the next take.
 Recordings, progress and custom scripts stay in this tab until you reload or
 use **Clear session**. The three built-in scripts remain available. Changing
 the voice or speed asks before clearing recordings across all scripts.
+The pronunciation profile includes retries and practice with other scripts.
+To keep it across sessions, opt in under **Profile**. Only IPA symbols and
+counts are stored in this browser. Turn the option off to delete the saved
+copy. **Clear session** erases both the current and saved counts.
+
+### Practice report
+
+With a US voice, the report shows Pronunciada’s overall grade, accuracy,
+fluency and prosody out of ten. Completeness estimates the percentage of the
+script that was heard. Each grade comes from the model directly. The overall
+grade can differ from the average of the other measures. Changes compare
+the displayed values with the previous take of the same sentence. Poor audio
+or a weak script match can suppress the scores. UK voices still get acoustic
+feedback and playback.
+
+The report picks one or two exercises using the current sounds, stress,
+possible omissions and delivery. Listen to confirm a suggestion before
+practicing it. The model can miss a word that was spoken quickly.
+
+- **Rhythm & stress** compares the unpadded duration of each aligned word,
+  its median pitch relative to the speaker’s median and its average signal
+  level relative to the typical word in that clip. The top row is the
+  reference, the bottom row your take. Tap a word to hear the pair.
+- **Pronunciation profile** shows up to four recurring sound differences.
+  A contrast must appear in at least two separate takes. Unknown sounds are
+  excluded. Example buttons play matching words still available in the open
+  script.
 
 ### Playback controls
 

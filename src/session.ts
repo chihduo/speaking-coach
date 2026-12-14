@@ -2,7 +2,12 @@ export type Voice = { id: string; name: string; locale: string }
 export type Settings = { voices: Voice[]; voice: string; speed: number; pronunciation?: boolean }
 export type Summary = { duration: number; pause: number; spread: number; ending: number | null }
 export type Profile = { start: number; summary: Summary; points: [number, number][] }
-export type WordSpan = { text: string; start: number; end: number }
+export type WordSpan = {
+  text: string
+  start: number
+  end: number
+  bounds?: [number, number] | null
+}
 export type Sound = { expected: string; detected: string | null; tip: string }
 export type ScoredWord = WordSpan & {
   grade: number
@@ -19,7 +24,13 @@ export function hasUnsureSound(word: ScoredWord) {
   return word.sounds?.some((s) => s.detected === null)
 }
 
-type Pronunciation = {
+export type Scores = Partial<
+  Record<'overall' | 'accuracy' | 'fluency' | 'prosody' | 'completeness', number>
+>
+export type Pronunciation = {
+  scores?: Scores | null
+  omitted?: string[] | null
+  issues?: string[] | null
   status: 'ready' | 'uncertain' | 'unsupported' | 'unavailable'
   words: (ScoredWord | null)[] | null
   focus: number | null
@@ -33,6 +44,8 @@ export type Take = Result & {
   reference: Clip
   pairs?: (WordPair | null)[]
   previousGrades?: (number | null)[]
+  previousScores?: Scores | null
+  attempt: number
 }
 
 // Preserve positions, including omissions. Repeated words have different playback ranges.

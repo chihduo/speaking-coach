@@ -201,3 +201,49 @@ def test_word_stress_is_an_estimate_for_the_expected_syllable(prob, match):
     assert (reviewed.stress.syllable, reviewed.stress.total) == (2, 2)
     assert reviewed.stress.match is match
     assert reviewed.sounds[1].detected == "ɡ"
+
+
+def test_sentence_grades_use_the_model_scales_and_real_omissions():
+    result, times = inputs(
+        word("we", 0.76), word("should", 0.2, omitted=True), word("go", 0.91)
+    )
+    result.prob = 0.99
+    result.scores = {"accuracy": 0.79, "fluency": 0.91, "prosodic": 0.81, "total": 0.83}
+    result.completeness = 2 / 3
+    # Playback padding and the aligned endpoints have different purposes.
+    times.words[0].start, times.words[0].end = 0.045, 0.655
+    feedback = review(result, times)
+    assert feedback.scores == pytest.approx(
+        {
+            "accuracy": 7.9,
+            "fluency": 9.1,
+            "prosody": 8.1,
+            "overall": 8.3,
+            "completeness": 200 / 3,
+        }
+    )
+    assert feedback.omitted == ["should"]
+    assert feedback.words[0].bounds == (0.045, 0.655)
+    assert (feedback.words[0].start, feedback.words[0].end) == (0, 0.7)
+    assert feedback.words[1] is None
+    times.fits = False
+    uncertain = review(result, times)
+    assert uncertain.scores is None and uncertain.omitted is None
+
+
+def test_missing_or_invalid_evidence_does_not_make_a_zero_or_an_omission():
+    result, times = inputs(
+        word("we", 0.88),
+        word("take", 0.84),
+        word("our", 0.5),
+        word("Xyzzy", 0.22, omitted=True),
+    )
+    result.warnings = ["oov:xyzzy"]
+    times.words[2].found = False
+    times.words[0].start, times.words[0].end = -1, 0.5
+    result.scores = {"accuracy": float("nan"), "total": 0, "prosodic": 1.2}
+    result.completeness = None
+    feedback = review(result, times)
+    assert feedback.scores == {"overall": 0}
+    assert feedback.omitted == []
+    assert feedback.words[0].bounds is None

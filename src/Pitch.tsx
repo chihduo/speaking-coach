@@ -154,7 +154,7 @@ export function Pitch({ p, help, upload }: { p: Practice; help: () => void; uplo
   const ref = clip?.profile.summary
   const self = take?.profile.summary
   return (
-    <section className="card feedback">
+    <section className="card feedback" id="pitch-comparison" tabIndex={-1}>
       <header className="row">
         <h2>
           Pitch comparison{' '}

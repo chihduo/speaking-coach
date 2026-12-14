@@ -2,7 +2,7 @@
 
 import math
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from threading import Lock
 
 from .models import WORD_MODEL, WORD_SHA256, verified
@@ -120,6 +120,8 @@ class Span:
     text: str
     start: float
     end: float
+    # Playback includes a small margin. Rhythm uses the aligned word itself.
+    bounds: tuple[float, float] | None = field(default=None, kw_only=True)
 
 
 @dataclass(frozen=True)
@@ -152,6 +154,26 @@ class Review:
     status: str
     words: list[Word | None] | None = None
     focus: int | None = None
+    scores: dict[str, float] | None = None
+    omitted: list[str] | None = None
+    issues: list[str] | None = None
+
+
+def sentence_scores(result):
+    # These are regressions on expert grades. The pass probability is separate.
+    source = getattr(result, "scores", None) or {}
+    values = {
+        "accuracy": source.get("accuracy"),
+        "fluency": source.get("fluency"),
+        "prosody": source.get("prosodic"),
+        "overall": source.get("total"),
+        "completeness": getattr(result, "completeness", None),
+    }
+    return {
+        key: float(value) * (100 if key == "completeness" else 10)
+        for key, value in values.items()
+        if value is not None and 0 <= value <= 1
+    }
 
 
 def span_for(timing, duration):
@@ -163,7 +185,14 @@ def span_for(timing, duration):
         or not 0 <= start < end <= duration + 0.001
     ):
         return None
-    return Span(timing.text, start, min(duration, end))
+    bounds = None
+    if (
+        getattr(timing, "start", None) is not None
+        and getattr(timing, "end", None) is not None
+        and 0 <= timing.start < timing.end <= duration + 0.001
+    ):
+        bounds = (timing.start, min(duration, timing.end))
+    return Span(timing.text, start, min(duration, end), bounds=bounds)
 
 
 LISTEN = "Listen for the beginning and ending. Say the word slowly, then repeat the sentence."
@@ -268,6 +297,7 @@ def word_feedback(result, wi, span):
         sounds,
         practice,
         word_stress(word),
+        bounds=span.bounds,
     )
 
 
@@ -309,7 +339,11 @@ def review(result, timings):
     words = [
         word_feedback(result, i, span) if span else None for i, span in enumerate(spans)
     ]
-    return Review("ready", words, focus)
+    # Unknown words and missing alignments alone do not imply an omission.
+    omitted = [
+        w.text for w in result.words if w.omitted and w.text.casefold() not in guesses
+    ]
+    return Review("ready", words, focus, sentence_scores(result), omitted)
 
 
 class Pronunciada:
@@ -338,7 +372,8 @@ class Pronunciada:
         with self.lock:
             audio = (samples, rate)
             result = self.scorer.score(audio, text)
-            if (result.audio or {}).get("retry_recommended"):
-                return Review("uncertain")
+            quality = result.audio or {}
+            if quality.get("retry_recommended"):
+                return Review("uncertain", issues=quality.get("issues"))
             times = self.scorer.timings(audio, text, short_word=0, padding=0.045)
         return review(result, times)

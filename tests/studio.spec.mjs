@@ -523,6 +523,8 @@ test('word feedback stays optional on UK voices', async ({ page, request }) => {
     .setInputFiles({ name: 'uk.wav', mimeType: 'audio/wav', buffer: await example(request) })
   await expect(page.locator('.advice.hasCue')).toBeVisible()
   await expect(page.locator('.pronunciation')).toContainText('US voice')
+  await expect(page.locator('.nextTake')).toBeVisible()
+  await expect(page.locator('.scorecard,.rhythmPanel,.soundProfile')).toHaveCount(0)
   await expect(page.locator('.passageIPA')).toHaveCount(0)
   await expect(page.locator('.wordGrade')).toHaveCount(0)
   await expect(page.getByLabel('Playback source').locator('option[value=word]')).toHaveCount(0)
@@ -782,6 +784,11 @@ test('a high word grade and uncertain IPA stay distinct on a phone', async ({ pa
   await expect(marks).toHaveText(['?', '?'])
   await expect(page.locator('.passageText sup')).toHaveText(['?', '?'])
   await expect(page.locator('.passageUnknown')).toHaveCount(3)
+  await button(page, 'View pronunciation profile').click()
+  const estimates = await page.locator('.soundProfile strong').textContent()
+  const [matched, total] = estimates.split(' of ').map(Number)
+  expect(matched).toBe(total)
+  expect(total).toBeGreaterThan(0)
   const missing = button(page, 'Cannot compare practice, sentence 1, word 2')
   await expect(missing).toBeDisabled()
   await expect(missing).toHaveText('practice——')
@@ -828,4 +835,201 @@ test('a high word grade and uncertain IPA stay distinct on a phone', async ({ pa
   await expect(page.locator('.passageUnknown, .passageText sup')).toHaveCount(0)
   await expect(button(page, 'Compare practice, sentence 1, word 2')).toBeEnabled()
   await expect(page.locator('.sentence p')).toHaveText(text)
+})
+
+test('the report pairs sentence scores with specific omissions, pauses and retry changes', async ({
+  page,
+  request,
+}) => {
+  const line = 'I think we should take the train tomorrow.'
+  await page.goto('/')
+  await button(page, 'New script').click()
+  await page.getByLabel('Practice text').fill(line)
+  await button(page, 'Start practice').click()
+  await expect(page.locator('.graph')).toBeVisible()
+  const report = page.getByRole('region', { name: 'Practice report' })
+  const scores = page.getByRole('region', { name: 'Sentence assessment' })
+  await expect(report).toHaveCount(0)
+  async function reference(text) {
+    return (
+      await request.post('/api/reference', { data: { text, voice: 'af_bella', speed: 1 } })
+    ).json()
+  }
+  async function upload(buffer, number) {
+    const ready = page.waitForResponse('**/api/take')
+    await page
+      .locator('input[type=file]')
+      .setInputFiles({ name: 'test.wav', mimeType: 'audio/wav', buffer })
+    const { pronunciation } = await (await ready).json()
+    await expect(report.locator('header')).toContainText('Take ' + number)
+    return pronunciation
+  }
+  const omitted = await reference(line.replace(' should', ''))
+  const result = await upload(Buffer.from(omitted.audio, 'base64'), 1)
+  expect(result.omitted).toEqual(['should'])
+  await expect(scores.locator('dt')).toHaveText([
+    'Overall',
+    'Accuracy',
+    'Fluency',
+    'Prosody',
+    'Completeness',
+  ])
+  await expect(scores.locator('dd').last()).toHaveText('87.5%')
+  await expect(report.locator('.nextTake')).toContainText('Listen for “should”')
+  await button(page, 'Hear reference').click()
+  await expect(page.getByLabel('Playback source')).toHaveValue('reference')
+  await report.locator('.rhythmPanel summary').click()
+  await expect(report.locator('.beat')).toHaveCount(7)
+  await expect(button(page, 'Compare rhythm of should, word 4')).toHaveCount(0)
+
+  const original = await reference(line)
+  const wav = Buffer.from(original.audio, 'base64')
+  const rate = wav.readUInt32LE(24)
+  const cut = 44 + Math.round(rate * original.words[2].bounds[1]) * 2
+  const paused = Buffer.concat([wav.subarray(0, cut), Buffer.alloc(rate * 2), wav.subarray(cut)])
+  paused.writeUInt32LE(paused.length - 8, 4)
+  paused.writeUInt32LE(paused.length - 44, 40)
+  const gap = await upload(paused, 2)
+  await expect(report.locator('.nextTake')).toContainText('Between “we” and “should”')
+  await expect(scores).toContainText('+12.5 pp')
+  await expect(scores.locator('dd').first()).toContainText(gap.scores.overall.toFixed(1))
+  await report.locator('.rhythmPanel summary').click()
+  const train = button(page, 'Compare rhythm of train, word 7')
+  const ms = ([a, b]) => String(Math.round((b - a) * 1000))
+  await expect(train.locator('.beatTime')).toHaveText([
+    ms(original.words[6].bounds),
+    ms(gap.words[6].bounds),
+  ])
+  await train.click()
+  await expect(page.getByLabel('Playback source')).toHaveValue('word')
+  await expect(page.getByLabel('Word to practice')).toHaveValue('6')
+
+  await upload(wav, 3)
+  await expect(report.locator('.nextTake')).toContainText('Keep this rhythm')
+  await expect(report.locator('.nextTake')).toContainText('Pause length is closer')
+  await expect(report.locator('.beatText em')).toHaveCount(0)
+  await page.setViewportSize({ width: 320, height: 740 })
+  await report.locator('.rhythmPanel summary').click()
+  await report.locator('.soundProfile summary').click()
+  expect(
+    await report.evaluate((el) =>
+      [el, ...el.querySelectorAll('dl,summary,button,.rhythmList')].every(
+        (node) => node.scrollWidth <= node.clientWidth + 1,
+      ),
+    ),
+  ).toBe(true)
+})
+
+test('the pronunciation profile counts distinct takes and saves only opt-in sound counts', async ({
+  page,
+  request,
+}) => {
+  const text = 'Please say the word think again.'
+  await page.goto('/')
+  await button(page, 'New script').click()
+  await page.getByLabel('Practice text').fill(text)
+  await button(page, 'Start practice').click()
+  await expect(page.locator('.graph')).toBeVisible()
+  const raw = await request.post('/api/reference', {
+    data: { text: text.replace('think', 'sink'), voice: 'af_bella', speed: 1 },
+  })
+  const file = {
+    name: 'sample.wav',
+    mimeType: 'audio/wav',
+    buffer: Buffer.from((await raw.json()).audio, 'base64'),
+  }
+  const profile = page.locator('.soundProfile')
+  const save = page.getByRole('checkbox', { name: 'Remember sound counts on this device' })
+  const storage = () => page.evaluate(() => Object.values(localStorage))
+  for (let i = 1; i <= 2; i++) {
+    await page.locator('input[type=file]').setInputFiles(file)
+    await expect(profile.locator('summary')).toContainText(i + ' take')
+    await profile.locator('summary').click()
+    await expect(profile.locator('.pattern')).toHaveCount(i - 1)
+  }
+  await expect(profile.locator('.pattern')).toContainText('/θ/ sounded closer to /s/')
+  await expect(page.locator('.nextTake')).toContainText('This pattern came up in 2 takes')
+  await page.locator('.nextTake').getByRole('button', { name: 'Hear “think”' }).click()
+  await expect(page.getByLabel('Playback source')).toHaveValue('word')
+  await expect(page.getByLabel('Word to practice')).toHaveValue('4')
+  expect(await storage()).toEqual([])
+  await save.check()
+  const [stored] = await storage()
+  const data = JSON.parse(stored)
+  expect(Object.keys(data).sort()).toEqual(['pairs', 'takes'])
+  expect(data.takes).toBe(2)
+  for (const pair of data.pairs)
+    expect(Object.keys(pair).sort()).toEqual(['count', 'detected', 'expected', 'takes'])
+  expect(stored).not.toContain('think')
+  await page.reload()
+  await profile.locator('summary').click()
+  await expect(profile.locator('.pattern')).toContainText('2 takes')
+  await expect(page.locator('.scorecard')).toHaveCount(0)
+  await save.uncheck()
+  expect(await storage()).toEqual([])
+  await save.check()
+  await button(page, 'Clear session').click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Clear session' }).click()
+  expect(await storage()).toEqual([])
+  await expect(profile).toHaveCount(0)
+})
+
+test('rhythm separates word emphasis from microphone gain and handles insufficient evidence', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/')
+  await expect(page.locator('.graph')).toBeVisible()
+  const raw = await request.post('/api/reference', {
+    data: { text: 'Let’s take the scenic route home.', voice: 'af_bella', speed: 1 },
+  })
+  const reference = await raw.json()
+  const wav = Buffer.from(reference.audio, 'base64')
+  const rate = wav.readUInt32LE(24)
+  const [start, end] = reference.words[3].bounds
+  const report = page.locator('.practiceReport')
+  async function upload(buffer, number) {
+    await page
+      .locator('input[type=file]')
+      .setInputFiles({ name: 'controlled.wav', mimeType: 'audio/wav', buffer })
+    await expect(report.locator('header')).toContainText('Take ' + number)
+  }
+  // Hold word boundaries and pitch fixed while changing only the audio level.
+  const response = page.waitForResponse('**/api/take')
+  await upload(wav, 1)
+  const result = await (await response).json()
+  await page.route('**/api/take', (route) => route.fulfill({ json: result }))
+  const quieter = Buffer.from(wav)
+  for (let i = 44; i < quieter.length; i += 2)
+    quieter.writeInt16LE(Math.round(wav.readInt16LE(i) * 0.5), i)
+  await upload(quieter, 2)
+  await button(page, 'View rhythm and stress').click()
+  await expect(report.locator('.rhythmPanel')).toHaveAttribute('open', '')
+  await expect(report.locator('.beatText em')).toHaveCount(0)
+  const changed = Buffer.from(quieter)
+  for (let j = Math.round(start * rate); j < Math.round(end * rate); j++) {
+    const offset = 44 + j * 2
+    changed.writeInt16LE(Math.round(quieter.readInt16LE(offset) * 0.45), offset)
+  }
+  await upload(changed, 3)
+  await button(page, 'View practice report').click()
+  await expect(report).toBeFocused()
+  await expect(report.locator('.nextTake')).toContainText('Bring out “scenic”')
+  await expect(report.locator('.nextTake')).toContainText('dB quieter')
+  for (const point of result.profile.points) if (point[0] >= start && point[0] < end) point[1] += 4
+  await upload(wav, 4)
+  await expect(report.locator('.nextTake')).toContainText('Lower your pitch on “scenic”')
+  result.profile.points = []
+  result.pronunciation.words[3].bounds = null
+  await upload(wav, 5)
+  await button(page, 'View rhythm and stress').click()
+  await expect(button(page, 'Compare rhythm of scenic, word 4')).toHaveCount(0)
+  await expect(report.locator('.beatText em')).toHaveCount(0)
+  result.pronunciation = { status: 'uncertain', issues: ['too_noisy'] }
+  await upload(wav, 6)
+  await expect(report.locator('.nextTake')).toContainText('quieter spot')
+  await expect(report.locator('.scorecard,.rhythmPanel')).toHaveCount(0)
+  await expect(report.locator('.soundProfile summary')).toContainText('5 takes')
+  await button(page, 'View pitch comparison').click()
+  await expect(page.locator('#pitch-comparison')).toBeFocused()
 })

@@ -202,6 +202,21 @@ export function Dialog(props: DialogProps) {
               For longer words, the large dot marks the syllable to emphasize. Try the tip, then
               record the full sentence again to compare grades.
             </p>
+            <p>
+              <b>5. Review your take.</b> Choose <b>Report</b> below Replay for sentence scores and
+              a focused exercise. Play the example, try the change, then use Retry to see how the
+              scores changed. A missing word is an estimate. Listen to confirm it.
+            </p>
+            <p>
+              In <b>Rhythm &amp; stress</b>, the first row is the reference and the second is your
+              take. Tap a word to compare the two. The stress number shows which syllable to
+              emphasize. Pitch and volume are relative to each voice.
+            </p>
+            <p>
+              Open <b>Profile</b> for sound differences that recur across takes. To keep your
+              profile after reloading, enable <b>Remember sound counts on this device</b>. Turning
+              it off deletes the saved counts.
+            </p>
             <p className="notice">
               Audio and text go to the computer hosting this app for local processing. No paid
               services are used. Takes stay in this tab until you clear or reload it.
@@ -228,7 +243,7 @@ export function Dialog(props: DialogProps) {
           <>
             <p>
               {panel === 'clear'
-                ? 'This removes all your custom scripts and recordings from this tab and returns to the sample.'
+                ? 'This removes your custom scripts and recordings from this tab. It also clears your pronunciation profile, including any saved sound counts on this device.'
                 : 'Changing this setting clears recordings across all scripts so comparisons use the new reference.'}
             </p>
             <footer>

@@ -1,0 +1,508 @@
+.reportLinks {
+  display: flex;
+  justify-content: space-around;
+  margin: 0 var(--pad) 15px;
+  gap: 4px;
+  border-radius: 11px;
+  background: #f0f7f6;
+  padding: 4px;
+}
+.reportLinks button {
+  font-size: 13px;
+  min-height: 36px;
+  flex: auto;
+  color: #295b55;
+  gap: 0;
+  padding: 0 5px;
+  border-radius: 8px;
+  white-space: pre;
+}
+.reportLinks button:hover,
+.reportLinks button:focus-visible {
+  background: white;
+}
+.reportLinks svg {
+  margin-right: 6px;
+  color: var(--teal);
+}
+.reportLinks b {
+  margin-left: 6px;
+  font-weight: 660;
+  color: var(--example, #096f65);
+}
+.reportLinks b span {
+  font-size: 11px;
+  font-weight: 540;
+}
+.reportGroup,
+#pitch-comparison {
+  scroll-margin: 12px;
+}
+@container (max-width: 580px) {
+  .reportLinks button span {
+    display: none;
+  }
+  .reportLinks svg {
+    margin-right: 4px;
+  }
+}
+@container (max-width: 405px) {
+  .reportLinks svg {
+    display: none;
+  }
+  .reportLinks button {
+    padding-inline: 1px;
+    font-size: 12px;
+    min-height: 39px;
+  }
+  .reportLinks b {
+    margin-left: 4px;
+  }
+  .reportLinks {
+    gap: 2px;
+  }
+}
+
+/* Keep the scorecard, listening tips and deeper comparisons in one reading order. */
+.practiceReport {
+  container-type: inline-size;
+  padding: 0 var(--pad);
+  font-size: 14px;
+  color: var(--ink);
+  scroll-margin-top: 12px;
+  overflow-wrap: anywhere;
+  --example: #096f65;
+  --mine: #aa4e27;
+}
+.practiceReport header {
+  padding: 20px 0 14px;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.practiceReport h2,
+.reportLabel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.practiceReport h2 svg,
+.reportLabel svg,
+.reportGroup summary svg:first-child {
+  color: var(--teal);
+}
+.practiceReport header small,
+.reportGroup summary small {
+  font-weight: 510;
+  color: #526b67;
+  font-size: 12px;
+}
+.reportLabel {
+  font-weight: 670;
+  font-size: 14px;
+}
+.scorecard {
+  border-top: 1px solid var(--edge);
+  padding: 14px 0 16px;
+}
+.scorecard dl {
+  margin: 12px 0 7px;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px clamp(10px, 3cqw, 26px);
+  font-variant-numeric: tabular-nums;
+}
+.scorecard dt {
+  font-size: 13px;
+  font-weight: 560;
+  color: #455e5a;
+}
+.scorecard dd {
+  margin: 0;
+  font: 760 23px/1.65 var(--title);
+}
+.scorecard dd small {
+  font:
+    500 12px Inter,
+    sans-serif;
+  margin-left: 2px;
+  color: var(--muted);
+}
+.scorecard dl > :first-child :is(dt, dd) {
+  color: var(--example);
+}
+.scoreTrack,
+.scoreTrack i {
+  display: block;
+  border-radius: 8px;
+  height: 5px;
+  background: #ecf2f1;
+}
+.scoreTrack i {
+  background: #38a095;
+}
+.scorecard dl > :first-child i {
+  background: var(--teal);
+}
+.scorecard dl span {
+  display: block;
+  font:
+    600 12px/1.5 Inter,
+    sans-serif;
+  margin-top: 4px;
+  color: var(--muted);
+}
+.scorecard dl .better {
+  color: var(--example);
+}
+.scorecard dl .lower {
+  color: var(--mine);
+}
+.scorecard p,
+.saveCounts p {
+  color: #586e6b;
+  font-size: 12px;
+}
+.nextTake {
+  background: #eff8f5;
+  padding: 14px 17px;
+  margin-bottom: 17px;
+  border-radius: 14px;
+}
+.nextTake .reportLabel {
+  color: #0b6e62;
+}
+.reportTip,
+.pattern {
+  display: flex;
+  align-items: center;
+  gap: 9px 20px;
+  margin-top: 10px;
+}
+.reportTip + .reportTip,
+.pattern + .pattern {
+  border-top: 1px solid #d6e8e3;
+  padding-top: 10px;
+}
+.reportTip strong,
+.pattern b {
+  font-weight: 680;
+}
+.reportTip p,
+.reportAside,
+.noPattern {
+  margin-top: 3px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #405c58;
+}
+.progressCue {
+  display: block;
+  margin-top: 8px;
+  font-weight: 610;
+  color: var(--example);
+}
+.reportListen {
+  flex: none;
+  margin-left: auto;
+  max-width: min(42%, 200px);
+  min-height: 36px;
+  padding: 6px 11px;
+  background: white;
+  color: var(--example);
+  font-weight: 620;
+  font-size: 13px;
+  border-radius: 9px;
+  border: 1px solid #a6d4cc;
+}
+.reportListen:hover {
+  box-shadow: 0 1px 3px #12786922;
+  border-color: var(--teal);
+}
+.reportGroup {
+  border-top: 1px solid var(--edge);
+}
+.reportGroup:first-child {
+  border: none;
+}
+.reportGroup[open] {
+  padding-bottom: 17px;
+}
+.reportGroup summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 54px;
+  font-size: 15px;
+  font-weight: 640;
+}
+.reportGroup summary::-webkit-details-marker {
+  display: none;
+}
+.reportGroup summary small {
+  margin-left: auto;
+}
+.reportGroup summary:hover {
+  color: var(--teal);
+}
+.reportGroup[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.rhythmKey {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 11px;
+}
+.rhythmKey span {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.rhythmKey span:before {
+  content: '';
+  width: 16px;
+  height: 5px;
+  border-radius: 6px;
+  background: #119489;
+}
+.rhythmKey span + span:before {
+  background: #d16b36;
+}
+.rhythmKey small {
+  color: #536864;
+  font:
+    440 12px Inter,
+    sans-serif;
+}
+.rhythmList {
+  overflow: auto;
+  max-height: min(440px, 55vh);
+  scrollbar-width: thin;
+  margin-bottom: 11px;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+.rhythmGrid {
+  display: grid;
+  grid-template-columns: 30% 38% 16% 16%;
+  text-align: right;
+  padding: 8px 10px;
+  align-items: center;
+  gap: 0;
+  width: 100%;
+}
+.rhythmHeading {
+  background: #f1f6f5;
+  font-weight: 550;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  color: #3e5652;
+  border-radius: 6px;
+}
+.rhythmHeading small {
+  color: #526a66;
+  font-size: 11.5px;
+}
+.rhythmHeading span:first-child {
+  text-align: left;
+}
+.beat {
+  border-bottom: 1px solid var(--edge);
+  font-weight: 510;
+  line-height: 1.6;
+  letter-spacing: 0;
+  scroll-margin-top: 52px;
+}
+.beat[aria-current],
+.beat:hover {
+  background: #f2faf7;
+}
+.beat:focus-visible {
+  outline-offset: -3px;
+}
+.beatMeasurements {
+  display: contents;
+}
+.beatMeasurements.example {
+  color: var(--example);
+}
+.beatMeasurements.mine {
+  color: var(--mine);
+}
+.beatText {
+  grid-row: 1 / 3;
+  text-align: left;
+  margin-right: 6px;
+}
+.beatText b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 620;
+}
+.beatText svg {
+  color: var(--teal);
+}
+.beatText em,
+.beatText small {
+  display: block;
+  color: #556c68;
+  font:
+    500 12px/1.5 Inter,
+    sans-serif;
+}
+.beatText em {
+  color: var(--mine);
+  font-weight: 610;
+}
+.beatTime {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4.6ch;
+  align-items: center;
+}
+.beatTime i {
+  background: #13988a;
+  height: 7px;
+  border-radius: 0 6px 6px 0;
+}
+.mine .beatTime i {
+  background: #d67b48;
+}
+.pattern {
+  background: #f7f9f9;
+  padding: 10px 12px;
+  border-radius: 10px;
+}
+.pattern small {
+  display: block;
+  color: #4a6560;
+  font-size: 12px;
+  margin-top: 2px;
+}
+.pattern b:first-child {
+  color: var(--example);
+}
+.pattern b + b {
+  color: var(--mine);
+}
+.noPattern {
+  margin-top: 6px;
+}
+.saveCounts {
+  margin-top: 14px;
+}
+.saveCounts label {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 560;
+  font-size: 13px;
+}
+.saveCounts input {
+  flex: none;
+  accent-color: var(--teal);
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.saveCounts p {
+  margin-top: 4px;
+}
+.saveCounts [role='alert'] {
+  color: var(--mine);
+}
+@container (max-width: 560px) {
+  .scorecard dl {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .scorecard dd {
+    font-size: 21px;
+  }
+  .scorecard dl > :first-child {
+    grid-row: span 2;
+    align-self: center;
+    padding-right: 8px;
+  }
+  .scorecard dl > :first-child dd {
+    font-size: 26px;
+  }
+  .reportTip,
+  .pattern {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .reportListen {
+    margin-left: 0;
+    max-width: 100%;
+  }
+  .nextTake {
+    padding: 13px;
+  }
+  .rhythmGrid {
+    grid-template-columns: 30% 32% 19% 19%;
+    padding-inline: 5px;
+  }
+  .rhythmHeading small {
+    display: block;
+  }
+}
+@container (max-width: 390px) {
+  .scorecard dl {
+    grid-template-columns: 0.8fr 0.9fr 1.2fr;
+  }
+  .scorecard dt,
+  .rhythmList {
+    font-size: 12px;
+  }
+  .scorecard dl > :first-child dd {
+    font-size: 22px;
+  }
+  .scorecard dl > :first-child {
+    padding: 0;
+  }
+  .reportGroup summary {
+    gap: 7px;
+    font-size: 14px;
+  }
+  .reportGroup summary small {
+    font-size: 11px;
+  }
+  .beatText b {
+    display: block;
+  }
+  .beatText svg {
+    display: none;
+  }
+}
+@container (max-width: 330px) {
+  .reportGroup summary small {
+    display: none;
+  }
+  .reportGroup summary svg:last-child {
+    margin-left: auto;
+  }
+  .scorecard dl {
+    grid-template-columns: 1fr 1.35fr;
+  }
+  .scorecard dl > :first-child {
+    grid-column: 1/-1;
+    grid-row: auto;
+    display: grid;
+    grid-template-columns: 1fr 1.35fr;
+    align-items: center;
+    column-gap: 10px;
+  }
+  .scorecard dl > :first-child dd {
+    font-size: 20px;
+    line-height: 1.4;
+  }
+  .scorecard dl > :first-child .scoreTrack {
+    display: none;
+  }
+}

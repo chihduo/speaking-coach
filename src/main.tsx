@@ -24,6 +24,7 @@ import { Pitch } from './Pitch'
 import { PracticeSentence, WordFeedback } from './Pronunciation'
 import { usePractice, type Practice } from './usePractice'
 import { ScriptPanel } from './ScriptPanel'
+import { Report, ReportLinks } from './Report'
 import { api, logo, standalone, type Settings } from './session'
 import './studio.css'
 
@@ -281,6 +282,7 @@ function Studio({ settings }: { settings: Settings }) {
                   </select>
                 </label>
               </div>
+              {take && !p.error && !p.busy && <ReportLinks take={take} />}
               {p.takes.size > 0 && !p.error && !p.busy && <WordFeedback p={p} />}
             </section>
             {!canRecord && (
@@ -300,6 +302,7 @@ function Studio({ settings }: { settings: Settings }) {
                 </div>
               </div>
             )}
+            {!p.busy && !p.error && <Report p={p} />}
             <Pitch p={p} help={() => show('help')} upload={upload} />
           </div>
           <ScriptPanel p={p} edit={() => show('edit')} />
