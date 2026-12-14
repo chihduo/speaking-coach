@@ -3,6 +3,7 @@ import { audio, audioError, encode, maxTime, record, type Recording } from './au
 import {
   api,
   differs,
+  pairWords,
   References,
   type Clip,
   type Result,
@@ -26,8 +27,9 @@ export function usePractice(settings: Settings) {
   const section = script.sections.filter((part) => part.start <= index).at(-1)
   const [speed, setSpeed] = useState(settings.speed)
   const [voice, setVoice] = useState(settings.voice)
-  const [clip, setClip] = useState<Clip>()
+  const [generatedClip, setClip] = useState<Clip>()
   const take = takes.get(index)
+  const clip = take?.reference ?? generatedClip
   const [mode, setMode] = useState<Mode>('idle')
   const [meter, setMeter] = useState({ rms: 0, time: 0 })
   const [error, setError] = useState('')
@@ -48,16 +50,17 @@ export function usePractice(settings: Settings) {
   const preview = contrastIndex >= 0 ? contrastIndex : (words?.findIndex(Boolean) ?? -1)
   const wordIndex = selectedWord ?? review?.focus ?? (preview < 0 ? undefined : preview)
   const word = wordIndex === undefined ? undefined : review?.words?.[wordIndex]
-  // Use positions, not a text lookup. A sentence can contain the same word twice.
-  const spans = clip?.words
-  const wordPair = useMemo(() => {
-    if (wordIndex === undefined || !word || !words || !spans || words.length !== spans.length)
-      return
-    const reference = spans[wordIndex]
-    if (!reference || words.some((w, i) => w && spans[i] && w.text !== spans[i]?.text)) return
-    return { reference, take: word }
-  }, [wordIndex, word, spans, words])
+  const wordPair = wordIndex === undefined ? undefined : (take?.pairs?.[wordIndex] ?? undefined)
   const player = usePlayback(clip, take, busy, setError, wordPair)
+
+  function compareWord(sentence: number, position: number) {
+    const recording = takes.get(sentence)
+    const pair = recording?.pairs?.[position]
+    if (busy || !recording || !pair) return
+    if (sentence !== index) change({ index: sentence })
+    setSelectedWord(position)
+    void player.compareWord(recording, pair)
+  }
 
   function chooseWord(index: number) {
     player.reset()
@@ -77,6 +80,15 @@ export function usePractice(settings: Settings) {
 
   useEffect(() => () => refs.clear(), [refs])
   useEffect(() => {
+    function prepareNext() {
+      if (index + 1 < lines.length && !takes.has(index + 1))
+        void refs.get(index + 1).catch(() => {})
+    }
+    if (take) {
+      setLoading(false)
+      prepareNext()
+      return
+    }
     let valid = true
     setClip(undefined)
     setLoading(true)
@@ -85,7 +97,7 @@ export function usePractice(settings: Settings) {
       .then((value) => {
         if (!valid) return
         setClip(value)
-        if (index + 1 < lines.length) void refs.get(index + 1).catch(() => {})
+        prepareNext()
       })
       .catch((e) => {
         if (valid) setError(audioError(e))
@@ -96,7 +108,7 @@ export function usePractice(settings: Settings) {
     return () => {
       valid = false
     }
-  }, [refs, index, reload, lines])
+  }, [refs, index, reload, lines, takes, take])
 
   useEffect(() => {
     const leave = () => {
@@ -192,7 +204,15 @@ export function usePractice(settings: Settings) {
         const previousGrades = words?.map((w, i) =>
           w && w.text === next?.words?.[i]?.text ? w.grade : null,
         )
-        updateCurrent({ takes: new Map(takes).set(index, { ...result, buffer, previousGrades }) })
+        // The passage can replay any take, even after switching scripts.
+        const recording = {
+          ...result,
+          buffer,
+          reference: clip,
+          pairs: pairWords(clip, next),
+          previousGrades,
+        }
+        updateCurrent({ takes: new Map(takes).set(index, recording) })
         // Follow a new suggestion, or keep practicing the same word across retries.
         setSelectedWord(
           next?.focus == null &&
@@ -279,6 +299,7 @@ export function usePractice(settings: Settings) {
     hasContrast: contrastIndex >= 0,
     canCompareWord: !!wordPair,
     chooseWord,
+    compareWord,
     error,
     loading,
     change,

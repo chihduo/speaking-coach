@@ -263,7 +263,7 @@ function Studio({ settings }: { settings: Settings }) {
                   </select>
                 </label>
               </div>
-              {take && !p.error && !p.busy && <WordFeedback p={p} />}
+              {p.takes.size > 0 && !p.error && !p.busy && <WordFeedback p={p} />}
             </section>
             {!canRecord && (
               <div className="access">

@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { audio, audioError } from './audio'
-import type { Clip, WordSpan } from './session'
+import type { Clip, Take, WordPair } from './session'
 
 type Part = 'reference' | 'take'
 export type Playback = Part | 'both' | 'together' | 'endings' | 'word'
-type WordPair = Record<Part, WordSpan>
 type Track = Clip & { part: Part; delay: number; offset: number; length: number }
 type Transport = {
   mode: Playback
@@ -77,8 +76,11 @@ export function usePlayback(
     setState((s) => ({ mode: s.mode, time, status: 'paused' }))
   }
 
-  async function start(target: Playback, from: number) {
-    const plan = target === mode ? schedule : timeline(target, reference, take, wordPair)
+  async function start(
+    target: Playback,
+    from: number,
+    plan = target === mode ? schedule : timeline(target, reference, take, wordPair),
+  ) {
     if (busy || !plan.duration) return
     release()
     const position = from >= plan.duration ? 0 : from
@@ -175,6 +177,9 @@ export function usePlayback(
     positions,
     select,
     play,
+    // Begin inside the click gesture, before React commits the new word and sentence.
+    compareWord: (recording: Take, pair: WordPair) =>
+      start('word', 0, timeline('word', recording.reference, recording, pair)),
     seek,
     pause,
     reset: () => select(initial.mode),

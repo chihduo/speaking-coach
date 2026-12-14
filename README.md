@@ -30,10 +30,12 @@ record yourself, and try a specific change in the next take.
    numbers. **Retry** compares your delivery with the same reference again.
    The script list marks completed sentences.
 4. For US voices (Bella, Michael and Heart), look for **Pronunciation** under
-   the recording controls. Select an underlined word or use the menu. Compare
-   the **Expected** and **Detected** sounds, then tap a symbol for a practice tip.
-   **Compare word** plays the reference word, then your version. Say the full
-   sentence again with **Retry** to compare grades and listen for the change.
+   the recording controls. In **Passage IPA**, tap the **Expected** or
+   **Detected** transcription of any word to hear the reference followed by
+   your take. You can also select an underlined word or use the word menu
+   and press **Compare word**. Tap an individual sound in the word details
+   for a practice tip. Use **Retry** to record the sentence again and compare
+   grades.
 5. Choose **New script** to add your own text and an optional title. Use
    **Review split** to adjust sentence boundaries. Use up to 60 lines of
    240 characters each. **Edit** opens a copy of a built-in script. Editing
@@ -87,10 +89,11 @@ on another computer, see [Tailscale access](docs/private-access.md).
 
 ### Audio and privacy
 
-The browser holds the latest successful take per sentence. It sends the current
-and upcoming sentences to the host for synthesis. After each take it sends a
-mono recording and, with pronunciation enabled, the selected sentence, voice
-and speed. The browser retains the preceding word grades to show changes.
+The browser holds the latest successful take and its matching reference
+per sentence. It sends the current and upcoming sentences to the host for
+synthesis. After each take it sends a mono recording and, with pronunciation
+enabled, the selected sentence, voice and speed. The browser retains the
+preceding word grades to show changes.
 The host processes these in memory and has no practice database. No third-party
 service receives the recordings or scripts.
 On a remote connection, the host and the device running the browser are separate
@@ -114,6 +117,12 @@ omissions and guessed pronunciations. It also withholds word feedback if
 the recording appears unrelated to the script.
 
 #### Reading the IPA comparison
+
+**Passage IPA** shows recorded sentences with sound feedback in script
+order. Recording a sentence again replaces its entry. Select a word in
+either row to return to that sentence, play both versions and view its
+sound details. Each occurrence has its own audio. A dash marks missing sound
+feedback. Words without matching audio timings have playback disabled.
 
 The two rows use the International Phonetic Alphabet (IPA). Read each column
 from top to bottom. For example, the first sound of *think* is /θ/. If the

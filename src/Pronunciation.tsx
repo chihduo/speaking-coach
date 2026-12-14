@@ -1,25 +1,14 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { ChevronDown, Play, Square } from 'lucide-react'
-import { differs, type ScoredWord, type Sound } from './session'
+import { differs, hasUnsureSound, type ScoredWord, type Sound } from './session'
 import type { Practice } from './usePractice'
+import { PassageIPA, UnsureMark } from './PassageIPA'
 
 function normalize(text: string) {
   return text.toLowerCase().replaceAll('’', "'")
 }
 
 const unsureLabel = 'The model is unsure about one or more sounds in this word.'
-
-function hasUnsureSound(word: ScoredWord) {
-  return word.sounds?.some((s) => s.detected === null)
-}
-
-function UnsureMark() {
-  return (
-    <sup className="unsureMark" aria-hidden="true">
-      ?
-    </sup>
-  )
-}
 
 export function PracticeSentence({ p }: { p: Practice }) {
   const line = p.lines[p.index]
@@ -183,19 +172,18 @@ function SoundComparison({ word }: { word: ScoredWord }) {
 
 export function WordFeedback({ p }: { p: Practice }) {
   const review = p.take?.pronunciation
-  if (!review) return null
+  if (!review && !Array.from(p.takes.values()).some((t) => t.pronunciation?.status === 'ready'))
+    return null
   const { wordIndex, word, player } = p
   const previous = wordIndex === undefined ? null : p.take?.previousGrades?.[wordIndex]
   const playing = player.playing && player.mode === 'word'
   const Icon = playing ? Square : Play
   return (
-    <section className="pronunciation" aria-label="Pronunciation" aria-live="polite">
-      {review.status !== 'ready' ? (
-        <p>{messages[review.status]}</p>
-      ) : (
-        <>
-          <div className="wordTools">
-            <strong>Pronunciation</strong>
+    <section className="pronunciation" aria-label="Pronunciation">
+      <div className="wordTools">
+        <strong>Pronunciation</strong>
+        {review?.status === 'ready' && (
+          <>
             <label className="picker wordPicker">
               <b>
                 {word?.text ?? 'Choose a word'}
@@ -237,15 +225,23 @@ export function WordFeedback({ p }: { p: Practice }) {
                 {playing ? 'Stop comparison' : 'Compare word'}
               </button>
             )}
+          </>
+        )}
+      </div>
+      <PassageIPA p={p} />
+      {review &&
+        (review.status !== 'ready' ? (
+          <p role="note">{messages[review.status]}</p>
+        ) : (
+          <div aria-live="polite">
+            {review.focus === null && !p.hasContrast && (
+              <div className="noFlag">
+                No clear word to flag. Choose any underlined word to explore its sounds.
+              </div>
+            )}
+            {word && <SoundComparison key={p.index + '-' + wordIndex} word={word} />}
           </div>
-          {review.focus === null && !p.hasContrast && (
-            <div className="noFlag">
-              No clear word to flag. Choose any underlined word to explore its sounds.
-            </div>
-          )}
-          {word && <SoundComparison key={wordIndex} word={word} />}
-        </>
-      )}
+        ))}
     </section>
   )
 }

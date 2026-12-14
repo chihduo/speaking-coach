@@ -15,6 +15,10 @@ export type ScoredWord = WordSpan & {
 export function differs(sound: Sound) {
   return sound.detected !== null && sound.detected !== sound.expected
 }
+export function hasUnsureSound(word: ScoredWord) {
+  return word.sounds?.some((s) => s.detected === null)
+}
+
 type Pronunciation = {
   status: 'ready' | 'uncertain' | 'unsupported' | 'unavailable'
   words: (ScoredWord | null)[] | null
@@ -23,7 +27,30 @@ type Pronunciation = {
 export type Clip = { buffer: AudioBuffer; profile: Profile; words?: (WordSpan | null)[] }
 export type Cue = { title: string; text: string; focus: string; progress: string | null }
 export type Result = { profile: Profile; cue: Cue; pronunciation?: Pronunciation }
-export type Take = Result & { buffer: AudioBuffer; previousGrades?: (number | null)[] }
+export type WordPair = { reference: WordSpan; take: ScoredWord }
+export type Take = Result & {
+  buffer: AudioBuffer
+  reference: Clip
+  pairs?: (WordPair | null)[]
+  previousGrades?: (number | null)[]
+}
+
+// Preserve positions, including omissions. Repeated words have different playback ranges.
+export function pairWords(reference: Clip, review?: Pronunciation) {
+  const spans = reference.words
+  const words = review?.words
+  if (
+    !spans ||
+    !words ||
+    spans.length !== words.length ||
+    words.some((word, i) => word && spans[i] && word.text !== spans[i]?.text)
+  )
+    return
+  return words.map((word, i) => {
+    const span = spans[i]
+    return span && word ? { reference: span, take: word } : null
+  })
+}
 
 export function splitScript(input: string) {
   const segmenter = new Intl.Segmenter('en', { granularity: 'sentence' })

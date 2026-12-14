@@ -1413,7 +1413,8 @@ footer {
 }
 /* Reserve space for the mark so it stays attached even when a long word wraps. */
 .practiceWord:has(.unsureMark),
-.wordPicker b:has(.unsureMark) {
+.wordPicker b:has(.unsureMark),
+.passageText:has(.unsureMark) {
   position: relative;
   padding-inline-end: max(0.37em, 7px);
 }
@@ -1506,6 +1507,153 @@ footer {
 .noFlag {
   margin: 8px 0;
   font-size: 13px;
+}
+/* Each word and both IPA readings wrap together as one playback control. */
+.passageIPA {
+  margin: 13px 0;
+  padding-block: 11px;
+  border-block: 1px solid var(--edge);
+}
+.passageHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 15px;
+  margin-bottom: 9px;
+}
+.passageHeading strong {
+  font-weight: 670;
+  color: var(--ink);
+}
+.passageHeading > span {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #526a66;
+}
+.passageHeading svg {
+  color: var(--teal);
+  flex-shrink: 0;
+}
+.passageList {
+  position: relative;
+  max-height: clamp(250px, 31vh, 290px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #aacac2 transparent;
+}
+.passageLine {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.passageLine + .passageLine {
+  border-top: 1px solid var(--edge);
+  padding-top: 9px;
+  margin-top: 9px;
+}
+.passageLabels,
+.passageWord {
+  display: grid;
+  gap: 0;
+  line-height: 23px;
+  padding: 5px 0;
+}
+.passageText {
+  justify-self: center;
+}
+.passageLabels {
+  position: sticky;
+  top: 0;
+  font-size: 12px;
+  font-weight: 600;
+  flex: none;
+}
+.passageLabels > :first-child,
+.passageText {
+  line-height: 20px;
+  font-family: Inter, sans-serif;
+  font-size: 12px;
+  color: #465b58;
+  font-weight: 620;
+}
+.passageLabels > :first-child {
+  font-size: 11px;
+  font-weight: 560;
+  color: var(--muted);
+}
+.passageWords {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: flex-start;
+}
+.passageWord {
+  min-width: 42px;
+  max-width: 100%;
+  padding-inline: 8px;
+  border-radius: 9px;
+  letter-spacing: normal;
+  font:
+    16px/23px 'DejaVu Sans',
+    'Segoe UI',
+    Arial,
+    sans-serif;
+  overflow-wrap: anywhere;
+  font-variant-ligatures: none;
+  background: #f6f9f8;
+}
+.passageWord:hover:not(:disabled),
+.passageWord[aria-current] {
+  background: #e6f5f1;
+  box-shadow: inset 0 0 0 1px #b5dbd2;
+}
+.passageWord[aria-current] {
+  box-shadow: inset 0 0 0 1.5px var(--teal);
+}
+.passageWord:focus-visible {
+  outline-offset: -3px;
+}
+.passageIPA .expected {
+  color: #086d64;
+}
+.passageIPA .detected {
+  color: #a34720;
+}
+.passageSounds em {
+  font-style: normal;
+  font-weight: 650;
+  text-decoration: underline solid #dc703d 1.5px;
+  text-underline-offset: 3px;
+}
+.passageUnknown {
+  font-weight: 700;
+  color: #516b79;
+}
+.passageList[data-playing='expected'] [aria-current] .expected,
+.passageList[data-playing='detected'] [aria-current] .detected {
+  background: var(--playing-fill, #c0e9de);
+  border-radius: 5px;
+  box-shadow: 0 0 0 2px var(--playing-fill, #c0e9de);
+}
+.passageList[data-playing='detected'] {
+  --playing-fill: #ffe1cf;
+}
+@container (max-width: 475px) {
+  .passageLine {
+    gap: 5px;
+  }
+  .passageWord {
+    padding-inline: 5px;
+    font-size: 15px;
+  }
+  .passageLabels {
+    font-size: 11px;
+  }
 }
 .soundStudy {
   display: flex;

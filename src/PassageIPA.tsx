@@ -1,0 +1,163 @@
+import { useLayoutEffect, useMemo, useRef } from 'react'
+import { Volume2 } from 'lucide-react'
+import { differs, hasUnsureSound, type Sound, type Take } from './session'
+import type { Practice } from './usePractice'
+
+export function UnsureMark() {
+  return (
+    <sup className="unsureMark" aria-hidden="true">
+      ?
+    </sup>
+  )
+}
+
+function IPA({ sounds, row }: { sounds: Sound[]; row: 'expected' | 'detected' }) {
+  return (
+    <span className={'passageSounds ' + row}>
+      /
+      {sounds.map((s, i) => {
+        const symbol = s[row]
+        if (!symbol)
+          return (
+            <span className="passageUnknown" key={i}>
+              ?
+            </span>
+          )
+        if (differs(s)) return <em key={i}>{symbol}</em>
+        return symbol
+      })}
+      /
+    </span>
+  )
+}
+
+function recordedLines(takes: Map<number, Take>) {
+  return Array.from(takes)
+    .filter(
+      ([, take]) =>
+        take.pronunciation?.status === 'ready' &&
+        take.pronunciation.words?.some((w) => w?.sounds?.length),
+    )
+    .sort(([a], [b]) => a - b)
+}
+
+export function PassageIPA({ p }: { p: Practice }) {
+  const { index, wordIndex, takes, player } = p
+  const list = useRef<HTMLDivElement>(null)
+  const compare = useRef(p.compareWord)
+  useLayoutEffect(() => {
+    compare.current = p.compareWord
+  })
+  // Playback updates the cursor every frame. Keep the passage markup stable.
+  const lines = useMemo(
+    () =>
+      recordedLines(takes).map(([sentence, take]) => (
+        <div
+          className="passageLine"
+          key={sentence}
+          role="group"
+          aria-label={'Sentence ' + (sentence + 1)}
+        >
+          <div className="passageLabels" aria-hidden="true">
+            <span>Line {sentence + 1}</span>
+            <span className="expected">Expected</span>
+            <span className="detected">Detected</span>
+          </div>
+          <div className="passageWords">
+            {take.pronunciation?.words?.map((word, position) => {
+              const sounds = word?.sounds
+              const label = word?.text ?? take.reference.words?.[position]?.text ?? '…'
+              const playable = !!sounds?.length && !!take.pairs?.[position]
+              const selected = sentence === index && position === wordIndex
+              const name = label + ', sentence ' + (sentence + 1) + ', word ' + (position + 1)
+              return (
+                <button
+                  type="button"
+                  className="passageWord"
+                  key={position}
+                  aria-label={(playable ? 'Compare ' : 'Cannot compare ') + name}
+                  aria-description={
+                    sounds?.length
+                      ? 'Expected /' +
+                        sounds.map((s) => s.expected).join('') +
+                        '/, detected /' +
+                        sounds.map((s) => s.detected ?? '?').join('') +
+                        '/'
+                      : 'Sounds unavailable'
+                  }
+                  aria-current={selected || undefined}
+                  title={
+                    playable
+                      ? 'Play the reference word, then your take'
+                      : 'Word comparison unavailable'
+                  }
+                  disabled={!playable}
+                  onClick={() => compare.current(sentence, position)}
+                >
+                  <span className="passageText">
+                    {label}
+                    {word && hasUnsureSound(word) && <UnsureMark />}
+                  </span>
+                  {sounds?.length ? (
+                    <>
+                      <IPA sounds={sounds} row="expected" />
+                      <IPA sounds={sounds} row="detected" />
+                    </>
+                  ) : (
+                    <>
+                      <span>—</span>
+                      <span>—</span>
+                    </>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )),
+    [takes, index, wordIndex],
+  )
+
+  useLayoutEffect(() => {
+    const box = list.current
+    const current = box?.querySelector<HTMLElement>('[aria-current]')
+    if (!box || !current) return
+    // Only scroll the passage, keeping both rows visible as words wrap on small screens.
+    const line = current.closest<HTMLElement>('.passageLine')!
+    const reveal = () => {
+      const target = line.offsetHeight <= box.clientHeight ? line : current
+      const top = target.offsetTop
+      const bottom = top + target.offsetHeight
+      if (top < box.scrollTop) box.scrollTop = top
+      else if (bottom > box.scrollTop + box.clientHeight) box.scrollTop = bottom - box.clientHeight
+    }
+    reveal()
+    const observer = new ResizeObserver(reveal)
+    observer.observe(box)
+    observer.observe(line)
+    return () => observer.disconnect()
+  }, [lines])
+
+  if (!lines.length) return null
+  const playing = player.playing && player.mode === 'word'
+  const part =
+    playing &&
+    (player.positions.reference != null
+      ? 'expected'
+      : player.positions.take != null
+        ? 'detected'
+        : undefined)
+  return (
+    <section className="passageIPA" aria-label="Passage IPA">
+      <div className="passageHeading">
+        <strong>Passage IPA</strong>
+        <span>
+          <Volume2 size={15} /> Select a word to hear the reference, then your take.
+        </span>
+      </div>
+      <div className="passageList" ref={list} data-playing={part || undefined}>
+        {lines}
+      </div>
+    </section>
+  )
+}

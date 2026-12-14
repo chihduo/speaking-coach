@@ -185,9 +185,10 @@ export function Dialog(props: DialogProps) {
               them simultaneously. The slider controls both voices.
             </p>
             <p>
-              <b>4. Practice a word.</b> With a US voice, look for a highlighted word or choose one
-              yourself. <b>Compare word</b> plays the example first, then your voice. Each IPA
-              symbol represents one sound. Tap a symbol to see how to make it.
+              <b>4. Practice a word.</b> With a US voice, <b>Passage IPA</b> shows the sounds of
+              each sentence you’ve recorded in this script. Tap either IPA row for a word to go to
+              that sentence and hear the reference, then your voice. Tap a sound in the word details
+              for a practice tip.
             </p>
             <p>
               <b>Expected</b> shows the US English target. <b>Detected</b> estimates which sound

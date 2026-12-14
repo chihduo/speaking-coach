@@ -492,6 +492,7 @@ test('word feedback stays optional on UK voices', async ({ page, request }) => {
     .setInputFiles({ name: 'uk.wav', mimeType: 'audio/wav', buffer: await example(request) })
   await expect(page.locator('.advice.hasCue')).toBeVisible()
   await expect(page.locator('.pronunciation')).toContainText('US voice')
+  await expect(page.locator('.passageIPA')).toHaveCount(0)
   await expect(page.locator('.wordGrade')).toHaveCount(0)
   await expect(page.getByLabel('Playback source').locator('option[value=word]')).toHaveCount(0)
 })
@@ -577,6 +578,90 @@ test('switching scripts preserves takes and edits to built-ins create tab-only c
   expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0])
 })
 
+test('passage IPA compares the chosen occurrence across recorded sentences', async ({
+  page,
+  request,
+}) => {
+  const lines = ['Please say the word think again.', 'I think we should think about it.']
+  await observePlayback(page)
+  await page.goto('/')
+  await button(page, 'New script').click()
+  await page.getByLabel('Script title').fill('IPA practice')
+  await page.getByLabel('Practice text').fill(lines.join('\n'))
+  await button(page, 'Start practice').click()
+  const passage = page.getByRole('region', { name: 'Passage IPA' })
+  await expect(passage).toHaveCount(0)
+
+  async function recordLine(i) {
+    await expect(page.locator('.graph')).toBeVisible()
+    const raw = await request.post('/api/reference', {
+      data: { text: lines[i], voice: 'af_bella', speed: 1 },
+    })
+    const reference = await raw.json()
+    const response = page.waitForResponse('**/api/take')
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'line.wav',
+      mimeType: 'audio/wav',
+      buffer: Buffer.from(reference.audio, 'base64'),
+    })
+    const { pronunciation } = await (await response).json()
+    await expect(page.locator('.wordGrade')).toBeVisible()
+    return { reference: reference.words, take: pronunciation.words }
+  }
+
+  // Practicing out of order still produces a passage in script order.
+  await button(page, 'Next sentence').click()
+  const second = await recordLine(1)
+  await button(page, 'Previous sentence').click()
+  await expect(passage.locator('.passageLine')).toHaveCount(1)
+  await expect(passage.locator('.passageWord')).toHaveCount(7)
+  const first = await recordLine(0)
+  await expect(passage.locator('.passageLabels > :first-child')).toHaveText(['Line 1', 'Line 2'])
+  await expect(passage.locator('.passageWord')).toHaveCount(13)
+  const repeated = button(page, 'Compare think, sentence 2, word 5')
+  await repeated.locator('.detected').click()
+  await expect(repeated).toHaveAttribute('aria-current', 'true')
+  await expect(page.getByLabel('Word to practice')).toHaveValue('4')
+  await expect(page.getByLabel('Playback source')).toHaveValue('word')
+  await expect.poll(() => page.evaluate(() => window.starts.length)).toBe(2)
+  await button(page, 'Compare think, sentence 2, word 2').locator('.expected').click()
+  await expect(page.getByLabel('Word to practice')).toHaveValue('1')
+  await expect.poll(() => page.evaluate(() => window.starts.length)).toBe(4)
+  await button(page, 'Compare think, sentence 1, word 5').press('Enter')
+  await expect.poll(() => page.evaluate(() => window.starts.length)).toBe(6)
+  const starts = await page.evaluate(() => window.starts)
+  for (const [i, line, word] of [
+    [0, second, 4],
+    [2, second, 1],
+    [4, first, 4],
+  ]) {
+    const reference = starts[i]
+    const own = starts[i + 1]
+    for (const [event, span] of [
+      [reference, line.reference[word]],
+      [own, line.take[word]],
+    ]) {
+      expect(event.offset).toBeCloseTo(span.start, 3)
+      expect(event.duration).toBeCloseTo(span.end - span.start, 3)
+    }
+    expect(own.when - reference.when).toBeCloseTo(reference.duration + 0.3, 3)
+  }
+
+  await page.setViewportSize({ width: 320, height: 740 })
+  await repeated.locator('.expected').click()
+  await expect(passage.getByRole('group', { name: 'Sentence 2' })).toBeInViewport({ ratio: 0.99 })
+  expect(
+    await passage.locator('.passageList').evaluate((el) => el.scrollWidth <= el.clientWidth),
+  ).toBe(true)
+  await button(page, 'University classroom').click()
+  await expect(passage).toHaveCount(0)
+  await button(page, 'IPA practice').click()
+  await expect(passage.locator('.passageLine')).toHaveCount(2)
+  await button(page, 'Clear session').click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Clear session' }).click()
+  await expect(passage).toHaveCount(0)
+})
+
 test('IPA shows a likely substitution, offers a drill and refreshes on retry', async ({
   page,
   request,
@@ -602,6 +687,10 @@ test('IPA shows a likely substitution, offers a drill and refreshes on retry', a
   const review = await speak('Please say the word sink again.')
   expect(review.focus).toBeNull()
   expect(review.words[4].sounds[0]).toMatchObject({ expected: 'θ', detected: 's' })
+  const passageWord = button(page, 'Compare think, sentence 1, word 5')
+  await expect(passageWord.locator('.expected')).toHaveText('/θɪŋk/')
+  await expect(passageWord.locator('.detected')).toHaveText('/sɪŋk/')
+  await expect(passageWord.locator('em')).toHaveText(['θ', 's'])
   const table = page.getByRole('table', { name: 'IPA comparison for think' })
   await expect(table.locator('.ipaExpected button')).toHaveText(['θ', 'ɪ', 'ŋ', 'k'])
   await expect(table.locator('.ipaDetected button')).toHaveText(['s', 'ɪ', 'ŋ', 'k'])
@@ -619,6 +708,8 @@ test('IPA shows a likely substitution, offers a drill and refreshes on retry', a
   await expect(page.locator('.soundLesson')).toContainText('Try /θ/')
   await speak(prompt)
   await expect(page.locator('.wordGrade')).toContainText('Last')
+  await expect(passageWord.locator('.detected')).toHaveText('/θɪŋk/')
+  await expect(passageWord.locator('em')).toHaveCount(0)
   await expect(table.locator('.ipaDetected button').first()).toHaveText('θ')
   await expect(table.locator('.differentSound')).toHaveCount(0)
   await expect(page.locator('.contrastHint')).toHaveCount(0)
@@ -642,6 +733,7 @@ test('a high word grade and uncertain IPA stay distinct on a phone', async ({ pa
     for (const w of words) for (const s of w.sounds) s.detected = s.expected
     words[2].grade = 9.91
     if (!retry) {
+      words[1] = null // No aligned take for this word. Preserve its place.
       words[2].sounds[0].detected = null
       words[2].sounds.at(-1).detected = null
       words[4].sounds[0].detected = null
@@ -657,6 +749,12 @@ test('a high word grade and uncertain IPA stay distinct on a phone', async ({ pa
   await expect(marks).toHaveCount(0)
   await page.locator('input[type=file]').setInputFiles(file)
   await expect(marks).toHaveText(['?', '?'])
+  await expect(page.locator('.passageText sup')).toHaveText(['?', '?'])
+  await expect(page.locator('.passageUnknown')).toHaveCount(3)
+  const missing = button(page, 'Cannot compare practice, sentence 1, word 2')
+  await expect(missing).toBeDisabled()
+  await expect(missing).toHaveText('practice——')
+  await expect(button(page, 'Compare pronunciation, sentence 1, word 3')).toBeEnabled()
   const marked = button(page, 'Practice pronunciation, word 3')
   await expect(marked).toHaveAccessibleDescription(/model is unsure/)
   await expect(marked.locator('sup')).toHaveCount(1)
@@ -696,5 +794,7 @@ test('a high word grade and uncertain IPA stay distinct on a phone', async ({ pa
   await page.locator('input[type=file]').setInputFiles(file)
   await expect(page.locator('.wordGrade')).toContainText('Last')
   await expect(marks).toHaveCount(0)
+  await expect(page.locator('.passageUnknown, .passageText sup')).toHaveCount(0)
+  await expect(button(page, 'Compare practice, sentence 1, word 2')).toBeEnabled()
   await expect(page.locator('.sentence p')).toHaveText(text)
 })
