@@ -41,9 +41,31 @@ function recordedLines(takes: Map<number, Take>) {
     .sort(([a], [b]) => a - b)
 }
 
+// Switching sentences can resize the banner above the passage. Chrome usually
+// anchors the focused button, except at the top of the page where it can't
+// scroll any farther up. Keep just enough banner height in that case.
+function holdWord(button: HTMLElement, top: number) {
+  const shift = button.getBoundingClientRect().top - top
+  if (Math.abs(shift) < 1) return
+  const shortage = -shift - window.scrollY
+  const banner =
+    shortage > 0 ? button.closest('.player')?.querySelector<HTMLElement>('.scene') : null
+  if (banner) banner.style.minHeight = banner.getBoundingClientRect().height + shortage + 'px'
+  const delta = button.getBoundingClientRect().top - top
+  if (Math.abs(delta) >= 1) window.scrollBy({ top: delta, behavior: 'instant' })
+  if (!banner) return
+  const release = () => banner.style.removeProperty('min-height')
+  window.addEventListener('resize', release, { once: true })
+  return () => {
+    window.removeEventListener('resize', release)
+    release()
+  }
+}
+
 export function PassageIPA({ p }: { p: Practice }) {
   const { index, wordIndex, takes, player } = p
   const list = useRef<HTMLDivElement>(null)
+  const clicked = useRef<{ button: HTMLButtonElement; top: number } | null>(null)
   const compare = useRef(p.compareWord)
   useLayoutEffect(() => {
     compare.current = p.compareWord
@@ -92,7 +114,11 @@ export function PassageIPA({ p }: { p: Practice }) {
                       : 'Word comparison unavailable'
                   }
                   disabled={!playable}
-                  onClick={() => compare.current(sentence, position)}
+                  onClick={(event) => {
+                    const button = event.currentTarget
+                    clicked.current = { button, top: button.getBoundingClientRect().top }
+                    compare.current(sentence, position)
+                  }}
                 >
                   <span className="passageText">
                     {label}
@@ -121,10 +147,21 @@ export function PassageIPA({ p }: { p: Practice }) {
   useLayoutEffect(() => {
     const box = list.current
     const current = box?.querySelector<HTMLElement>('[aria-current]')
+    const pick = clicked.current
+    clicked.current = null
     if (!box || !current) return
-    // Only scroll the passage, keeping both rows visible as words wrap on small screens.
+    const pickedHere = pick?.button === current
+    const release = pickedHere ? holdWord(current, pick.top) : undefined
     const line = current.closest<HTMLElement>('.passageLine')!
     const reveal = () => {
+      // Keep even a partially visible button under the pointer. The picker and
+      // other panels still reveal their selection, as does a resize that hides it.
+      if (
+        pickedHere &&
+        current.offsetTop < box.scrollTop + box.clientHeight &&
+        current.offsetTop + current.offsetHeight > box.scrollTop
+      )
+        return
       const target = line.offsetHeight <= box.clientHeight ? line : current
       const top = target.offsetTop
       const bottom = top + target.offsetHeight
@@ -135,7 +172,10 @@ export function PassageIPA({ p }: { p: Practice }) {
     const observer = new ResizeObserver(reveal)
     observer.observe(box)
     observer.observe(line)
-    return () => observer.disconnect()
+    return () => {
+      observer.disconnect()
+      release?.()
+    }
   }, [lines])
 
   if (!lines.length) return null

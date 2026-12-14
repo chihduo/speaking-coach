@@ -697,6 +697,80 @@ test('passage IPA compares the chosen occurrence across recorded sentences', asy
   await expect(passage).toHaveCount(0)
 })
 
+test('long Passage IPA lines keep the clicked word under the pointer during comparisons', async ({
+  page,
+  request,
+}) => {
+  const short = 'I think we should think about it.'
+  const long =
+    'By the end of this presentation, you should be able to explain how an international research collaboration can improve the accuracy of our memory and help us remember new information for a long time.'
+  await observePlayback(page)
+  await page.goto('/')
+  await button(page, 'New script').click()
+  await page.getByLabel('Practice text').fill(short + '\n' + long)
+  await button(page, 'Start practice').click()
+  for (const line of [short, long]) {
+    if (line === long) await button(page, 'Next sentence').click()
+    await expect(page.locator('.graph')).toBeVisible()
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'line.wav',
+      mimeType: 'audio/wav',
+      buffer: await example(request, line),
+    })
+    await expect(page.locator('.wordGrade')).toBeVisible()
+  }
+  await page.evaluate(() => document.fonts.ready)
+
+  // Use real pointer coordinates. Locator.click() can re-scroll a moving element.
+  const list = page.locator('.passageList')
+  async function hit(name, position, crop) {
+    const target = button(page, name)
+    await target.evaluate((word, crop) => {
+      const box = word.closest('.passageList')
+      // Leave the top of the word clipped, with its detected sounds accessible.
+      box.scrollTop = word.offsetTop + (crop ? 16 : -30)
+    }, crop)
+    const before = await target.boundingBox()
+    const row = await target.locator('.detected').boundingBox()
+    const point = { x: row.x + row.width / 2, y: row.y + row.height / 2 }
+    const scroll = await list.evaluate((box) => box.scrollTop)
+    await page.mouse.click(point.x, point.y)
+    await expect(target).toHaveAttribute('aria-current', 'true')
+    await expect(page.getByLabel('Word to practice')).toHaveValue(String(position))
+    await expect(page.getByLabel('Playback source')).toHaveValue('word')
+    const still = async () => {
+      const after = await target.boundingBox()
+      expect(Math.abs(after.x - before.x)).toBeLessThan(1)
+      expect(Math.abs(after.y - before.y)).toBeLessThan(1)
+      expect(await list.evaluate((box) => box.scrollTop)).toBe(scroll)
+      expect(
+        await target.evaluate(
+          (word, { x, y }) => word.contains(document.elementFromPoint(x, y)),
+          point,
+        ),
+      ).toBe(true)
+    }
+    await still()
+    return still
+  }
+  for (const width of [920, 411]) {
+    await page.setViewportSize({ width, height: 815 })
+    await list.evaluate((box) => box.scrollIntoView({ block: 'center' }))
+    await hit('Compare international, sentence 2, word 15', 14, true)
+    const still = await hit('Compare of, sentence 2, word 22', 21, true)
+    await expect(button(page, 'Compare word')).toBeVisible()
+    await still()
+    await page.getByLabel('Word to practice').selectOption('33')
+    await expect(button(page, 'Compare time, sentence 2, word 34')).toBeInViewport({ ratio: 0.99 })
+  }
+  // The shorter sentence reduces the banner height while the page is at the top.
+  await page.setViewportSize({ width: 920, height: 1300 })
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await hit('Compare about, sentence 1, word 6', 5, false)
+  await hit('Compare end, sentence 2, word 3', 2, false)
+  await expect.poll(() => page.evaluate(() => window.starts.length)).toBe(12)
+})
+
 test('IPA shows a likely substitution, offers a drill and refreshes on retry', async ({
   page,
   request,

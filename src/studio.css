@@ -1469,9 +1469,10 @@ footer {
   font-size: 13.5px;
   line-height: 1.55;
 }
+/* The controls above Passage IPA must keep the same height through playback. */
 .wordTools {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: max-content minmax(0, max-content) max-content 1fr;
   gap: 7px 12px;
   align-items: center;
   margin-bottom: 7px;
@@ -1482,6 +1483,7 @@ footer {
   letter-spacing: -0.016em;
 }
 .wordPicker {
+  min-width: 0;
   min-height: 32px;
   max-width: 100%;
   padding: 4px 9px;
@@ -1500,7 +1502,9 @@ footer {
   font-variant-numeric: tabular-nums;
 }
 .compareWord {
-  margin-left: auto;
+  justify-self: end;
+  white-space: nowrap;
+  min-width: 146px;
   gap: 6px;
   border: 1px solid #acd6cd;
   color: #087066;
@@ -1621,13 +1625,15 @@ footer {
   font-variant-ligatures: none;
   background: #f6f9f8;
 }
-.passageWord:hover:not(:disabled),
-.passageWord[aria-current] {
-  background: #e6f5f1;
+.passageWord:hover:not(:disabled):not([aria-current]) {
   box-shadow: inset 0 0 0 1px #b5dbd2;
 }
 .passageWord[aria-current] {
+  background: #e6f5f1;
   box-shadow: inset 0 0 0 1.5px var(--teal);
+}
+button.passageWord:active:not(:disabled) {
+  transform: none;
 }
 .passageWord:focus-visible {
   outline-offset: -3px;
@@ -1825,14 +1831,29 @@ footer {
     margin-inline: 16px;
     padding-block: 12px 15px;
   }
+}
+@container (max-width: 660px) {
   .wordTools {
-    column-gap: 9px;
-  }
-  .wordTools strong {
-    flex-basis: 100%;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    column-gap: 6px;
   }
   .compareWord {
-    margin-left: 0;
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .wordPicker {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .wordGrade {
+    justify-self: end;
+  }
+}
+@container (max-width: 420px) {
+  .wordPicker,
+  .wordGrade {
+    grid-column: 1 / -1;
+    justify-self: start;
   }
 }
 
