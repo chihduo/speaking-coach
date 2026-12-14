@@ -1,9 +1,10 @@
-import { useMemo } from 'react'
+import { memo, useMemo } from 'react'
 import {
   AudioLines,
   ChartNoAxesColumn,
   ChartSpline,
   ChevronDown,
+  History,
   NotebookPen,
   Play,
   Speech,
@@ -11,7 +12,7 @@ import {
   Target,
   Volume2,
 } from 'lucide-react'
-import { guidance, rhythm, type Advice, type RhythmRow } from './assessment'
+import type { Advice, RhythmRow } from './assessment'
 import type { Scores, Take } from './session'
 import type { Practice } from './usePractice'
 import type { SoundProfile } from './useSoundProfile'
@@ -376,7 +377,7 @@ function ProfilePanel({ profile, p }: { profile: SoundProfile; p: Practice }) {
         <p>
           {profile.saving
             ? 'Sound counts are saved by script. Turn this off to remove the saved counts.'
-            : 'Sound counts stay in this tab unless you opt in. Recording audio stays in memory.'}
+            : 'Sound counts stay in this tab unless you opt in. Each saved report keeps its own feedback.'}
         </p>
         {profile.warning && <p role="alert">{profile.warning}</p>}
       </div>
@@ -384,16 +385,82 @@ function ProfilePanel({ profile, p }: { profile: SoundProfile; p: Practice }) {
   )
 }
 
-export function Report({ p }: { p: Practice }) {
-  const { take, soundProfile } = p
-  const analysis = useMemo(() => (take ? rhythm(take) : undefined), [take])
-  const tips = useMemo(
-    () => (take ? guidance(take, soundProfile, analysis?.focus) : []),
-    [take, analysis, soundProfile.patterns],
+// Playback moves the pitch cursor every frame. Rebuild the table only when the take changes.
+const ScoreHistory = memo(function ScoreHistory({
+  savedPhrase,
+  voiceNames,
+}: Pick<Practice, 'savedPhrase' | 'voiceNames'>) {
+  const attempts = savedPhrase?.attempts
+  if (!attempts || attempts.length < 2) return null
+  const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+  return (
+    <details className="reportGroup scoreHistory">
+      <summary>
+        <History size={18} />
+        Score history
+        <small>{attempts.length} takes</small>
+        <ChevronDown size={17} />
+      </summary>
+      <p className="reportAside">
+        Audio and the full report are saved for the latest take. Scores are out of 10, except
+        completeness.
+      </p>
+      <div className="historyTable">
+        <table aria-label="Scores for this sentence">
+          <thead>
+            <tr>
+              <th scope="col">Take</th>
+              {measures.map(([key, label]) => (
+                <th key={key} scope="col">
+                  {label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {attempts
+              .slice()
+              .reverse()
+              .map(({ attempt, voice, speed, summary, recordedAt, scores }) => (
+                <tr key={attempt}>
+                  <th scope="row">
+                    #{attempt} · {voiceNames.find((v) => v.id === voice)?.name ?? voice} · {speed}×
+                    · {summary.duration.toFixed(1)}s
+                    <small>{recordedAt ? date.format(recordedAt) : 'Earlier practice'}</small>
+                  </th>
+                  {measures.map(([key, label]) => {
+                    const score = scores?.[key]
+                    return (
+                      <td key={key} data-label={label}>
+                        {score == null
+                          ? '—'
+                          : key === 'completeness'
+                            ? Number(score.toFixed(1)) + '%'
+                            : score.toFixed(1)}
+                      </td>
+                    )
+                  })}
+                </tr>
+              ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
   )
+})
+
+export function Report({ p }: { p: Practice }) {
+  const { take, soundProfile, phrase } = p
   const ready = take?.pronunciation?.status === 'ready'
   const scores = ready ? take?.pronunciation?.scores : undefined
-  if (!take && !soundProfile.takes && !soundProfile.saving && !soundProfile.warning) return null
+  if (
+    !take &&
+    (p.savedPhrase?.attempts.length ?? 0) < 2 &&
+    !soundProfile.takes &&
+    !soundProfile.saving &&
+    !soundProfile.warning
+  )
+    return null
   return (
     <section
       className="card practiceReport"
@@ -401,7 +468,7 @@ export function Report({ p }: { p: Practice }) {
       aria-label="Practice report"
       tabIndex={-1}
     >
-      {take && (
+      {take && phrase && (
         <>
           <header className="row">
             <h2>
@@ -415,10 +482,11 @@ export function Report({ p }: { p: Practice }) {
           {scores && Object.keys(scores).length > 0 && (
             <Scorecard scores={scores} previous={take.previousScores} />
           )}
-          <NextTake p={p} tips={tips} />
-          {ready && analysis && <RhythmPanel rows={analysis.rows} p={p} />}
+          <NextTake p={p} tips={phrase.tips} />
+          {ready && <RhythmPanel rows={phrase.rows} p={p} />}
         </>
       )}
+      <ScoreHistory savedPhrase={p.savedPhrase} voiceNames={p.voiceNames} />
       {(ready || soundProfile.takes > 0 || soundProfile.saving || soundProfile.warning) && (
         <ProfilePanel p={p} profile={soundProfile} />
       )}

@@ -11,9 +11,11 @@ type DialogProps = {
   apply: (title: string, lines: string[]) => void
   confirm: () => void
   hasHistory: boolean
+  saving: boolean
+  storageWarning: string
 }
 
-function Editor({ panel, script, close, apply, hasHistory }: DialogProps) {
+function Editor({ panel, script, close, apply, hasHistory, saving, storageWarning }: DialogProps) {
   const copying = panel === 'edit' && script.kind !== 'custom'
   const [title, setTitle] = useState(
     panel === 'new' ? '' : script.title + (copying ? ' (copy)' : ''),
@@ -87,6 +89,11 @@ function Editor({ panel, script, close, apply, hasHistory }: DialogProps) {
           Changing the sentences clears the practice history for this script.
         </p>
       )}
+      {panel === 'edit' && storageWarning && (
+        <p className="warning" role="alert">
+          {storageWarning}
+        </p>
+      )}
       {copying && (
         <p className="notice">Your changes will be saved as a separate script in this browser.</p>
       )}
@@ -99,7 +106,7 @@ function Editor({ panel, script, close, apply, hasHistory }: DialogProps) {
         <button onClick={close}>Cancel</button>
         <button
           className="solid"
-          disabled={!entries.length || !!problem}
+          disabled={saving || !entries.length || !!problem}
           onClick={() => apply(title.trim() || entries[0].slice(0, 80), entries)}
         >
           Start practice
@@ -121,13 +128,16 @@ export function Dialog(props: DialogProps) {
   return (
     <dialog
       ref={dialog}
-      onCancel={close}
+      onCancel={(event) => {
+        event.preventDefault()
+        close()
+      }}
       onClick={(e) => {
         if (e.target === dialog.current) close()
       }}
       aria-labelledby="dialogTitle"
     >
-      <div className="dialogInner">
+      <div className="dialogInner" inert={props.saving} aria-busy={props.saving}>
         <header className="row">
           <h2 id="dialogTitle">
             {
@@ -217,7 +227,9 @@ export function Dialog(props: DialogProps) {
             </p>
             <p className="notice">
               Audio and text go to the computer hosting this app for local processing. No paid
-              services are used. Takes stay in this tab until you clear or reload it.
+              services are used. This browser keeps your latest recording, the matching AI audio and
+              the report for each sentence. Recording again replaces that audio and report and keeps
+              earlier scores. Use <b>Clear history</b> to remove a script’s practice data.
             </p>
           </>
         ) : panel === 'keys' ? (
@@ -243,23 +255,25 @@ export function Dialog(props: DialogProps) {
               {panel === 'history' ? (
                 <>
                   Restart <b>{props.script.title}</b> at sentence one and remove its practiced
-                  marks, scores, recordings and sound counts. This keeps the script and leaves the
-                  other scripts unchanged.
+                  marks, scores, recordings, reports and sound counts. This keeps the script and
+                  leaves the other scripts unchanged.
                 </>
               ) : panel === 'clear' ? (
-                'This removes all custom scripts, saved practice history, recordings and pronunciation counts from this browser and restores the default voice and speed.'
+                'This removes all custom scripts, saved practice history, recordings, reports and pronunciation counts from this browser and restores the default voice and speed.'
               ) : (
-                'Changing this setting clears recordings across all scripts so comparisons use the new reference.'
+                'This changes the reference across all scripts. You can review saved takes at their original voice and speed until you record those sentences again.'
               )}
             </p>
             <footer>
               <button onClick={close}>Cancel</button>
               <button className="solid" onClick={confirm}>
-                {panel === 'history'
-                  ? 'Clear history'
-                  : panel === 'clear'
-                    ? 'Clear session'
-                    : 'Continue'}
+                {props.saving
+                  ? 'Clearing…'
+                  : panel === 'history'
+                    ? 'Clear history'
+                    : panel === 'clear'
+                      ? 'Clear session'
+                      : 'Continue'}
               </button>
             </footer>
           </>

@@ -145,7 +145,9 @@ export function useSoundProfile(scriptId: string) {
       if (!seen.has(pair)) pair.takes++
       seen.add(pair)
     }
-    update({ ...current, [scriptId]: { takes: base.takes + 1, pairs } }, !!stored)
+    const next = { ...current, [scriptId]: { takes: base.takes + 1, pairs } }
+    update(next, !!stored)
+    return summarize(combine(next))
   }
 
   function clearScript() {

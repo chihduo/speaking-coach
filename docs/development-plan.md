@@ -29,9 +29,13 @@ and [Web Audio](https://developer.mozilla.org/en-US/docs/Web/API/AudioWorklet)
 for recording and playback. The downloadable client uses the browser’s native recorder. Package dependencies and assets locally.
 
 The service handles synthesis, audio conversion, measurements, and cue selection.
-Keep audio in memory and save practice progress, preferences and custom scripts
-in browser local storage. Associate each take with a sentence ID and a reference ID. A voice, text, or speed change creates a new reference. Discard
-late results from older attempts and release the microphone after recording.
+The host processes recordings in memory. Keep progress, preferences, custom
+scripts and the most recent numeric summaries in browser `localStorage`. In
+IndexedDB, store each sentence’s latest recording with its original reference,
+report and score history. Write the report and audio pair in one transaction.
+Load the active script’s reports for passage review and read audio on demand.
+Match the sentence, voice, speed and take before playback. Discard late
+results from older attempts and release the microphone after recording.
 
 See [provider options](provider-options.md) for the boundaries between services.
 Start with the [local profile](../config/local.example.toml). Download and verify
@@ -83,10 +87,14 @@ navigation, progress, and automatic preparation of the next reference.
 - Change speed and voice during practice. Verify that the audio, graph, and
   suggestion always refer to the current reference and take.
 - Reload and reopen the studio. Restore the selected script, sentence and
-  practiced marks, with audio absent from persistent browser storage.
-- Clear one script’s history while retaining its text and the other scripts’
-  progress. Clear the session to remove saved scripts, scores and sound counts
-  without affecting unrelated browser data.
+  practiced marks. Replay both voices and individual words, and compare the
+  saved pitch curves, assessments and exercise suggestions with the originals.
+- Retry a sentence. Verify the latest audio replaces the previous pair and
+  earlier scores remain available. If storage fills up, preserve the last
+  successful save and allow replay of the new take in the tab.
+- Clear one script’s recordings, reports, scores and counts while retaining
+  its text and the other scripts’ progress. Clear the session to remove all
+  saved practice data without affecting unrelated browser data.
 
 ### 3. Give word-specific feedback
 
@@ -114,5 +122,5 @@ pronunciation assessment. First exercise the integration with a test double.
 - Only evaluate a real paid service after the user opts in. Compare its
   usefulness, latency, and cost per session against the local baseline.
 
-Defer long-term history, accounts, and video import until the repeat-and-review
-loop works well. Persistent history should be optional and deletable.
+Keep practice history on the learner’s device. Defer accounts, cross-device
+sync and video import.

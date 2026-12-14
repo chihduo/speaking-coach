@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { library, maxLines, type PracticeScript } from './scripts'
-import type { Scores, Settings, Summary, Take } from './session'
+import type { Phrase } from './takeArchive'
+import type { Scores, Settings, Summary } from './session'
 
 export const speeds = [0.7, 0.8, 0.9, 1, 1.1, 1.2]
 const storageKey = 'speaking-coach.practice.v1'
 
-type LastAttempt = {
+export type LastAttempt = {
+  archiveId?: string
   attempt: number
   voice: string
   speed: number
@@ -20,7 +22,8 @@ export function newSession(script: PracticeScript, id: string = script.kind) {
     script,
     index: 0,
     history: new Map<number, LastAttempt>(),
-    takes: new Map<number, Take>(),
+    takes: new Map<number, Phrase>(),
+    restored: true,
   }
 }
 type Session = ReturnType<typeof newSession>
@@ -48,6 +51,7 @@ function validAttempt(item: LastAttempt) {
     s &&
     Number.isSafeInteger(item.attempt) &&
     item.attempt > 0 &&
+    (item.archiveId === undefined || typeof item.archiveId === 'string') &&
     typeof item.voice === 'string' &&
     speeds.includes(item.speed) &&
     inRange(s.duration, 0, 120) &&
@@ -99,7 +103,10 @@ function restoreSession(
   for (const pair of history) {
     if (!Array.isArray(pair)) continue
     const [i, last] = pair
-    if (validIndex(i, session.script.lines) && validAttempt(last)) session.history.set(i, last)
+    if (validIndex(i, session.script.lines) && validAttempt(last)) {
+      session.history.set(i, last)
+      if (last.archiveId) session.restored = false
+    }
   }
 }
 
@@ -136,10 +143,11 @@ function save(state: PracticeState, settings: Settings) {
     return
   }
   // Never serialize live takes, reference clips, pitch curves or audio buffers.
-  const entries = sessions.map(({ id, index, history, script }) => ({
+  const entries = sessions.map(({ id, index, history, script, takes }) => ({
     id,
     index,
-    history: Array.from(history),
+    // If a retry exceeded quota the previous durable recording is still in IndexedDB.
+    history: Array.from(history, ([i, last]) => [i, takes.get(i)?.temporary?.previous ?? last]),
     ...(script.kind === 'custom' ? { title: script.title, lines: script.lines } : {}),
   }))
   localStorage.setItem(

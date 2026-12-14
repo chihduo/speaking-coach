@@ -212,6 +212,7 @@ const replayOptions = [
 export function Pitch({ p, help, upload }: { p: Practice; help: () => void; upload: () => void }) {
   const { take, clip, error, mode, player } = p
   const last = p.history.get(p.index)
+  const savedVoice = p.savedPhrase && !p.phrase && p.voiceNames.find((v) => v.id === last?.voice)
   const { showWords, setShowWords } = p
   const hasWords = clip?.words?.some((word) => word?.bounds)
   const ref = clip?.profile.summary
@@ -327,7 +328,20 @@ export function Pitch({ p, help, upload }: { p: Practice; help: () => void; uplo
                 Last practice · Take {last.attempt}
                 {last.scores?.overall != null && ' · ' + last.scores.overall.toFixed(1) + '/10'}
               </strong>
-              Record again to see your pitch and hear your new take.
+              {savedVoice ? (
+                <>
+                  Switch to {savedVoice.name} at {last.speed}× to hear both voices.{' '}
+                  <button
+                    className="link"
+                    disabled={p.busy}
+                    onClick={() => p.change({ voice: last.voice, speed: last.speed })}
+                  >
+                    Review saved take
+                  </button>
+                </>
+              ) : (
+                'Record again to see your pitch and hear your new take.'
+              )}
             </div>
           </>
         ) : (

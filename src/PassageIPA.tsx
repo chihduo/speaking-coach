@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { Volume2 } from 'lucide-react'
-import { differs, hasUnsureSound, type Sound, type Take } from './session'
+import { differs, hasUnsureSound, type Sound } from './session'
+import type { Phrase } from './takeArchive'
 import type { Practice } from './usePractice'
 
 export function UnsureMark() {
@@ -31,7 +32,7 @@ function IPA({ sounds, row }: { sounds: Sound[]; row: 'expected' | 'detected' })
   )
 }
 
-function recordedLines(takes: Map<number, Take>) {
+function recordedLines(takes: Map<number, Phrase>) {
   return Array.from(takes)
     .filter(
       ([, take]) =>

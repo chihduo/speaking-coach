@@ -142,6 +142,12 @@ for (const portable of [false, true]) {
         await expect(replay).toBeEnabled()
         await expect(button(page, 'My take')).toBeEnabled()
         expect(await page.evaluate(() => window.testStream.active)).toBe(false)
+        if (!portable) {
+          await page.reload()
+          await expect(replay).toBeEnabled()
+          await replay.click()
+          await expect(page.getByLabel('Playback source')).toHaveValue('take')
+        }
       } finally {
         await browser.close()
       }
@@ -651,6 +657,7 @@ test('passage IPA compares the chosen occurrence across recorded sentences', asy
   await expect(passage.locator('.passageLine')).toHaveCount(1)
   await expect(passage.locator('.passageWord')).toHaveCount(7)
   const first = await recordLine(0)
+  await page.reload()
   await expect(passage.locator('.passageLabels > :first-child')).toHaveText(['Line 1', 'Line 2'])
   await expect(passage.locator('.passageWord')).toHaveCount(13)
   const repeated = button(page, 'Compare think, sentence 2, word 5')
@@ -1047,14 +1054,15 @@ test('the pronunciation profile counts distinct takes and saves only opt-in soun
   await page.reload()
   await profile.locator('summary').click()
   await expect(profile.locator('.pattern')).toContainText('2 takes')
-  await expect(page.locator('.scorecard')).toHaveCount(0)
+  await expect(page.locator('.scorecard')).toBeVisible()
   await save.uncheck()
   expect(await storage()).toEqual([])
   await save.check()
   await button(page, 'Clear session').click()
   await page.getByRole('dialog').getByRole('button', { name: 'Clear session' }).click()
-  expect(await storage()).toEqual([])
   await expect(profile).toHaveCount(0)
+  await expect(button(page, 'Clear session')).toBeEnabled()
+  expect(await storage()).toEqual([])
 })
 
 test('rhythm separates word emphasis from microphone gain and handles insufficient evidence', async ({
@@ -1287,6 +1295,7 @@ test('local progress survives reload and reopening, and clearing a script isolat
   await button(page, 'Clear history for ' + paper).click()
   await button(page, 'Clear history').click()
   await expect(page.locator('.progress')).toContainText('0 of 92 practiced')
+  expect(await archivedKeys(page)).toEqual([[['lecture', 0]], [['lecture', 0]]])
   await expect(page.locator('.sentence span')).toHaveText('Host · Sentence 1 of 92')
   await expect(page.locator('.soundProfile summary')).toContainText('1 take')
   await page.close()
@@ -1298,8 +1307,8 @@ test('local progress survives reload and reopening, and clearing a script isolat
   await expect(again.locator('.sentence span')).toHaveText('Sentence 2 of 80')
   await expect(again.locator('.progress')).toContainText('1 of 80 practiced')
   await button(again, 'Previous sentence').click()
-  await expect(again.locator('.advice')).toContainText('Last practice · Take 1')
-  await expect(button(again, 'Replay my recording')).toHaveCount(0)
+  await expect(again.locator('.practiceReport header')).toContainText('Take 1')
+  await expect(button(again, 'Replay my recording')).toBeEnabled()
   await record(again, 'Good morning, everyone.', 2)
   await expect(again.locator('.scorecard')).toContainText('Changes since your last take')
   await button(again, 'Clear history for ' + lecture).click()
@@ -1307,6 +1316,7 @@ test('local progress survives reload and reopening, and clearing a script isolat
   await expect(button(again, 'Replay my recording')).toHaveCount(0)
   await expect(again.locator('.progress')).toContainText('0 of 80 practiced')
   await expect(again.locator('.soundProfile summary')).toContainText('0 takes')
+  expect(await archivedKeys(again)).toEqual([[], []])
 })
 
 test('long scripts are editable, custom scripts and settings persist, and a reset keeps the text', async ({
@@ -1332,6 +1342,7 @@ test('long scripts are editable, custom scripts and settings persist, and a rese
   await expect(page.getByLabel('Speaking speed')).toHaveValue('0.8')
   await button(page, 'Clear history for My next talk').click()
   await button(page, 'Clear history').click()
+  await expect(page.locator('.sentence span')).toHaveText('Sentence 1 of 92')
   await page.reload()
   await expect(page.locator('.sentence span')).toHaveText('Sentence 1 of 92')
   await button(page, 'Edit').click()
@@ -1340,6 +1351,7 @@ test('long scripts are editable, custom scripts and settings persist, and a rese
   await page.evaluate(() => localStorage.setItem('unrelated', 'keep'))
   await button(page, 'Clear session').click()
   await page.getByRole('dialog').getByRole('button', { name: 'Clear session' }).click()
+  await expect(page.locator('.library button')).toHaveCount(2)
   await page.reload()
   await expect(page.locator('.library button')).toHaveCount(2)
   await expect(page.locator('.sentence span')).toHaveText('Sentence 1 of 80')
@@ -1383,6 +1395,7 @@ test('older aggregate sound counts survive a single script reset and clear with 
   await expect(page.locator('.soundProfile summary')).toContainText('3 takes')
   await button(page, 'Clear history for University classroom').click()
   await button(page, 'Clear history').click()
+  await expect(button(page, 'Clear session')).toBeEnabled()
   await page.reload()
   await expect(page.locator('.soundProfile summary')).toContainText('3 takes')
   expect(
@@ -1390,8 +1403,192 @@ test('older aggregate sound counts survive a single script reset and clear with 
   ).toBeNull()
   await button(page, 'Clear session').click()
   await page.getByRole('dialog').getByRole('button', { name: 'Clear session' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.reload()
   await expect(page.locator('.graph')).toBeVisible()
   await expect(page.locator('.soundProfile')).toHaveCount(0)
   expect(await page.evaluate(() => localStorage.length)).toBe(0)
+})
+
+// Inspect keys in both stores. Removing a mark alone must never count as erasing audio.
+async function archivedKeys(page) {
+  return page.evaluate(async () => {
+    const result = (request) =>
+      new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+    const db = await result(indexedDB.open('speaking-coach.takes'))
+    try {
+      const stores = ['reports', 'audio']
+      const tx = db.transaction(stores)
+      return await Promise.all(stores.map((name) => result(tx.objectStore(name).getAllKeys())))
+    } finally {
+      db.close()
+    }
+  })
+}
+
+test('the current report, pitch, reference and both scores survive a retry and reload', async ({
+  page,
+  request,
+}) => {
+  await observePlayback(page)
+  await page.goto('/')
+  const text = 'Good morning, everyone.'
+  const file = { name: 'example.wav', mimeType: 'audio/wav', buffer: await example(request, text) }
+  await expect(page.locator('.graph')).toBeVisible()
+  const report = page.locator('.practiceReport')
+  const history = report.locator('.scoreHistory')
+  for (const number of [1, 2]) {
+    await page.locator('input[type=file]').setInputFiles(file)
+    await expect(report.locator('header')).toContainText('Take ' + number)
+  }
+  const snapshot = () =>
+    page.evaluate(() => ({
+      curves: Array.from(document.querySelectorAll('.plot path.curve'), (el) =>
+        el.getAttribute('d'),
+      ),
+      report: Array.from(
+        document.querySelectorAll('.scorecard,.nextTake,.rhythmPanel,.scoreHistory,.passageIPA'),
+        (el) => el.textContent,
+      ),
+    }))
+  const original = await snapshot()
+  expect(original.curves.length).toBeGreaterThan(1)
+  expect(original.report).toHaveLength(5)
+  const keys = [['lecture', 0]]
+  expect(await archivedKeys(page)).toEqual([keys, keys])
+  const requests = []
+  page.on('request', (req) => {
+    if (
+      req.url().endsWith('/api/take') ||
+      (req.url().endsWith('/api/reference') && req.postDataJSON().text === text)
+    )
+      requests.push(req.url())
+  })
+  await page.reload()
+  await expect(report.locator('header')).toContainText('Take 2')
+  expect(await snapshot()).toEqual(original)
+  await button(page, 'Play together').click()
+  await expect.poll(() => page.evaluate(() => window.starts.length)).toBe(2)
+  await page.keyboard.press('Escape')
+  expect(requests).toEqual([])
+  await history.locator('summary').click()
+  await expect(history.locator('tbody th')).toHaveText([/#2 · Bella/, /#1 · Bella/])
+  await expect(history.locator('tbody td')).toHaveCount(10)
+  await page.setViewportSize({ width: 320, height: 740 })
+  expect(
+    await history
+      .locator('.historyTable')
+      .evaluate(
+        (el) => el.scrollWidth <= el.clientWidth && document.body.scrollWidth <= innerWidth,
+      ),
+  ).toBe(true)
+  await page.getByLabel('Speaking speed').selectOption('0.8')
+  await button(page, 'Continue').click()
+  await expect(button(page, 'Replay my recording')).toHaveCount(0)
+  await page.reload()
+  await button(page, 'Review saved take').click()
+  await expect(page.getByLabel('Speaking speed')).toHaveValue('1')
+  await expect(button(page, 'Replay my recording')).toBeEnabled()
+  await expect(report.locator('header')).toContainText('Take 2')
+})
+
+test('a script rename keeps the archive, editing sentences and clearing the session erase it', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/')
+  const text = 'Good morning, everyone.'
+  const file = { name: 'sample.wav', mimeType: 'audio/wav', buffer: await example(request, text) }
+  async function record() {
+    await expect(page.locator('.graph')).toBeVisible()
+    await page.locator('input[type=file]').setInputFiles(file)
+    await expect(button(page, 'Replay my recording')).toBeEnabled()
+  }
+  await record()
+  await button(page, 'New script').click()
+  await page.getByLabel('Practice text').fill(text)
+  await button(page, 'Start practice').click()
+  await record()
+  const keys = await archivedKeys(page)
+  expect(keys[0]).toHaveLength(2)
+  await button(page, 'Edit').click()
+  await page.getByLabel('Script title').fill('My greeting')
+  await button(page, 'Start practice').click()
+  await expect(button(page, 'My greeting')).toBeVisible()
+  await page.reload()
+  await expect(button(page, 'Replay my recording')).toBeEnabled()
+  expect(await archivedKeys(page)).toEqual(keys)
+  await button(page, 'Edit').click()
+  await page.getByLabel('Practice text').fill('Good afternoon, everyone.')
+  await button(page, 'Start practice').click()
+  await expect(page.locator('.sentence p')).toHaveText('Good afternoon, everyone.')
+  await expect(button(page, 'Replay my recording')).toHaveCount(0)
+  expect(await archivedKeys(page)).toEqual([[['lecture', 0]], [['lecture', 0]]])
+  await button(page, 'Clear session').click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Clear session' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(await archivedKeys(page)).toEqual([[], []])
+})
+
+test('a failed audio write keeps the previous report and recording together', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/')
+  const file = { name: 'sample.wav', mimeType: 'audio/wav', buffer: await example(request) }
+  await expect(page.locator('.graph')).toBeVisible()
+  const header = page.locator('.practiceReport header')
+  const upload = () => page.locator('input[type=file]').setInputFiles(file)
+  await upload()
+  await expect(header).toContainText('Take 1')
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (...args) {
+      if (this.name === 'audio') throw new DOMException('Out of space', 'QuotaExceededError')
+      return put.apply(this, args)
+    }
+  })
+  await upload()
+  await expect(header).toContainText('Take 2')
+  await expect(page.getByRole('alert')).toContainText('this tab only')
+  await expect(button(page, 'Replay my recording')).toBeEnabled()
+  await page.reload()
+  await expect(header).toContainText('Take 1')
+  await expect(button(page, 'Replay my recording')).toBeEnabled()
+  await expect(page.locator('.scoreHistory')).toHaveCount(0)
+})
+
+test('with IndexedDB blocked the tab can replay audio and the saved numeric result migrates on retry', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/')
+  await expect(page.locator('.graph')).toBeVisible()
+  const file = { name: 'sample.wav', mimeType: 'audio/wav', buffer: await example(request) }
+  await page.evaluate(() => {
+    Object.defineProperty(window, 'indexedDB', {
+      get() {
+        throw new DOMException('Disabled', 'SecurityError')
+      },
+    })
+  })
+  const upload = () => page.locator('input[type=file]').setInputFiles(file)
+  await upload()
+  await expect(page.getByRole('alert')).toContainText('this tab only')
+  await button(page, 'Next sentence').click()
+  await button(page, 'Previous sentence').click()
+  await expect(button(page, 'Replay my recording')).toBeEnabled()
+  await page.reload()
+  await expect(page.locator('.advice')).toContainText('Last practice · Take 1')
+  await expect(button(page, 'Replay my recording')).toHaveCount(0)
+  await expect(page.locator('.graph')).toBeVisible()
+  await upload()
+  await expect(page.locator('.practiceReport header')).toContainText('Take 2')
+  await page.reload()
+  await page.locator('.scoreHistory summary').click()
+  await expect(page.locator('.historyTable tbody th').last()).toContainText('Earlier practice')
+  await expect(page.locator('.scorecard')).toContainText('Changes since your last take')
 })

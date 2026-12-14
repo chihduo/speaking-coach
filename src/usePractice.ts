@@ -8,8 +8,17 @@ import {
   type Clip,
   type Result,
   type Settings,
+  type Take,
 } from './session'
 import { freshPractice, newSession, useSavedPractice } from './practiceStorage'
+import {
+  describeTake,
+  eraseTakes,
+  readScript,
+  readTake,
+  saveTake,
+  type Phrase,
+} from './takeArchive'
 import { usePlayback } from './usePlayback'
 import { useSoundProfile } from './useSoundProfile'
 
@@ -18,14 +27,28 @@ type Mode = 'idle' | 'requesting' | 'recording' | 'analyzing'
 export function usePractice(settings: Settings) {
   const { practice, setPractice, storageWarning } = useSavedPractice(settings)
   const { sessions, activeScript, voice, speed } = practice
-  const { id, script, index, takes, history } = sessions[activeScript]
+  const { id, script, index, takes: records, history, restored } = sessions[activeScript]
+  const [archiveWarning, setArchiveWarning] = useState('')
+  const [activeAudio, setActiveAudio] = useState<{ phrase: Phrase; take: Take }>()
+  const wordRequest = useRef(0)
+  const takes = useMemo(
+    () =>
+      new Map(
+        Array.from(records).filter(([i]) => {
+          const saved = history.get(i)
+          return saved?.voice === voice && saved.speed === speed
+        }),
+      ),
+    [records, history, voice, speed],
+  )
   const soundProfile = useSoundProfile(id)
   const last = history.get(index)
   const previous = last?.voice === voice && last.speed === speed ? last : undefined
   const { lines } = script
   const section = script.sections.filter((part) => part.start <= index).at(-1)
   const [generatedClip, setClip] = useState<Clip>()
-  const take = takes.get(index)
+  const phrase = takes.get(index)
+  const take = phrase && activeAudio?.phrase === phrase ? activeAudio.take : phrase?.temporary?.take
   const clip = take?.reference ?? generatedClip
   const [mode, setMode] = useState<Mode>('idle')
   const [meter, setMeter] = useState({ rms: 0, time: 0 })
@@ -36,7 +59,8 @@ export function usePractice(settings: Settings) {
   const active = useRef(new AbortController())
   const mic = useRef<Recording | undefined>(undefined)
   const timeout = useRef<number | undefined>(undefined)
-  const busy = mode !== 'idle'
+  const [writing, setWriting] = useState(false)
+  const busy = mode !== 'idle' || !restored || writing
 
   const [selectedWord, setSelectedWord] = useState<number>()
   const review = take?.pronunciation
@@ -50,21 +74,33 @@ export function usePractice(settings: Settings) {
   const wordPair = wordIndex === undefined ? undefined : (take?.pairs?.[wordIndex] ?? undefined)
   const player = usePlayback(clip, take, busy, setError, wordPair)
 
-  function compareWord(sentence: number, position: number) {
-    const recording = takes.get(sentence)
-    const pair = recording?.pairs?.[position]
-    if (busy || !recording || !pair) return
-    if (sentence !== index) change({ index: sentence })
-    setSelectedWord(position)
-    void player.compareWord(recording, pair)
+  async function compareWord(sentence: number, position: number) {
+    const target = takes.get(sentence)
+    const pair = target?.pairs?.[position]
+    if (busy || !target || !pair) return
+    const token = ++wordRequest.current
+    try {
+      const recording = target === phrase && take ? take : await readTake(target)
+      if (token !== wordRequest.current) return
+      if (sentence !== index) change({ index: sentence })
+      setActiveAudio({ phrase: target, take: recording })
+      setSelectedWord(position)
+      void player.compareWord(recording, pair)
+    } catch {
+      if (token === wordRequest.current)
+        setArchiveWarning('Couldn’t open the saved audio for that word.')
+    }
   }
 
   function chooseWord(index: number) {
+    wordRequest.current++
     player.reset()
     setSelectedWord(index)
   }
 
   function cancel() {
+    if (writing) return
+    wordRequest.current++
     player.reset()
     window.clearTimeout(timeout.current)
     active.current.abort()
@@ -76,7 +112,45 @@ export function usePractice(settings: Settings) {
   }
 
   useEffect(() => () => refs.clear(), [refs])
+
+  // Restore reports for Passage IPA once per script. Fetch only the selected
+  // recording and reference, never every audio buffer in the library.
   useEffect(() => {
+    if (restored) return
+    let valid = true
+    readScript(id)
+      .then((rows) => {
+        if (!valid) return
+        const found = new Map<number, Phrase>()
+        for (const row of rows) {
+          const i = row.sentence
+          if (
+            row.scriptId === id &&
+            row.text === lines[i] &&
+            row.archiveId === history.get(i)?.archiveId
+          )
+            found.set(i, row)
+        }
+        if (Array.from(history).some(([i, item]) => item.archiveId && !found.has(i)))
+          setArchiveWarning(
+            'Some saved recordings are unavailable. Your practice marks are still here.',
+          )
+        updateCurrent({ takes: found, restored: true })
+      })
+      .catch(() => {
+        if (!valid) return
+        setArchiveWarning(
+          'Couldn’t open the recordings in this browser. Your practice marks are still here.',
+        )
+        updateCurrent({ restored: true })
+      })
+    return () => {
+      valid = false
+    }
+  }, [restored, id, lines, history])
+
+  useEffect(() => {
+    if (!restored) return
     function prepareNext() {
       if (index + 1 < lines.length && !takes.has(index + 1))
         void refs.get(index + 1).catch(() => {})
@@ -89,13 +163,25 @@ export function usePractice(settings: Settings) {
     let valid = true
     setClip(undefined)
     setLoading(true)
-    refs
-      .get(index)
-      .then((value) => {
-        if (!valid) return
-        setClip(value)
-        prepareNext()
-      })
+    async function prepare() {
+      if (phrase) {
+        try {
+          const saved = await readTake(phrase)
+          if (valid) setActiveAudio({ phrase, take: saved })
+          return
+        } catch {
+          if (!valid) return
+          setArchiveWarning(
+            'The saved recording could not be opened. You can record this sentence again.',
+          )
+        }
+      }
+      const value = await refs.get(index)
+      if (!valid) return
+      setClip(value)
+      prepareNext()
+    }
+    prepare()
       .catch((e) => {
         if (valid) setError(audioError(e))
       })
@@ -105,7 +191,7 @@ export function usePractice(settings: Settings) {
     return () => {
       valid = false
     }
-  }, [refs, index, reload, lines, takes, take])
+  }, [refs, index, reload, lines, takes, take, phrase, restored])
 
   useEffect(() => {
     const leave = () => {
@@ -132,6 +218,7 @@ export function usePractice(settings: Settings) {
 
   function prepareReference() {
     cancel()
+    setActiveAudio(undefined)
     setSelectedWord(undefined)
     setClip(undefined)
     setLoading(true)
@@ -154,7 +241,6 @@ export function usePractice(settings: Settings) {
         ...current,
         voice: next.voice ?? current.voice,
         speed: next.speed ?? current.speed,
-        sessions: current.sessions.map((session) => ({ ...session, takes: new Map() })),
       }))
     }
   }
@@ -165,8 +251,32 @@ export function usePractice(settings: Settings) {
     setPractice((current) => ({ ...current, activeScript: i }))
   }
 
-  function saveScript(title: string, lines: string[], edit: boolean) {
-    prepareReference()
+  async function clearArchive(scriptId?: string) {
+    setWriting(true)
+    try {
+      await eraseTakes(scriptId)
+      setArchiveWarning('')
+      return true
+    } catch {
+      const hasSaved = sessions.some(
+        (s) =>
+          (!scriptId || s.id === scriptId) &&
+          Array.from(s.history).some(
+            ([i, last]) => last.archiveId || s.takes.get(i)?.temporary?.previous,
+          ),
+      )
+      setArchiveWarning(
+        hasSaved
+          ? 'Couldn’t clear recordings from browser storage. Check storage permissions and try again.'
+          : '',
+      )
+      return !hasSaved
+    } finally {
+      setWriting(false)
+    }
+  }
+
+  async function saveScript(title: string, lines: string[], edit: boolean) {
     const custom = { kind: 'custom' as const, title, lines, sections: [] }
     if (edit && script.kind === 'custom') {
       if (
@@ -175,6 +285,7 @@ export function usePractice(settings: Settings) {
       ) {
         updateCurrent({ script: custom })
       } else {
+        if (!(await clearArchive(id))) return false
         soundProfile.clearScript()
         updateCurrent(newSession(custom, id))
       }
@@ -187,15 +298,19 @@ export function usePractice(settings: Settings) {
         activeScript: current.sessions.length,
       }))
     }
+    prepareReference()
+    return true
   }
 
-  function clearHistory() {
+  async function clearHistory() {
+    if (!(await clearArchive(id))) return
     prepareReference()
     soundProfile.clearScript()
     updateCurrent(newSession(script, id))
   }
 
-  function clearSession() {
+  async function clearSession() {
+    if (!(await clearArchive())) return
     prepareReference()
     soundProfile.clear()
     setPractice(freshPractice(settings))
@@ -238,16 +353,40 @@ export function usePractice(settings: Settings) {
           previousScores: previous?.scores,
           attempt,
         }
-        soundProfile.add(next)
+        const profile = soundProfile.add(next) ?? soundProfile
+        const summary = {
+          attempt,
+          voice,
+          speed,
+          summary: result.profile.summary,
+          scores: next?.scores,
+          grades: next?.words?.map((w) => w?.grade ?? null),
+        }
+        const prior = records.get(index)?.attempts ?? (last ? [last] : [])
+        const saved = describeTake(recording, id, index, lines[index], summary, prior, profile)
+        try {
+          setWriting(true)
+          if (storageWarning) throw new Error('Practice storage unavailable')
+          await saveTake(saved, recording)
+          setArchiveWarning('')
+        } catch {
+          saved.temporary = {
+            take: recording,
+            previous: last?.archiveId ? last : records.get(index)?.temporary?.previous,
+          }
+          setArchiveWarning(
+            'Couldn’t save this recording and report. They’re available in this tab only. Check browser storage or free up space.',
+          )
+        } finally {
+          setWriting(false)
+        }
+        if (signal.aborted) return
+        setActiveAudio({ phrase: saved, take: recording })
         updateCurrent({
-          takes: new Map(takes).set(index, recording),
+          takes: new Map(records).set(index, saved),
           history: new Map(history).set(index, {
-            attempt,
-            voice,
-            speed,
-            summary: result.profile.summary,
-            scores: next?.scores,
-            grades: next?.words?.map((w) => w?.grade ?? null),
+            ...summary,
+            archiveId: saved.temporary ? undefined : saved.archiveId,
           }),
         })
         // Follow a new suggestion, or keep practicing the same word across retries.
@@ -314,7 +453,10 @@ export function usePractice(settings: Settings) {
 
   return {
     sessions,
-    storageWarning,
+    storageWarning: archiveWarning || storageWarning,
+    phrase,
+    savedPhrase: records.get(index),
+    voiceNames: settings.voices,
     showWords: practice.showWords,
     setShowWords: (showWords: boolean) => setPractice((current) => ({ ...current, showWords })),
     history,
@@ -335,6 +477,7 @@ export function usePractice(settings: Settings) {
     takes,
     mode,
     busy,
+    storing: writing || !restored,
     meter,
     player,
     wordIndex,

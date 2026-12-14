@@ -48,23 +48,31 @@ record yourself, and try a specific change in the next take.
 
 ### Resuming and clearing practice
 
-The app uses `localStorage` in this browser for the active script, your place in
-each script, practiced marks, custom titles and text, voice, speed and **Show
-words**. Each practiced sentence keeps its attempt count and most recent
-numeric results, including pitch and timing summaries, sentence scores and
-word grades when available. Use the same browser profile and site address to
-resume after a refresh or restart. Progress uses no cookies and stays on this
-device. If the browser blocks saving, the app shows a warning.
+Reopen the same site in the same browser profile and select a practiced
+sentence. **Replay** plays your latest recording. **Play together** uses
+the exact AI audio you heard when you practiced. The pitch chart, word
+timings, IPA comparisons and practice report return with the take. If the
+voice or speed changed, choose **Review saved take** to switch back.
 
-Recordings and full reports stay in the open tab. After a refresh, record again
-to hear a new take and compare scores with your previous attempt. The coach
-compares attempts with the same voice and speed. Changing either setting asks
-before discarding recordings, and preserves practiced marks.
+Each new take replaces the previous audio pair and detailed report for
+that sentence. After a retry, open **Score history** in the report to
+compare available grades, voice, speed, duration and recording time. The
+scorecard shows changes when the preceding take used the same settings.
+Earlier versions saved only the last numeric results. These still count
+toward progress, but old recordings cannot be recovered.
+
+The app keeps the script library, your position and practiced marks, voice,
+speed, **Show words** and latest numeric summaries in `localStorage`. It
+keeps recordings, reports and earlier scores in IndexedDB. This data
+stays on the device and uses no cookies. Browser storage can run out of
+space or be cleared. If a recording cannot be saved, the app warns you
+and keeps it available in the open tab. Clearing site data removes saved
+practice from that browser profile.
 
 - To restart one script, select it under **Practice scripts**, choose **Clear
   history** below its sentence list and confirm the title. This returns to
-  sentence one and removes that script’s attempts, scores, recordings and
-  associated sound counts. The text and other scripts’ progress stay available.
+  sentence one and removes that script’s attempts, scores, recordings, reports
+  and associated sound counts. The text and other scripts’ progress stay available.
 - Enable **Remember sound counts on this device** in **Profile** to save IPA
   counts by script and see recurring patterns across the library. Turning it
   off deletes saved sound counts. Older combined counts have no script IDs
@@ -151,15 +159,17 @@ on another computer, see [Tailscale access](docs/private-access.md).
 
 ### Audio and privacy
 
-The browser holds the latest successful take and its matching reference
-per sentence. It sends the current and upcoming sentences to the host for
-synthesis. After each take it sends a mono recording and, with pronunciation
+Anyone with access to this browser profile can replay saved takes. Use
+**Clear session** after practicing on a shared device. The browser requests
+synthesis for the current and upcoming sentences as needed. After each take
+it sends a mono recording and, with pronunciation
 enabled, the selected sentence, voice and speed. The browser retains the
 preceding word grades to show changes.
 The host processes these in memory and has no practice database. No third-party
 service receives the recordings or scripts.
 On a remote connection, the host and the device running the browser are separate
-computers. A file selected for upload stays on its original device.
+computers. Uploading a file leaves the original on your device and saves a
+playable copy in the browser with your take.
 
 Kokoro generates the reference. Praat estimates pitch on voiced sounds. The
 graph shows changes relative to each speaker's median pitch and scales the
@@ -219,7 +229,7 @@ with the old default, set `pronunciation = "pronunciada"` to enable word feedbac
 
 - [Development plan](docs/development-plan.md) describes the milestones and acceptance checks.
 - [Provider options](docs/provider-options.md) covers the local tools, alternatives and integration boundaries.
-- [Local settings](config/local.example.toml) are active by default. Copy to `config/local.toml` for private overrides. The prototype rejects cloud providers and persistent recording.
+- [Local settings](config/local.example.toml) are active by default. Copy to `config/local.toml` for private overrides. The host rejects cloud providers and server-side recording storage.
 - [Model setup](coach/models.py) pins the [Kokoro v1.0 model and voices](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0) and [Pronunciada Q4 model](https://huggingface.co/kimitonatsu/pronunciada/tree/5859863ba5b627e5690c5ac707be723af2ea2f7f/zipa-small-crctc-500k) by SHA-256. Run the setup command again to repair an invalid download. [Kokoro weights](https://huggingface.co/hexgrad/Kokoro-82M) use Apache 2.0. Runtime components include kokoro-onnx (MIT), phonemizer (GPLv3), eSpeak NG and Praat through Parselmouth (GPLv3). Review the individual components before redistributing a bundle.
 
 ### Verification

@@ -58,8 +58,9 @@ another reading is wrong.
 The personal profile counts only confident two-way sound estimates. Each
 expected/detected pair has an occurrence count and a count of distinct takes
 containing the pair. Repeated differences are ranked by number of takes,
-then by the share of that expected sound’s clear estimates. Only the counts
-and IPA labels can be saved, with explicit opt-in on this browser.
+then by the share of that expected sound’s clear estimates. The aggregate profile
+saves counts and IPA labels when the learner opts in. Each sentence’s latest
+take also keeps its own pronunciation report in this browser.
 
 ### Word selection results
 
@@ -196,7 +197,7 @@ the target starts with /θ/. A value of `prob` below 0.5 favors /s/.
 - Add the sentence and voice ID to the take analysis when pronunciation is
   enabled. The original request had audio and pitch summaries only. Match the
   selected voice to its locale. Keep the provider optional, provision the
-  model at setup, disable cross-session caching and keep takes in memory.
+  model at setup, disable cross-session caching on the host and process takes in memory.
 - Prepare [word replay ranges](https://github.com/moglearn/pronunciada/blob/main/docs/TIMINGS.md)
   once for each reference. For a take, get ranges when needed and keep the
   original audio clock so trimming does not shift the highlighted word.

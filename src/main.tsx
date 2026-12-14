@@ -110,9 +110,8 @@ function Studio({ settings }: { settings: Settings }) {
       show('voice' in next ? 'voice' : 'speed')
     }
   }
-  function apply(title: string, entries: string[]) {
-    p.saveScript(title, entries, panel === 'edit')
-    setPanel(undefined)
+  async function apply(title: string, entries: string[]) {
+    if (await p.saveScript(title, entries, panel === 'edit')) setPanel(undefined)
   }
   function upload() {
     file.current?.click()
@@ -198,7 +197,12 @@ function Studio({ settings }: { settings: Settings }) {
                   </select>
                 </label>
                 <div className="transport">
-                  {busy ? (
+                  {p.storing ? (
+                    <button className="outline" disabled>
+                      <LoaderCircle className="spin" size={17} />{' '}
+                      {mode === 'analyzing' ? 'Saving' : 'Updating'}
+                    </button>
+                  ) : busy ? (
                     <>
                       <button className="outline" onClick={p.cancel}>
                         <X size={18} />
@@ -331,20 +335,20 @@ function Studio({ settings }: { settings: Settings }) {
           panel={panel}
           script={p.script}
           hasHistory={p.history.size > 0}
-          close={() => setPanel(undefined)}
+          saving={p.storing}
+          storageWarning={p.storageWarning}
+          close={() => {
+            if (!p.storing) setPanel(undefined)
+          }}
           apply={apply}
-          confirm={() => {
-            if (panel === 'history') {
-              p.clearHistory()
-              setPanel(undefined)
-            } else if (panel === 'clear') {
-              p.clearSession()
-              setPanel(undefined)
-            } else if (pending) {
+          confirm={async () => {
+            if (panel === 'history') await p.clearHistory()
+            else if (panel === 'clear') await p.clearSession()
+            else if (pending) {
               p.change(pending)
               setPending(undefined)
-              setPanel(undefined)
             }
+            setPanel(undefined)
           }}
         />
       )}

@@ -193,7 +193,7 @@ const recordingTips: Record<string, string> = {
   mostly_silence: 'Check your microphone input and speak as soon as recording begins.',
 }
 
-function pronunciationTip(take: Take, profile: SoundProfile): Advice | undefined {
+function pronunciationTip(take: Take, profile: Pick<SoundProfile, 'patterns'>): Advice | undefined {
   const review = take.pronunciation
   if (review?.status !== 'ready') return
   const omitted = review.omitted?.[0]
@@ -265,7 +265,7 @@ function pronunciationTip(take: Take, profile: SoundProfile): Advice | undefined
     }
 }
 
-export function guidance(take: Take, profile: SoundProfile, cue?: Cue): Advice[] {
+export function guidance(take: Take, profile: Pick<SoundProfile, 'patterns'>, cue?: Cue): Advice[] {
   const feedback = take.pronunciation
   if (feedback?.status === 'uncertain') {
     const issue = feedback.issues?.find((key) => recordingTips[key])

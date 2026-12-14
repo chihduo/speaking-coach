@@ -1,0 +1,172 @@
+import { guidance, rhythm, type Advice, type RhythmRow } from './assessment'
+import type { LastAttempt } from './practiceStorage'
+import type { Clip, Take } from './session'
+import type { SoundProfile } from './useSoundProfile'
+
+export type ScoreEntry = Omit<LastAttempt, 'archiveId'> & { recordedAt?: number }
+
+// Small enough to restore the whole script's Passage IPA without reading any audio.
+export type Phrase = Omit<Take, 'buffer' | 'reference'> & {
+  reference: Omit<Clip, 'buffer'>
+  scriptId: string
+  sentence: number
+  text: string
+  archiveId: string
+  attempts: ScoreEntry[]
+  tips: Advice[]
+  rows: RhythmRow[]
+  // Only used for a take that couldn't be persisted.
+  temporary?: { take: Take; previous?: LastAttempt }
+}
+
+type Samples = { sampleRate: number; channels: Float32Array[] }
+type AudioPair = { archiveId: string; learner: Samples; reference: Samples }
+
+export function describeTake(
+  take: Take,
+  scriptId: string,
+  sentence: number,
+  text: string,
+  current: LastAttempt,
+  earlier: ScoreEntry[],
+  profile: Pick<SoundProfile, 'patterns'>,
+): Phrase {
+  const { buffer, reference, ...details } = take
+  const analysis = rhythm(take)
+  return {
+    ...details,
+    reference: { profile: reference.profile, words: reference.words },
+    scriptId,
+    sentence,
+    text,
+    archiveId: crypto.getRandomValues(new Uint32Array(4)).join('-'),
+    attempts: [...earlier, { ...current, recordedAt: Date.now() }],
+    tips: guidance(take, profile, analysis.focus),
+    rows: analysis.rows,
+  }
+}
+
+// IndexedDB clones the original float samples. Preserve the sample rate, all
+// channels and the untrimmed clock used for pitch, alignment and word replay.
+function pack(buffer: AudioBuffer): Samples {
+  return {
+    sampleRate: buffer.sampleRate,
+    channels: Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i)),
+  }
+}
+
+function unpack({ sampleRate, channels }: Samples) {
+  const buffer = new AudioBuffer({
+    sampleRate,
+    numberOfChannels: channels.length,
+    length: channels[0].length,
+  })
+  channels.forEach((samples, i) => buffer.getChannelData(i).set(samples))
+  return buffer
+}
+
+const reports = 'reports'
+const audio = 'audio'
+let pending: Promise<IDBDatabase> | undefined
+
+function database() {
+  pending ??= new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open('speaking-coach.takes', 1)
+    let blocked = false
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore(reports)
+      request.result.createObjectStore(audio)
+    }
+    request.onblocked = () => {
+      blocked = true
+      reject(new Error('Archive blocked'))
+    }
+    request.onerror = () => reject(request.error)
+    request.onsuccess = () => {
+      const db = request.result
+      if (blocked) {
+        db.close()
+        return
+      }
+      db.onversionchange = db.onclose = () => {
+        db.close()
+        pending = undefined
+      }
+      resolve(db)
+    }
+  }).catch((error) => {
+    pending = undefined
+    throw error
+  })
+  return pending
+}
+
+async function read<T>(store: string, run: (s: IDBObjectStore) => IDBRequest<T>) {
+  const db = await database()
+  return new Promise<T>((resolve, reject) => {
+    const req = run(db.transaction(store).objectStore(store))
+    req.onsuccess = () => resolve(req.result)
+    req.onerror = () => reject(req.error)
+  })
+}
+
+// A retry replaces both clips and the report together or leaves all three alone.
+async function write(run: (info: IDBObjectStore, clips: IDBObjectStore) => void) {
+  const db = await database()
+  return new Promise<void>((resolve, reject) => {
+    const tx = db.transaction([reports, audio], 'readwrite')
+    tx.oncomplete = () => resolve()
+    tx.onabort = () => reject(tx.error ?? new Error('Archive write aborted'))
+    try {
+      run(tx.objectStore(reports), tx.objectStore(audio))
+    } catch (error) {
+      tx.abort()
+      reject(error)
+    }
+  })
+}
+
+function scriptRange(id: string) {
+  return IDBKeyRange.bound([id, 0], [id, Number.MAX_SAFE_INTEGER])
+}
+
+export function saveTake(phrase: Phrase, take: Take) {
+  const key = [phrase.scriptId, phrase.sentence]
+  return write((info, clips) => {
+    info.put(phrase, key)
+    clips.put(
+      {
+        archiveId: phrase.archiveId,
+        learner: pack(take.buffer),
+        reference: pack(take.reference.buffer),
+      } satisfies AudioPair,
+      key,
+    )
+  })
+}
+
+export async function readScript(id: string) {
+  return read<Phrase[]>(reports, (store) => store.getAll(scriptRange(id)))
+}
+
+export async function readTake(phrase: Phrase): Promise<Take> {
+  if (phrase.temporary) return phrase.temporary.take
+  const pair = await read<AudioPair | undefined>(audio, (store) =>
+    store.get([phrase.scriptId, phrase.sentence]),
+  )
+  if (!pair || pair.archiveId !== phrase.archiveId) throw new Error('Saved audio unavailable')
+  return {
+    ...phrase,
+    buffer: unpack(pair.learner),
+    reference: { ...phrase.reference, buffer: unpack(pair.reference) },
+  }
+}
+
+export function eraseTakes(id?: string) {
+  return write((info, clips) => {
+    for (const store of [info, clips]) {
+      if (id === undefined) store.clear()
+      else store.delete(scriptRange(id))
+    }
+  })
+}

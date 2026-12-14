@@ -150,7 +150,11 @@ export function ScriptPanel({
         })}
       </ol>
       <div className="historyActions">
-        <span>{p.storageWarning ? 'Save unavailable' : 'Saved in this browser'}</span>
+        <span>
+          {p.storageWarning
+            ? 'Storage issue'
+            : 'This browser saves your latest take for each sentence.'}
+        </span>
         <button
           className="link"
           disabled={p.busy}
