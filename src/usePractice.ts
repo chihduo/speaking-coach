@@ -8,27 +8,22 @@ import {
   type Clip,
   type Result,
   type Settings,
-  type Take,
 } from './session'
-import { library, type PracticeScript } from './scripts'
+import { freshPractice, newSession, useSavedPractice } from './practiceStorage'
 import { usePlayback } from './usePlayback'
 import { useSoundProfile } from './useSoundProfile'
 
 type Mode = 'idle' | 'requesting' | 'recording' | 'analyzing'
 
-function newSession(script: PracticeScript) {
-  return { script, index: 0, takes: new Map<number, Take>() }
-}
-
 export function usePractice(settings: Settings) {
-  const [sessions, setSessions] = useState(() => library.map(newSession))
-  const [activeScript, setActiveScript] = useState(0)
-  const soundProfile = useSoundProfile()
-  const { script, index, takes } = sessions[activeScript]
+  const { practice, setPractice, storageWarning } = useSavedPractice(settings)
+  const { sessions, activeScript, voice, speed } = practice
+  const { id, script, index, takes, history } = sessions[activeScript]
+  const soundProfile = useSoundProfile(id)
+  const last = history.get(index)
+  const previous = last?.voice === voice && last.speed === speed ? last : undefined
   const { lines } = script
   const section = script.sections.filter((part) => part.start <= index).at(-1)
-  const [speed, setSpeed] = useState(settings.speed)
-  const [voice, setVoice] = useState(settings.voice)
   const [generatedClip, setClip] = useState<Clip>()
   const take = takes.get(index)
   const clip = take?.reference ?? generatedClip
@@ -144,41 +139,66 @@ export function usePractice(settings: Settings) {
   }
 
   function updateCurrent(next: Partial<(typeof sessions)[number]>) {
-    setSessions((all) => all.map((s, i) => (i === activeScript ? { ...s, ...next } : s)))
+    setPractice((current) => ({
+      ...current,
+      sessions: current.sessions.map((s, i) => (i === activeScript ? { ...s, ...next } : s)),
+    }))
   }
 
   function change(next: { index?: number; speed?: number; voice?: string }) {
     prepareReference()
     if (next.index !== undefined) updateCurrent({ index: next.index })
-    if (next.speed) setSpeed(next.speed)
-    if (next.voice) setVoice(next.voice)
-    // Every script uses the selected reference voice and speed.
+    // Leave progress intact, but never replay a take beside a different reference.
     if (next.voice || next.speed) {
-      setSessions((all) => all.map((session) => ({ ...session, takes: new Map() })))
+      setPractice((current) => ({
+        ...current,
+        voice: next.voice ?? current.voice,
+        speed: next.speed ?? current.speed,
+        sessions: current.sessions.map((session) => ({ ...session, takes: new Map() })),
+      }))
     }
   }
 
   function selectScript(i: number) {
     if (i === activeScript || busy) return
     prepareReference()
-    setActiveScript(i)
+    setPractice((current) => ({ ...current, activeScript: i }))
   }
 
   function saveScript(title: string, lines: string[], edit: boolean) {
     prepareReference()
-    const session = newSession({ kind: 'custom', title, lines, sections: [] })
-    if (edit && script.kind === 'custom') updateCurrent(session)
-    else {
-      setSessions((all) => [...all, session])
-      setActiveScript(sessions.length)
+    const custom = { kind: 'custom' as const, title, lines, sections: [] }
+    if (edit && script.kind === 'custom') {
+      if (
+        lines.length === script.lines.length &&
+        lines.every((line, i) => line === script.lines[i])
+      ) {
+        updateCurrent({ script: custom })
+      } else {
+        soundProfile.clearScript()
+        updateCurrent(newSession(custom, id))
+      }
+    } else {
+      const newId = 'custom-' + crypto.getRandomValues(new Uint32Array(3)).join('-')
+      const session = newSession(custom, newId)
+      setPractice((current) => ({
+        ...current,
+        sessions: [...current.sessions, session],
+        activeScript: current.sessions.length,
+      }))
     }
+  }
+
+  function clearHistory() {
+    prepareReference()
+    soundProfile.clearScript()
+    updateCurrent(newSession(script, id))
   }
 
   function clearSession() {
     prepareReference()
     soundProfile.clear()
-    setSessions(library.map(newSession))
-    setActiveScript(0)
+    setPractice(freshPractice(settings))
   }
 
   async function analyze(input: Promise<AudioBuffer>) {
@@ -197,16 +217,17 @@ export function usePractice(settings: Settings) {
         {
           pcm,
           reference: clip.profile.summary,
-          previous: take?.profile.summary,
+          previous: previous?.summary,
           sentence: settings.pronunciation ? { text: lines[index], voice, speed } : undefined,
         },
         signal,
       )
       if (!signal.aborted) {
         const next = result.pronunciation
-        const previousGrades = words?.map((w, i) =>
-          w && w.text === next?.words?.[i]?.text ? w.grade : null,
-        )
+        const previousGrades = take
+          ? words?.map((w, i) => (w && w.text === next?.words?.[i]?.text ? w.grade : null))
+          : previous?.grades
+        const attempt = (last?.attempt ?? 0) + 1
         // The passage can replay any take, even after switching scripts.
         const recording = {
           ...result,
@@ -214,11 +235,21 @@ export function usePractice(settings: Settings) {
           reference: clip,
           pairs: pairWords(clip, next),
           previousGrades,
-          previousScores: review?.scores,
-          attempt: (take?.attempt ?? 0) + 1,
+          previousScores: previous?.scores,
+          attempt,
         }
         soundProfile.add(next)
-        updateCurrent({ takes: new Map(takes).set(index, recording) })
+        updateCurrent({
+          takes: new Map(takes).set(index, recording),
+          history: new Map(history).set(index, {
+            attempt,
+            voice,
+            speed,
+            summary: result.profile.summary,
+            scores: next?.scores,
+            grades: next?.words?.map((w) => w?.grade ?? null),
+          }),
+        })
         // Follow a new suggestion, or keep practicing the same word across retries.
         setSelectedWord(
           next?.focus == null &&
@@ -283,6 +314,11 @@ export function usePractice(settings: Settings) {
 
   return {
     sessions,
+    storageWarning,
+    showWords: practice.showWords,
+    setShowWords: (showWords: boolean) => setPractice((current) => ({ ...current, showWords })),
+    history,
+    clearHistory,
     soundProfile,
     activeScript,
     section,

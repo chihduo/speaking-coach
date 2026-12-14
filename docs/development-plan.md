@@ -29,8 +29,8 @@ and [Web Audio](https://developer.mozilla.org/en-US/docs/Web/API/AudioWorklet)
 for recording and playback. The downloadable client uses the browser’s native recorder. Package dependencies and assets locally.
 
 The service handles synthesis, audio conversion, measurements, and cue selection.
-Keep a single session in memory. Associate each take with a sentence ID and a
-reference ID. A voice, text, or speed change creates a new reference. Discard
+Keep audio in memory and save practice progress, preferences and custom scripts
+in browser local storage. Associate each take with a sentence ID and a reference ID. A voice, text, or speed change creates a new reference. Discard
 late results from older attempts and release the microphone after recording.
 
 See [provider options](provider-options.md) for the boundaries between services.
@@ -82,8 +82,11 @@ navigation, progress, and automatic preparation of the next reference.
 - Exercise abbreviations, quotes, decimals, and manual line breaks.
 - Change speed and voice during practice. Verify that the audio, graph, and
   suggestion always refer to the current reference and take.
-- Clear the session and confirm that raw recordings and script text are absent
-  from files, logs, and persistent browser storage.
+- Reload and reopen the studio. Restore the selected script, sentence and
+  practiced marks, with audio absent from persistent browser storage.
+- Clear one script’s history while retaining its text and the other scripts’
+  progress. Clear the session to remove saved scripts, scores and sound counts
+  without affecting unrelated browser data.
 
 ### 3. Give word-specific feedback
 

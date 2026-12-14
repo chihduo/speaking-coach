@@ -375,8 +375,8 @@ function ProfilePanel({ profile, p }: { profile: SoundProfile; p: Practice }) {
         </label>
         <p>
           {profile.saving
-            ? 'Only IPA symbols and counts are saved. Turn this off to delete the saved copy.'
-            : 'Counts stay in this tab unless you opt in. Audio and scripts are never saved.'}
+            ? 'Sound counts are saved by script. Turn this off to remove the saved counts.'
+            : 'Sound counts stay in this tab unless you opt in. Recording audio stays in memory.'}
         </p>
         {profile.warning && <p role="alert">{profile.warning}</p>}
       </div>

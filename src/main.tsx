@@ -24,6 +24,7 @@ import { Pitch } from './Pitch'
 import { PracticeSentence, WordFeedback } from './Pronunciation'
 import { usePractice, type Practice } from './usePractice'
 import { ScriptPanel } from './ScriptPanel'
+import { speeds } from './practiceStorage'
 import { Report, ReportLinks } from './Report'
 import { api, logo, standalone, type Settings } from './session'
 import './studio.css'
@@ -274,7 +275,7 @@ function Studio({ settings }: { settings: Settings }) {
                     aria-label="Speaking speed"
                     onChange={(e) => choose({ speed: Number(e.target.value) })}
                   >
-                    {[0.7, 0.8, 0.9, 1, 1.1, 1.2].map((n) => (
+                    {speeds.map((n) => (
                       <option key={n} value={n}>
                         {n.toFixed(1)}×
                       </option>
@@ -305,7 +306,7 @@ function Studio({ settings }: { settings: Settings }) {
             {!p.busy && !p.error && <Report p={p} />}
             <Pitch p={p} help={() => show('help')} upload={upload} />
           </div>
-          <ScriptPanel p={p} edit={() => show('edit')} />
+          <ScriptPanel p={p} edit={() => show('edit')} reset={() => show('history')} />
         </div>
         <div className="bottom">
           <button onClick={() => show('clear')} disabled={busy}>
@@ -329,11 +330,14 @@ function Studio({ settings }: { settings: Settings }) {
         <Dialog
           panel={panel}
           script={p.script}
-          hasTakes={p.takes.size > 0}
+          hasHistory={p.history.size > 0}
           close={() => setPanel(undefined)}
           apply={apply}
           confirm={() => {
-            if (panel === 'clear') {
+            if (panel === 'history') {
+              p.clearHistory()
+              setPanel(undefined)
+            } else if (panel === 'clear') {
               p.clearSession()
               setPanel(undefined)
             } else if (pending) {

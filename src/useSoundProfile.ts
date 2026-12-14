@@ -5,34 +5,67 @@ import type { Pronunciation } from './session'
 // of a pattern, while retaining the number of individual sounds for context.
 type Pair = { expected: string; detected: string; count: number; takes: number }
 type Counts = { takes: number; pairs: Pair[] }
-const storageKey = 'speaking-coach.sound-counts.v1'
+type Profiles = Record<string, Counts>
+const storageKey = 'speaking-coach.sound-counts.v2'
+const oldKey = 'speaking-coach.sound-counts.v1'
 const empty: Counts = { takes: 0, pairs: [] }
 
-function loadCounts(): Counts | null {
+function validCounts(counts: Counts) {
+  return (
+    Number.isSafeInteger(counts?.takes) &&
+    counts.takes >= 0 &&
+    Array.isArray(counts.pairs) &&
+    counts.pairs.every(
+      ({ expected, detected, count, takes }) =>
+        typeof expected === 'string' &&
+        typeof detected === 'string' &&
+        Number.isSafeInteger(count) &&
+        Number.isSafeInteger(takes) &&
+        takes >= 1 &&
+        takes <= count &&
+        takes <= counts.takes,
+    )
+  )
+}
+
+function loadCounts(): Profiles | null {
   try {
     const raw = localStorage.getItem(storageKey)
-    if (!raw) return null
-    const counts = JSON.parse(raw)
-    if (!Number.isSafeInteger(counts.takes) || counts.takes < 0 || !Array.isArray(counts.pairs))
-      return null
-    const pairs: Pair[] = []
-    for (const { expected, detected, count, takes } of counts.pairs) {
-      if (
-        typeof expected !== 'string' ||
-        typeof detected !== 'string' ||
-        !Number.isSafeInteger(count) ||
-        !Number.isSafeInteger(takes) ||
-        takes < 1 ||
-        takes > count ||
-        takes > counts.takes
-      )
-        return null
-      pairs.push({ expected, detected, count, takes })
+    if (raw) {
+      const profiles: Profiles = JSON.parse(raw)
+      return profiles &&
+        typeof profiles === 'object' &&
+        !Array.isArray(profiles) &&
+        Object.values(profiles).every(validCounts)
+        ? profiles
+        : null
     }
-    return { takes: counts.takes, pairs }
+    // Counts saved by earlier releases have no script ID. They stay in the
+    // overall profile and can be removed through Clear session.
+    const old = localStorage.getItem(oldKey)
+    const counts = old ? JSON.parse(old) : null
+    return counts && validCounts(counts) ? { earlier: counts } : null
   } catch {
     return null
   }
+}
+
+function combine(profiles: Profiles) {
+  const combined: Counts = { takes: 0, pairs: [] }
+  for (const counts of Object.values(profiles)) {
+    combined.takes += counts.takes
+    for (const pair of counts.pairs) {
+      const current = combined.pairs.find(
+        (p) => p.expected === pair.expected && p.detected === pair.detected,
+      )
+      if (!current) combined.pairs.push({ ...pair })
+      else {
+        current.takes += pair.takes
+        current.count += pair.count
+      }
+    }
+  }
+  return combined
 }
 
 function summarize({ takes, pairs }: Counts) {
@@ -54,40 +87,41 @@ function summarize({ takes, pairs }: Counts) {
   }
 }
 
-export function useSoundProfile() {
+export function useSoundProfile(scriptId: string) {
   const [profile, setProfile] = useState(() => {
     const stored = loadCounts()
-    return { counts: stored ?? empty, saving: stored !== null }
+    return { profiles: stored ?? {}, saving: stored !== null }
   })
   const [warning, setWarning] = useState('')
-  const { counts, saving } = profile
-  const summary = useMemo(() => summarize(counts), [counts])
+  const { profiles, saving } = profile
+  const summary = useMemo(() => summarize(combine(profiles)), [profiles])
 
   useEffect(() => {
     function sync(event: StorageEvent) {
-      if (event.key && event.key !== storageKey) return
+      if (event.key && event.key !== storageKey && event.key !== oldKey) return
       const stored = loadCounts()
-      setProfile((p) => (p.saving ? { counts: stored ?? empty, saving: !!stored } : p))
+      setProfile((p) => (p.saving ? { profiles: stored ?? {}, saving: !!stored } : p))
     }
     window.addEventListener('storage', sync)
     return () => window.removeEventListener('storage', sync)
   }, [])
 
-  function update(next: Counts, remember: boolean) {
+  function update(next: Profiles, remember: boolean) {
     setWarning('')
     try {
       if (remember) localStorage.setItem(storageKey, JSON.stringify(next))
       else if (saving) localStorage.removeItem(storageKey)
+      if (saving || remember) localStorage.removeItem(oldKey)
     } catch {
       setWarning(
         remember
           ? 'Could not save these counts. They are available in this tab.'
           : 'Could not erase saved counts. Check your browser’s site storage.',
       )
-      setProfile({ counts: next, saving })
+      setProfile({ profiles: next, saving })
       return
     }
-    setProfile({ counts: next, saving: remember })
+    setProfile({ profiles: next, saving: remember })
   }
 
   function add(review?: Pronunciation) {
@@ -96,7 +130,8 @@ export function useSoundProfile() {
     if (!sounds?.length) return
     // Read again after analysis in case another practice tab updated saved counts.
     const stored = saving ? loadCounts() : null
-    const base = saving ? (stored ?? empty) : counts
+    const current = saving ? (stored ?? {}) : profiles
+    const base = current[scriptId] ?? empty
     const pairs = base.pairs.map((pair) => ({ ...pair }))
     const seen = new Set<Pair>()
     for (const { expected, detected } of sounds) {
@@ -110,7 +145,14 @@ export function useSoundProfile() {
       if (!seen.has(pair)) pair.takes++
       seen.add(pair)
     }
-    update({ takes: base.takes + 1, pairs }, !!stored)
+    update({ ...current, [scriptId]: { takes: base.takes + 1, pairs } }, !!stored)
+  }
+
+  function clearScript() {
+    const stored = saving ? loadCounts() : null
+    const remaining = { ...(saving ? stored : profiles) }
+    delete remaining[scriptId]
+    update(remaining, !!stored)
   }
 
   return {
@@ -118,8 +160,9 @@ export function useSoundProfile() {
     saving,
     warning,
     add,
-    remember: (enabled: boolean) => update(counts, enabled),
-    clear: () => update(empty, false),
+    remember: (enabled: boolean) => update(profiles, enabled),
+    clearScript,
+    clear: () => update({}, false),
   }
 }
 export type SoundProfile = ReturnType<typeof useSoundProfile>

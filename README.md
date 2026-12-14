@@ -11,11 +11,12 @@ record yourself, and try a specific change in the next take.
 
    | Script | Lines | What you can practice |
    | --- | ---: | --- |
-   | A weekend walk | 6 | A short conversation to try the controls |
-   | University classroom | 30 | Open a lecture, give examples, explain a graph, lead a discussion, answer questions and assign work |
-   | Paper presentation session | 42 | Host a session, introduce a speaker, present a study, describe findings, take questions and close on time |
+   | University classroom | 80 | Open a lecture, review concepts, explain graphs, guide group work, clarify a difficult point and set assignments |
+   | Paper presentation session | 92 | Chair a session, introduce speakers, explain research, interpret findings, handle challenging questions and move between papers |
 
-   Switch scripts to resume each one at the sentence you last practiced.
+   Each script includes 50 longer sentences of 17–23 words. New users start
+   in **University classroom**. Switch scripts to resume each one at the sentence
+   you last selected.
    The **Host** and **Presenter** labels show whose turn it is. The sample
    paper and its findings are fictional.
 2. Choose one of five US and UK voices and a speed from 0.7× to 1.2×. Press
@@ -41,17 +42,36 @@ record yourself, and try a specific change in the next take.
    and try the suggested exercise. **Rhythm & stress**, **Profile** and
    **Pitch chart** jump to the corresponding panels.
 6. Choose **New script** to add your own text and an optional title. Use
-   **Review split** to adjust sentence boundaries. Use up to 60 lines of
+   **Review split** to adjust sentence boundaries. Use up to 120 lines of
    240 characters each. **Edit** opens a copy of a built-in script. Editing
-   your own script replaces that entry and clears its recordings.
+   your own text resets its history. Renaming a script preserves its history.
 
-Recordings, progress and custom scripts stay in this tab until you reload or
-use **Clear session**. The three built-in scripts remain available. Changing
-the voice or speed asks before clearing recordings across all scripts.
-The pronunciation profile includes retries and practice with other scripts.
-To keep it across sessions, opt in under **Profile**. Only IPA symbols and
-counts are stored in this browser. Turn the option off to delete the saved
-copy. **Clear session** erases both the current and saved counts.
+### Resuming and clearing practice
+
+The app uses `localStorage` in this browser for the active script, your place in
+each script, practiced marks, custom titles and text, voice, speed and **Show
+words**. Each practiced sentence keeps its attempt count and most recent
+numeric results, including pitch and timing summaries, sentence scores and
+word grades when available. Use the same browser profile and site address to
+resume after a refresh or restart. Progress uses no cookies and stays on this
+device. If the browser blocks saving, the app shows a warning.
+
+Recordings and full reports stay in the open tab. After a refresh, record again
+to hear a new take and compare scores with your previous attempt. The coach
+compares attempts with the same voice and speed. Changing either setting asks
+before discarding recordings, and preserves practiced marks.
+
+- To restart one script, select it under **Practice scripts**, choose **Clear
+  history** below its sentence list and confirm the title. This returns to
+  sentence one and removes that script’s attempts, scores, recordings and
+  associated sound counts. The text and other scripts’ progress stay available.
+- Enable **Remember sound counts on this device** in **Profile** to save IPA
+  counts by script and see recurring patterns across the library. Turning it
+  off deletes saved sound counts. Older combined counts have no script IDs
+  and remain in the overall profile when you clear a single script.
+- **Clear session** removes all custom scripts, recordings, saved practice
+  history and sound counts for this app and restores the defaults. Both
+  built-in scripts remain available.
 
 ### Practice report
 

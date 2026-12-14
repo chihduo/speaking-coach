@@ -4,7 +4,7 @@ import {
   Check,
   ChevronDown,
   FileText,
-  Footprints,
+  RotateCcw,
   GraduationCap,
   LibraryBig,
   Pencil,
@@ -13,7 +13,7 @@ import {
 import type { Section } from './scripts'
 import type { Practice } from './usePractice'
 
-const icons = { sample: Footprints, lecture: GraduationCap, paper: Presentation, custom: FileText }
+const icons = { lecture: GraduationCap, paper: Presentation, custom: FileText }
 
 function label(section: Section) {
   return section.role ? section.role + ' · ' + section.title : section.title
@@ -29,12 +29,28 @@ function revealActive(list: HTMLElement, index: number) {
   }
 }
 
-export function ScriptPanel({ p, edit }: { p: Practice; edit: () => void }) {
+export function ScriptPanel({
+  p,
+  edit,
+  reset,
+}: {
+  p: Practice
+  edit: () => void
+  reset: () => void
+}) {
   const scripts = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLOListElement>(null)
   useEffect(() => {
-    revealActive(scripts.current!, p.activeScript)
-    revealActive(list.current!, p.index)
+    const choices = scripts.current!
+    const sentences = list.current!
+    const reveal = () => {
+      revealActive(choices, p.activeScript)
+      revealActive(sentences, p.index)
+    }
+    reveal()
+    const observer = new ResizeObserver(reveal)
+    observer.observe(sentences)
+    return () => observer.disconnect()
   }, [p.activeScript, p.index, p.lines])
 
   function jump(index: number) {
@@ -80,9 +96,9 @@ export function ScriptPanel({ p, edit }: { p: Practice; edit: () => void }) {
       <div className="progress">
         <div className="row">
           <span>
-            {p.takes.size === p.lines.length
+            {p.history.size === p.lines.length
               ? 'All sentences practiced'
-              : `${p.takes.size} of ${p.lines.length} practiced`}
+              : `${p.history.size} of ${p.lines.length} practiced`}
           </span>
           {p.script.sections.length > 0 && (
             <label className="picker sectionPicker">
@@ -105,9 +121,13 @@ export function ScriptPanel({ p, edit }: { p: Practice; edit: () => void }) {
             </label>
           )}
         </div>
-        <progress max={p.lines.length} value={p.takes.size} aria-label="Sentences practiced" />
+        <progress max={p.lines.length} value={p.history.size} aria-label="Sentences practiced" />
       </div>
-      <ol ref={list} aria-label={p.script.title}>
+      <ol
+        ref={list}
+        aria-label={p.script.title}
+        className={p.script.kind === 'custom' ? undefined : 'builtIn'}
+      >
         {p.lines.map((text, i) => {
           const section = p.script.sections.find((part) => part.start === i)
           return (
@@ -115,12 +135,12 @@ export function ScriptPanel({ p, edit }: { p: Practice; edit: () => void }) {
               {section && <h3>{label(section)}</h3>}
               <button
                 aria-current={i === p.index ? 'step' : undefined}
-                className={(i === p.index ? 'current ' : '') + (p.takes.has(i) ? 'done' : '')}
+                className={(i === p.index ? 'current ' : '') + (p.history.has(i) ? 'done' : '')}
                 onClick={() => jump(i)}
                 disabled={p.busy}
               >
                 <span className="number">
-                  {p.takes.has(i) ? <Check size={16} aria-label="Practiced" /> : i + 1}
+                  {p.history.has(i) ? <Check size={16} aria-label="Practiced" /> : i + 1}
                 </span>
                 <span className="line">{text}</span>
                 {i === p.index && <AudioLines size={19} />}
@@ -129,6 +149,22 @@ export function ScriptPanel({ p, edit }: { p: Practice; edit: () => void }) {
           )
         })}
       </ol>
+      <div className="historyActions">
+        <span>{p.storageWarning ? 'Save unavailable' : 'Saved in this browser'}</span>
+        <button
+          className="link"
+          disabled={p.busy}
+          onClick={reset}
+          aria-label={'Clear history for ' + p.script.title}
+        >
+          <RotateCcw size={14} /> Clear history
+        </button>
+      </div>
+      {p.storageWarning && (
+        <p className="warning" role="alert">
+          {p.storageWarning}
+        </p>
+      )}
     </aside>
   )
 }

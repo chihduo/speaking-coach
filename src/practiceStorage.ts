@@ -1,0 +1,169 @@
+import { useEffect, useState } from 'react'
+import { library, maxLines, type PracticeScript } from './scripts'
+import type { Scores, Settings, Summary, Take } from './session'
+
+export const speeds = [0.7, 0.8, 0.9, 1, 1.1, 1.2]
+const storageKey = 'speaking-coach.practice.v1'
+
+type LastAttempt = {
+  attempt: number
+  voice: string
+  speed: number
+  summary: Summary
+  scores?: Scores | null
+  grades?: (number | null)[]
+}
+
+export function newSession(script: PracticeScript, id: string = script.kind) {
+  return {
+    id,
+    script,
+    index: 0,
+    history: new Map<number, LastAttempt>(),
+    takes: new Map<number, Take>(),
+  }
+}
+type Session = ReturnType<typeof newSession>
+
+export function freshPractice({ voice, speed }: Settings) {
+  return {
+    sessions: library.map((script) => newSession(script)),
+    activeScript: 0,
+    voice,
+    speed,
+    showWords: true,
+  }
+}
+type PracticeState = ReturnType<typeof freshPractice>
+
+function validIndex(value: number, lines: string[]) {
+  return Number.isInteger(value) && value >= 0 && value < lines.length
+}
+
+function validAttempt(item: LastAttempt) {
+  const inRange = (value: number, min: number, max: number) =>
+    Number.isFinite(value) && value >= min && value <= max
+  const s = item?.summary
+  return (
+    s &&
+    Number.isSafeInteger(item.attempt) &&
+    item.attempt > 0 &&
+    typeof item.voice === 'string' &&
+    speeds.includes(item.speed) &&
+    inRange(s.duration, 0, 120) &&
+    s.duration > 0 &&
+    inRange(s.pause, 0, 120) &&
+    inRange(s.spread, 0, 48) &&
+    (s.ending === null || inRange(s.ending, -48, 48)) &&
+    (item.scores == null ||
+      (typeof item.scores === 'object' &&
+        Object.entries(item.scores).every(([k, v]) =>
+          inRange(v, 0, k === 'completeness' ? 100 : 10),
+        ))) &&
+    (item.grades === undefined ||
+      (Array.isArray(item.grades) &&
+        item.grades.every((value) => value === null || inRange(value, 0, 10))))
+  )
+}
+
+function restoreSession(
+  sessions: Session[],
+  saved: {
+    id: string
+    index: number
+    title?: string
+    lines?: string[]
+    history: [number, LastAttempt][]
+  },
+) {
+  const { id, index, title, lines, history } = saved
+  let session = sessions.find((entry) => entry.id === id)
+  if (
+    !session &&
+    typeof id === 'string' &&
+    id.startsWith('custom-') &&
+    typeof title === 'string' &&
+    title.length > 0 &&
+    title.length <= 80 &&
+    Array.isArray(lines) &&
+    lines.length > 0 &&
+    lines.length <= maxLines &&
+    lines.every((line) => typeof line === 'string' && /[a-z0-9]/i.test(line) && line.length <= 240)
+  ) {
+    session = newSession({ kind: 'custom', title, lines, sections: [] }, id)
+    sessions.push(session)
+  }
+  if (!session) return
+  if (validIndex(index, session.script.lines)) session.index = index
+  if (!Array.isArray(history)) return
+  for (const pair of history) {
+    if (!Array.isArray(pair)) continue
+    const [i, last] = pair
+    if (validIndex(i, session.script.lines) && validAttempt(last)) session.history.set(i, last)
+  }
+}
+
+function load(settings: Settings) {
+  const state = freshPractice(settings)
+  try {
+    const raw = localStorage.getItem(storageKey)
+    if (!raw) return state
+    const data = JSON.parse(raw)
+    if (!Array.isArray(data?.sessions)) return state
+    for (const session of data.sessions) if (session) restoreSession(state.sessions, session)
+    const index = state.sessions.findIndex((s) => s.id === data.active)
+    if (index >= 0) state.activeScript = index
+    if (settings.voices.some((v) => v.id === data.voice)) state.voice = data.voice
+    if (speeds.includes(data.speed)) state.speed = data.speed
+    if (typeof data.showWords === 'boolean') state.showWords = data.showWords
+  } catch {
+    // The browser can block site storage or contain an unreadable previous entry.
+    return freshPractice(settings)
+  }
+  return state
+}
+
+function save(state: PracticeState, settings: Settings) {
+  const { sessions, activeScript, voice, speed, showWords } = state
+  if (
+    activeScript === 0 &&
+    voice === settings.voice &&
+    speed === settings.speed &&
+    showWords &&
+    sessions.every((s) => s.script.kind !== 'custom' && !s.index && !s.history.size)
+  ) {
+    localStorage.removeItem(storageKey)
+    return
+  }
+  // Never serialize live takes, reference clips, pitch curves or audio buffers.
+  const entries = sessions.map(({ id, index, history, script }) => ({
+    id,
+    index,
+    history: Array.from(history),
+    ...(script.kind === 'custom' ? { title: script.title, lines: script.lines } : {}),
+  }))
+  localStorage.setItem(
+    storageKey,
+    JSON.stringify({
+      active: sessions[activeScript].id,
+      voice,
+      speed,
+      showWords,
+      sessions: entries,
+    }),
+  )
+}
+
+export function useSavedPractice(settings: Settings) {
+  const [practice, setPractice] = useState(() => load(settings))
+  const [storageWarning, setStorageWarning] = useState('')
+  useEffect(() => {
+    try {
+      save(practice, settings)
+      setStorageWarning('')
+    } catch {
+      setStorageWarning('Couldn’t update your saved practice. Check this browser’s site storage.')
+    }
+  }, [practice, settings])
+  return { practice, setPractice, storageWarning }
+}

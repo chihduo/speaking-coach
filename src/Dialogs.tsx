@@ -1,19 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
-import { X, ListRestart, Scissors } from 'lucide-react'
+import { X, Scissors } from 'lucide-react'
 import { splitScript } from './session'
-import { sample, type PracticeScript } from './scripts'
+import { maxLines, type PracticeScript } from './scripts'
 
-export type Panel = 'help' | 'keys' | 'new' | 'edit' | 'clear' | 'voice' | 'speed'
+export type Panel = 'help' | 'keys' | 'new' | 'edit' | 'clear' | 'history' | 'voice' | 'speed'
 type DialogProps = {
   panel: Panel
   script: PracticeScript
   close: () => void
   apply: (title: string, lines: string[]) => void
   confirm: () => void
-  hasTakes: boolean
+  hasHistory: boolean
 }
 
-function Editor({ panel, script, close, apply, hasTakes }: DialogProps) {
+function Editor({ panel, script, close, apply, hasHistory }: DialogProps) {
   const copying = panel === 'edit' && script.kind !== 'custom'
   const [title, setTitle] = useState(
     panel === 'new' ? '' : script.title + (copying ? ' (copy)' : ''),
@@ -27,8 +27,8 @@ function Editor({ panel, script, close, apply, hasTakes }: DialogProps) {
         .map((s) => s.trim())
         .filter(Boolean)
   const problem =
-    entries.length > 60
-      ? 'Use up to 60 sentences per session.'
+    entries.length > maxLines
+      ? 'Use up to ' + maxLines + ' sentences per script.'
       : entries.find((s) => s.length > 240)
         ? 'Split lines longer than 240 characters.'
         : entries.find((s) => !/[A-Za-z0-9]/.test(s))
@@ -53,7 +53,7 @@ function Editor({ panel, script, close, apply, hasTakes }: DialogProps) {
       <textarea
         ref={area}
         aria-label="Practice text"
-        maxLength={14400}
+        maxLength={maxLines * 241}
         value={text}
         rows={8}
         spellCheck={false}
@@ -77,30 +77,23 @@ function Editor({ panel, script, close, apply, hasTakes }: DialogProps) {
           {entries.length} sentence{entries.length === 1 ? '' : 's'}
         </span>
       </div>
-      {panel === 'new' && (
-        <button
-          className="link"
-          onClick={() => {
-            setText(sample.lines.join('\n'))
-            setAutomatic(false)
-          }}
-        >
-          <ListRestart size={16} /> Use sample script
-        </button>
-      )}
       {problem && (
         <p className="error" role="alert">
           {problem}
         </p>
       )}
-      {panel === 'edit' && !copying && hasTakes && (
-        <p className="warning">Editing clears the recordings for this script.</p>
+      {panel === 'edit' && !copying && hasHistory && (
+        <p className="warning">
+          Changing the sentences clears the practice history for this script.
+        </p>
       )}
       {copying && (
-        <p className="notice">Your changes will open as a separate script in this tab.</p>
+        <p className="notice">Your changes will be saved as a separate script in this browser.</p>
       )}
       {panel === 'new' && (
-        <p>New scripts stay in this tab until you reload or clear the session.</p>
+        <p>
+          This browser saves your scripts and progress on this device. Clear session removes them.
+        </p>
       )}
       <footer>
         <button onClick={close}>Cancel</button>
@@ -144,6 +137,7 @@ export function Dialog(props: DialogProps) {
                 help: 'How to practice',
                 keys: 'Keyboard shortcuts',
                 clear: 'Clear this session?',
+                history: 'Clear script history?',
                 voice: 'Change voice?',
                 speed: 'Change speed?',
               }[panel]
@@ -159,10 +153,11 @@ export function Dialog(props: DialogProps) {
           <>
             <p>
               <b>1. Listen.</b> Choose a script under <b>Practice scripts</b>. Use <b>Sections</b>
-              to jump to a classroom activity or a host or presenter role. Each script keeps its
-              place and recordings in this tab. Choose a voice and speed. Play the AI example as
-              often as you like. Drag the slider below the chart to start at a word you want to
-              practice.
+              to jump to a classroom activity or a host or presenter role. This browser remembers
+              your place in each script, practiced sentences, latest scores and custom scripts. Use{' '}
+              <b>Clear history</b> to restart the selected script. Choose a voice and speed. Play
+              the AI example as often as you like. Drag the slider below the chart to start at a
+              word you want to practice.
             </p>
             <p>
               <b>2. Repeat.</b> Press Record, speak the line, then press Stop. If you see Upload,
@@ -245,14 +240,26 @@ export function Dialog(props: DialogProps) {
         ) : (
           <>
             <p>
-              {panel === 'clear'
-                ? 'This removes your custom scripts and recordings from this tab. It also clears your pronunciation profile, including any saved sound counts on this device.'
-                : 'Changing this setting clears recordings across all scripts so comparisons use the new reference.'}
+              {panel === 'history' ? (
+                <>
+                  Restart <b>{props.script.title}</b> at sentence one and remove its practiced
+                  marks, scores, recordings and sound counts. This keeps the script and leaves the
+                  other scripts unchanged.
+                </>
+              ) : panel === 'clear' ? (
+                'This removes all custom scripts, saved practice history, recordings and pronunciation counts from this browser and restores the default voice and speed.'
+              ) : (
+                'Changing this setting clears recordings across all scripts so comparisons use the new reference.'
+              )}
             </p>
             <footer>
               <button onClick={close}>Cancel</button>
               <button className="solid" onClick={confirm}>
-                {panel === 'clear' ? 'Clear session' : 'Continue'}
+                {panel === 'history'
+                  ? 'Clear history'
+                  : panel === 'clear'
+                    ? 'Clear session'
+                    : 'Continue'}
               </button>
             </footer>
           </>

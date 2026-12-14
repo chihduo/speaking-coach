@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { usePitchWords } from './PitchWords'
 import {
   AudioLines,
@@ -211,7 +211,8 @@ const replayOptions = [
 
 export function Pitch({ p, help, upload }: { p: Practice; help: () => void; upload: () => void }) {
   const { take, clip, error, mode, player } = p
-  const [showWords, setShowWords] = useState(true)
+  const last = p.history.get(p.index)
+  const { showWords, setShowWords } = p
   const hasWords = clip?.words?.some((word) => word?.bounds)
   const ref = clip?.profile.summary
   const self = take?.profile.summary
@@ -316,6 +317,17 @@ export function Pitch({ p, help, upload }: { p: Practice; help: () => void; uplo
             <div>
               <strong>{take.cue.title}</strong> {take.cue.text}
               {take.cue.progress && <span className="improved">{take.cue.progress}</span>}
+            </div>
+          </>
+        ) : last ? (
+          <>
+            <CheckCircle2 />
+            <div>
+              <strong>
+                Last practice · Take {last.attempt}
+                {last.scores?.overall != null && ' · ' + last.scores.overall.toFixed(1) + '/10'}
+              </strong>
+              Record again to see your pitch and hear your new take.
             </div>
           </>
         ) : (

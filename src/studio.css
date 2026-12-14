@@ -650,6 +650,9 @@ li button {
   overflow: hidden;
   flex: 1;
 }
+.builtIn .line {
+  display: block;
+}
 li .current {
   background: #e3f5f0;
   color: #086d65;
@@ -1948,4 +1951,27 @@ footer {
     flex-wrap: wrap;
     gap: 4px;
   }
+}
+
+.historyActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 12px 8px 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--edge);
+  font-size: 12px;
+  color: #526966;
+}
+.historyActions .link {
+  font-size: 13px;
+  gap: 5px;
+}
+.historyActions .link:hover:not(:disabled) {
+  color: #a14622;
+}
+.dialogInner p {
+  overflow-wrap: anywhere;
 }

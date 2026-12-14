@@ -3,9 +3,9 @@ import { writeFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
-async function example(request) {
+async function example(request, text = 'Good morning, everyone.') {
   const res = await request.post('/api/reference', {
-    data: { text: 'Let’s take the scenic route home.', voice: 'af_bella', speed: 1 },
+    data: { text, voice: 'af_bella', speed: 1 },
   })
   expect(res.ok()).toBeTruthy()
   return Buffer.from((await res.json()).audio, 'base64')
@@ -50,7 +50,7 @@ test('a good take stays available through replay and navigation, then clears on 
   await page
     .locator('input[type=file]')
     .setInputFiles({ name: 'take.wav', mimeType: 'audio/wav', buffer: wav })
-  await expect(page.getByText('1 of 6 practiced')).toBeVisible()
+  await expect(page.getByText('1 of 80 practiced')).toBeVisible()
   await expect(page.locator('.advice strong')).toContainText('close')
   await expect(page.locator('.pronunciation')).toContainText('No clear word to flag')
   await expect(page.locator('.practiceWord[data-focus]')).toHaveCount(0)
@@ -316,7 +316,7 @@ test('seek before listening, pause precisely, resume and replay the reference', 
   await slider.press('ArrowRight')
   await slider.press('Shift+ArrowLeft')
   expect(Number(await slider.inputValue())).toBeCloseTo(0.44, 4)
-  await expect(page.getByText('Sentence 1 of 6')).toBeVisible()
+  await expect(page.getByText('Sentence 1 of 80')).toBeVisible()
   await expect(page.locator('.cursor.reference')).toHaveCount(1)
   expect(await page.evaluate(() => window.starts)).toHaveLength(0)
 
@@ -446,7 +446,7 @@ test('word grade selects a practice word, compares both clips and tracks a retry
       .setInputFiles({ name: 'take.wav', mimeType: 'audio/wav', buffer })
   // The synthetic take says "scenic" in place of "peaceful".
   // Leave half a second of silence so double-trimming would replay the wrong word.
-  const wav = await example(request)
+  const wav = await example(request, 'Let’s take the scenic route home.')
   const padded = Buffer.concat([
     wav.subarray(0, 44),
     Buffer.alloc(wav.readUInt32LE(24)),
@@ -544,17 +544,17 @@ test('academic scripts support section jumps, role labels and separate positions
   const sentence = page.locator('.sentence p')
   const lines = page.locator('.script li .line')
   await button(page, 'University classroom').click()
-  await expect(lines).toHaveCount(30)
+  await expect(lines).toHaveCount(80)
   await expect(sentence).toHaveText('Good morning, everyone.')
   await sections.selectOption({ label: 'Leading a discussion' })
   await expect(sentence).toHaveText('Turn to the person next to you and compare your answers.')
   await expect(page.locator('.graph')).toBeVisible()
   await button(page, 'Next sentence').click()
   await button(page, 'Paper presentation session').click()
-  await expect(lines).toHaveCount(42)
-  await expect(page.locator('.sentence span')).toHaveText('Host · Sentence 1 of 42')
+  await expect(lines).toHaveCount(92)
+  await expect(page.locator('.sentence span')).toHaveText('Host · Sentence 1 of 92')
   await sections.selectOption({ label: 'Presenter · Presenting the findings' })
-  await expect(page.locator('.sentence span')).toHaveText('Presenter · Sentence 19 of 42')
+  await expect(page.locator('.sentence span')).toHaveText('Presenter · Sentence 36 of 92')
   await expect(sentence).toHaveText('Let’s turn to the results.')
   await expect(page.locator('.graph')).toBeVisible()
   expect(spoken).toContain('Let’s turn to the results.')
@@ -573,7 +573,7 @@ test('academic scripts support section jumps, role labels and separate positions
   expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBeTruthy()
 })
 
-test('switching scripts preserves takes and edits to built-ins create tab-only copies', async ({
+test('switching scripts preserves takes and edits to built-ins create separate copies', async ({
   page,
   request,
 }) => {
@@ -582,13 +582,14 @@ test('switching scripts preserves takes and edits to built-ins create tab-only c
   await page
     .locator('input[type=file]')
     .setInputFiles({ name: 'sample.wav', mimeType: 'audio/wav', buffer: await example(request) })
-  await expect(page.getByText('1 of 6 practiced')).toBeVisible()
-  await button(page, 'University classroom').click()
-  await expect(page.getByText('0 of 30 practiced')).toBeVisible()
+  await expect(page.getByText('1 of 80 practiced')).toBeVisible()
+  await button(page, 'Paper presentation session').click()
+  await expect(page.getByText('0 of 92 practiced')).toBeVisible()
   await expect(button(page, 'My take')).toHaveCount(0)
   await page.getByLabel('Speaking speed').selectOption('0.8')
   await expect(page.getByRole('dialog')).toContainText('across all scripts')
   await button(page, 'Cancel').click()
+  await button(page, 'University classroom').click()
   await button(page, 'Edit').click()
   await expect(page.getByLabel('Practice text')).toHaveValue(/^Good morning, everyone\./)
   await page.getByLabel('Script title').fill('My lecture')
@@ -602,13 +603,12 @@ test('switching scripts preserves takes and edits to built-ins create tab-only c
   await expect(button(page, 'My lecture')).toHaveCount(1)
   await button(page, 'University classroom').click()
   await expect(page.locator('.sentence p')).toHaveText('Good morning, everyone.')
-  await button(page, 'A weekend walk').click()
-  await expect(page.getByText('1 of 6 practiced')).toBeVisible()
+  await expect(page.getByText('1 of 80 practiced')).toBeVisible()
   await expect(button(page, 'My take')).toBeEnabled()
   await button(page, 'Clear session').click()
   await page.getByRole('dialog').getByRole('button', { name: 'Clear session' }).click()
   await expect(button(page, 'My lecture')).toHaveCount(0)
-  await expect(page.getByText('0 of 6 practiced')).toBeVisible()
+  await expect(page.getByText('0 of 80 practiced')).toBeVisible()
   await expect(button(page, 'University classroom')).toBeVisible()
   expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0])
 })
@@ -945,7 +945,11 @@ test('the pronunciation profile counts distinct takes and saves only opt-in soun
   }
   const profile = page.locator('.soundProfile')
   const save = page.getByRole('checkbox', { name: 'Remember sound counts on this device' })
-  const storage = () => page.evaluate(() => Object.values(localStorage))
+  const storage = () =>
+    page.evaluate(() => {
+      const raw = localStorage.getItem('speaking-coach.sound-counts.v2')
+      return raw ? Object.values(JSON.parse(raw)).map((v) => JSON.stringify(v)) : []
+    })
   for (let i = 1; i <= 2; i++) {
     await page.locator('input[type=file]').setInputFiles(file)
     await expect(profile.locator('summary')).toContainText(i + ' take')
@@ -984,9 +988,13 @@ test('rhythm separates word emphasis from microphone gain and handles insufficie
   request,
 }) => {
   await page.goto('/')
+  const text = 'Let’s take the scenic route home.'
+  await button(page, 'New script').click()
+  await page.getByLabel('Practice text').fill(text)
+  await button(page, 'Start practice').click()
   await expect(page.locator('.graph')).toBeVisible()
   const raw = await request.post('/api/reference', {
-    data: { text: 'Let’s take the scenic route home.', voice: 'af_bella', speed: 1 },
+    data: { text, voice: 'af_bella', speed: 1 },
   })
   const reference = await raw.json()
   const wav = Buffer.from(reference.audio, 'base64')
@@ -1159,4 +1167,157 @@ test('dense pitch labels remain readable on a phone and follow a seek within the
       (el) => el.scrollWidth <= el.clientWidth + 2 && document.body.scrollWidth <= innerWidth,
     ),
   ).toBe(true)
+})
+
+test('local progress survives reload and reopening, and clearing a script isolates history', async ({
+  page,
+  request,
+  context,
+}) => {
+  await page.goto('/')
+  await expect(page.locator('.library button')).toHaveCount(2)
+  const lecture = 'University classroom'
+  const paper = 'Paper presentation session'
+  const record = async (target, text, number) => {
+    await expect(target.locator('.graph')).toBeVisible()
+    await target.locator('input[type=file]').setInputFiles({
+      name: 'practice.wav',
+      mimeType: 'audio/wav',
+      buffer: await example(request, text),
+    })
+    await expect(target.locator('.practiceReport header')).toContainText('Take ' + number)
+  }
+  await record(page, 'Good morning, everyone.', 1)
+  await page.locator('.soundProfile summary').click()
+  await page.getByLabel('Remember sound counts on this device').check()
+  await button(page, 'Next sentence').click()
+  await button(page, paper).click()
+  await record(page, 'Welcome to this afternoon’s session on teaching and learning.', 1)
+  await page
+    .getByLabel('Jump to section')
+    .selectOption({ label: 'Host · Keeping time and closing' })
+  await expect(page.locator('.sentence p')).toHaveText('We have time for one last question.')
+  await page.reload()
+  await expect(button(page, paper)).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.sentence p')).toHaveText('We have time for one last question.')
+  await expect(page.locator('.progress')).toContainText('1 of 92 practiced')
+  await expect(page.locator('.script li:first-child button')).toHaveClass(/done/)
+  await expect(page.locator('.soundProfile summary')).toContainText('2 takes')
+  expect(await context.cookies()).toEqual([])
+  const persisted = await page.evaluate(() => localStorage.getItem('speaking-coach.practice.v1'))
+  expect(persisted).not.toMatch(/"audio"|"pcm"|"buffer"|"points"|Good morning/)
+  await button(page, 'Clear history for ' + paper).click()
+  await expect(page.getByRole('dialog')).toContainText(paper)
+  await button(page, 'Cancel').click()
+  await expect(page.locator('.progress')).toContainText('1 of 92 practiced')
+  await button(page, 'Clear history for ' + paper).click()
+  await button(page, 'Clear history').click()
+  await expect(page.locator('.progress')).toContainText('0 of 92 practiced')
+  await expect(page.locator('.sentence span')).toHaveText('Host · Sentence 1 of 92')
+  await expect(page.locator('.soundProfile summary')).toContainText('1 take')
+  await page.close()
+  const again = await context.newPage()
+  await again.goto('/')
+  await expect(again.locator('.progress')).toContainText('0 of 92 practiced')
+  await expect(again.locator('.soundProfile summary')).toContainText('1 take')
+  await button(again, lecture).click()
+  await expect(again.locator('.sentence span')).toHaveText('Sentence 2 of 80')
+  await expect(again.locator('.progress')).toContainText('1 of 80 practiced')
+  await button(again, 'Previous sentence').click()
+  await expect(again.locator('.advice')).toContainText('Last practice · Take 1')
+  await expect(button(again, 'Replay my recording')).toHaveCount(0)
+  await record(again, 'Good morning, everyone.', 2)
+  await expect(again.locator('.scorecard')).toContainText('Changes since your last take')
+  await button(again, 'Clear history for ' + lecture).click()
+  await button(again, 'Clear history').click()
+  await expect(button(again, 'Replay my recording')).toHaveCount(0)
+  await expect(again.locator('.progress')).toContainText('0 of 80 practiced')
+  await expect(again.locator('.soundProfile summary')).toContainText('0 takes')
+})
+
+test('long scripts are editable, custom scripts and settings persist, and a reset keeps the text', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.getByLabel('Show words').uncheck()
+  await page.getByLabel('AI voice').selectOption('am_michael')
+  await page.getByLabel('Speaking speed').selectOption('0.8')
+  await button(page, 'Paper presentation session').click()
+  await button(page, 'Edit').click()
+  await expect(button(page, 'Start practice')).toBeEnabled()
+  const text = await page.getByLabel('Practice text').inputValue()
+  expect(text.split('\n')).toHaveLength(92)
+  await page.getByLabel('Script title').fill('My next talk')
+  await button(page, 'Start practice').click()
+  await button(page, 'Next sentence').click()
+  await page.reload()
+  await expect(button(page, 'My next talk')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.sentence span')).toHaveText('Sentence 2 of 92')
+  await expect(page.getByLabel('Show words')).not.toBeChecked()
+  await expect(page.getByLabel('AI voice')).toHaveValue('am_michael')
+  await expect(page.getByLabel('Speaking speed')).toHaveValue('0.8')
+  await button(page, 'Clear history for My next talk').click()
+  await button(page, 'Clear history').click()
+  await page.reload()
+  await expect(page.locator('.sentence span')).toHaveText('Sentence 1 of 92')
+  await button(page, 'Edit').click()
+  await expect(page.getByLabel('Practice text')).toHaveValue(text)
+  await button(page, 'Cancel').click()
+  await page.evaluate(() => localStorage.setItem('unrelated', 'keep'))
+  await button(page, 'Clear session').click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Clear session' }).click()
+  await page.reload()
+  await expect(page.locator('.library button')).toHaveCount(2)
+  await expect(page.locator('.sentence span')).toHaveText('Sentence 1 of 80')
+  await expect(page.getByLabel('Show words')).toBeChecked()
+  expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(['unrelated'])
+})
+
+test('blocked or invalid browser storage does not prevent practicing', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(() => localStorage.setItem('speaking-coach.practice.v1', '{broken'))
+  await page.reload()
+  await expect(page.locator('.sentence span')).toHaveText('Sentence 1 of 80')
+  await page.addInitScript(() =>
+    Object.defineProperty(window, 'localStorage', {
+      get() {
+        throw new Error('no storage')
+      },
+    }),
+  )
+  await page.reload()
+  await expect(page.getByRole('alert')).toContainText('Couldn’t update')
+  await button(page, 'Next sentence').click()
+  await expect(page.locator('.sentence span')).toHaveText('Sentence 2 of 80')
+  await expect(button(page, 'Listen')).toBeEnabled()
+})
+
+test('older aggregate sound counts survive a single script reset and clear with the full session', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'speaking-coach.sound-counts.v1',
+      JSON.stringify({
+        takes: 3,
+        pairs: [{ expected: 'θ', detected: 's', count: 4, takes: 2 }],
+      }),
+    ),
+  )
+  await page.reload()
+  await expect(page.locator('.soundProfile summary')).toContainText('3 takes')
+  await button(page, 'Clear history for University classroom').click()
+  await button(page, 'Clear history').click()
+  await page.reload()
+  await expect(page.locator('.soundProfile summary')).toContainText('3 takes')
+  expect(
+    await page.evaluate(() => localStorage.getItem('speaking-coach.sound-counts.v1')),
+  ).toBeNull()
+  await button(page, 'Clear session').click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Clear session' }).click()
+  await page.reload()
+  await expect(page.locator('.graph')).toBeVisible()
+  await expect(page.locator('.soundProfile')).toHaveCount(0)
+  expect(await page.evaluate(() => localStorage.length)).toBe(0)
 })
