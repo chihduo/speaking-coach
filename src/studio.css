@@ -307,7 +307,7 @@ button.outline:hover:not(:disabled) {
   border-radius: 8px;
   cursor: pointer;
 }
-.picker:not(.takeVolume) > span {
+.picker > span {
   font-size: 11px;
   color: #58716e;
   line-height: 1;
@@ -321,6 +321,7 @@ button.outline:hover:not(:disabled) {
 .picker:has(select:disabled) {
   opacity: 0.5;
 }
+.picker.takeVolume,
 .picker.speed {
   justify-self: end;
   font-variant-numeric: tabular-nums;
@@ -335,20 +336,6 @@ button.outline:hover:not(:disabled) {
 .controls:has(.takeVolume) {
   grid-template-columns: auto 1fr auto auto;
   gap: 14px;
-}
-.picker.takeVolume {
-  gap: 4px;
-  padding: 5px 9px;
-  color: #934424;
-  background: #fff3eb;
-  font-size: 11px;
-  line-height: 1.35;
-}
-.takeVolume b {
-  display: block;
-  font-size: 14px;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
 }
 @container (min-width: 681px) and (max-width: 760px) {
   .controls:has(.takeVolume) {

@@ -13,6 +13,7 @@ import {
   Play,
   Plus,
   RotateCcw,
+  Speech,
   Square,
   Upload,
   Volume2,
@@ -180,7 +181,7 @@ function Studio({ settings }: { settings: Settings }) {
               </div>
               <div className="controls">
                 <label className="picker">
-                  <Volume2 size={18} />
+                  <Speech size={18} />
                   {selected.name} <span>{selected.locale === 'en-US' ? 'US' : 'UK'}</span>
                   <ChevronDown size={14} />
                   <select
@@ -273,12 +274,10 @@ function Studio({ settings }: { settings: Settings }) {
                 {take && (
                   <label
                     className="picker takeVolume"
-                    title="Adjust your recording during playback"
+                    title="My volume · 100% is the original level"
                   >
-                    <span>
-                      My volume<b>{p.takeVolume}%</b>
-                    </span>
-                    <ChevronDown size={14} />
+                    <Volume2 size={18} />
+                    {p.takeVolume}%<ChevronDown size={14} />
                     <select
                       aria-label="My volume"
                       disabled={busy}
@@ -287,7 +286,7 @@ function Studio({ settings }: { settings: Settings }) {
                     >
                       {takeVolumes.map((level) => (
                         <option key={level} value={level}>
-                          {level}%{level === 100 ? ' (original)' : ''}
+                          {level}%
                         </option>
                       ))}
                     </select>
