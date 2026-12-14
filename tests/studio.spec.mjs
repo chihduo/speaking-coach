@@ -525,6 +525,8 @@ test('word feedback stays optional on UK voices', async ({ page, request }) => {
   await expect(page.locator('.pronunciation')).toContainText('US voice')
   await expect(page.locator('.nextTake')).toBeVisible()
   await expect(page.locator('.scorecard,.rhythmPanel,.soundProfile')).toHaveCount(0)
+  await expect(page.getByLabel('Show words')).toHaveCount(0)
+  await expect(page.locator('.pitchWords')).toHaveCount(0)
   await expect(page.locator('.passageIPA')).toHaveCount(0)
   await expect(page.locator('.wordGrade')).toHaveCount(0)
   await expect(page.getByLabel('Playback source').locator('option[value=word]')).toHaveCount(0)
@@ -792,6 +794,9 @@ test('a high word grade and uncertain IPA stay distinct on a phone', async ({ pa
   const missing = button(page, 'Cannot compare practice, sentence 1, word 2')
   await expect(missing).toBeDisabled()
   await expect(missing).toHaveText('practice——')
+  await expect(button(page, 'Reference, word 2, practice')).toHaveCount(1)
+  await expect(button(page, 'Your take, word 2, practice')).toHaveCount(0)
+  await expect(button(page, 'Your take, word 3, pronunciation')).toHaveCount(1)
   await expect(button(page, 'Compare pronunciation, sentence 1, word 3')).toBeEnabled()
   const marked = button(page, 'Practice pronunciation, word 3')
   await expect(marked).toHaveAccessibleDescription(/model is unsure/)
@@ -1032,4 +1037,126 @@ test('rhythm separates word emphasis from microphone gain and handles insufficie
   await expect(report.locator('.soundProfile summary')).toContainText('5 takes')
   await button(page, 'View pitch comparison').click()
   await expect(page.locator('#pitch-comparison')).toBeFocused()
+})
+
+test('pitch words follow each voice independently and compare the right repeated word', async ({
+  page,
+  request,
+}) => {
+  const text = 'I think we should think about it again tomorrow.'
+  const raw = await request.post('/api/reference', { data: { text, voice: 'af_bella', speed: 1 } })
+  const reference = await raw.json()
+  await observePlayback(page)
+  await page.goto('/')
+  await button(page, 'New script').click()
+  await page.getByLabel('Practice text').fill(text)
+  await button(page, 'Start practice').click()
+  const top = button(page, 'Reference, word 5, think')
+  const bottom = button(page, 'Your take, word 5, think')
+  const toggle = page.getByLabel('Show words')
+  await expect(toggle).toBeChecked()
+  await expect(page.locator('.pitchWords.reference button')).toHaveCount(9)
+  await expect(page.locator('.pitchWords.take')).toHaveCount(0)
+  await top.click()
+  await expect.poll(() => page.evaluate(() => window.starts.length)).toBe(1)
+  expect(await page.evaluate(() => window.starts[0].offset)).toBeCloseTo(
+    reference.words[4].start,
+    3,
+  )
+  await button(page, 'Stop playback').click()
+
+  // Insert a pause before the second "think" without altering either occurrence.
+  const wav = Buffer.from(reference.audio, 'base64')
+  const rate = wav.readUInt32LE(24)
+  const cut = 44 + 2 * Math.round(rate * reference.words[3].bounds[1])
+  const delayed = Buffer.concat([wav.subarray(0, cut), Buffer.alloc(rate * 2), wav.subarray(cut)])
+  delayed.writeUInt32LE(delayed.length - 8, 4)
+  delayed.writeUInt32LE(delayed.length - 44, 40)
+  const ready = page.waitForResponse('**/api/take')
+  await page
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'delayed.wav', mimeType: 'audio/wav', buffer: delayed })
+  const take = await (await ready).json()
+  await button(page, 'View pitch comparison').click()
+  await bottom.hover()
+  const current = (part) => page.locator('.pitchWords.' + part + ' [aria-current]')
+  await expect(current('reference')).toHaveAccessibleName('Reference, word 5, think')
+  await expect(current('take')).toHaveAccessibleName('Your take, word 5, think')
+  const fractions = ([a, b], profile) => [
+    (a - profile.start) / profile.summary.duration,
+    (b - a) / profile.summary.duration,
+  ]
+  const [rl, rw] = fractions(reference.words[4].bounds, reference.profile)
+  const [tl, tw] = fractions(take.pronunciation.words[4].bounds, take.profile)
+  expect(tl - rl).toBeGreaterThan(0.08)
+  for (const [part, left, width] of [
+    ['reference', rl, rw],
+    ['take', tl, tw],
+  ]) {
+    const rect = page.locator('.pitchHighlight.' + part + ' clipPath rect')
+    expect(Number(await rect.getAttribute('x')) / 1000).toBeCloseTo(left, 4)
+    expect(Number(await rect.getAttribute('width')) / 1000).toBeCloseTo(width, 4)
+  }
+  await bottom.click()
+  await expect(page.getByLabel('Word to practice')).toHaveValue('4')
+  await expect(page.getByLabel('Playback source')).toHaveValue('word')
+  await expect.poll(() => page.evaluate(() => window.starts.length)).toBe(3)
+  const [, a, b] = await page.evaluate(() => window.starts)
+  expect(a.offset).toBeCloseTo(reference.words[4].start, 3)
+  expect(b.offset).toBeCloseTo(take.pronunciation.words[4].start, 3)
+
+  await page.mouse.move(0, 0)
+  await page.getByLabel('Playback source').selectOption('together')
+  const lead = Math.min(0.05, reference.profile.start, take.profile.start)
+  const seek = page.getByRole('slider')
+  await seek.fill(String(lead + (rl + rw / 2) * reference.profile.summary.duration))
+  await expect(top).toHaveAttribute('aria-current', 'true')
+  await expect(current('take')).toHaveCount(0)
+  await seek.fill(String(lead + (tl + tw / 2) * take.profile.summary.duration))
+  await expect(bottom).toHaveAttribute('aria-current', 'true')
+  await expect(top).not.toHaveAttribute('aria-current', 'true')
+  await toggle.uncheck()
+  await expect(page.locator('.pitchWords, .pitchHighlight')).toHaveCount(0)
+  await expect(page.locator('.cursor')).toHaveCount(2)
+  await toggle.check()
+  await expect(bottom).toHaveAttribute('aria-current', 'true')
+  await button(page, 'Stop playback').click()
+  await button(page, 'Reference, word 2, think').press('Enter')
+  await expect(page.getByLabel('Word to practice')).toHaveValue('1')
+})
+
+test('dense pitch labels remain readable on a phone and follow a seek within the chart', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 760 })
+  await page.goto('/')
+  await button(page, 'New script').click()
+  await page
+    .getByLabel('Practice text')
+    .fill(
+      'What a beautiful day for a long walk along the river with a few friends from school, a picnic and a book to read while the sun sets over the mountains.',
+    )
+  await button(page, 'Start practice').click()
+  const row = page.locator('.pitchWords.reference')
+  await expect(row).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  await expect
+    .poll(() =>
+      row.evaluate((el) => {
+        const boxes = [...el.querySelectorAll('button')].map((b) => b.getBoundingClientRect())
+        return boxes.length > 20 && boxes.every((b, i) => !i || b.left >= boxes[i - 1].right)
+      }),
+    )
+    .toBe(true)
+  const window = page.locator('.pitchWindow')
+  const slider = page.getByRole('slider')
+  await slider.fill(String(0.85 * Number(await slider.getAttribute('max'))))
+  await expect.poll(() => window.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0)
+  await expect(page.locator('.cursor')).toBeInViewport()
+  await page.getByLabel('Show words').uncheck()
+  expect(
+    await window.evaluate(
+      (el) => el.scrollWidth <= el.clientWidth + 2 && document.body.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true)
 })

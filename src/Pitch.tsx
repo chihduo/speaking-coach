@@ -1,4 +1,5 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
+import { usePitchWords } from './PitchWords'
 import {
   AudioLines,
   CheckCircle2,
@@ -47,7 +48,10 @@ function line(profile: Profile, limit: number) {
   })
 }
 
-function Graph({ p }: { p: Practice }) {
+function Graph({ p, showWords }: { p: Practice; showWords: boolean }) {
+  const words = usePitchWords(p, showWords)
+  const top = words.row('reference')
+  const bottom = words.row('take')
   const ref = p.clip!.profile,
     own = p.take?.profile
   const paths = useMemo(() => {
@@ -56,54 +60,110 @@ function Graph({ p }: { p: Practice }) {
     return { ref: line(ref, limit), own: own && line(own, limit) }
   }, [ref, own])
   return (
-    <div className="graph">
-      <div className="yaxis">
-        <span>High</span>
-        <span>Low</span>
-      </div>
-      <div className="plot">
-        <svg
-          viewBox="0 0 1000 120"
-          preserveAspectRatio="none"
-          role="img"
-          aria-label="Relative pitch from start to end of each sentence. Gaps indicate no reliable pitch."
-        >
-          <defs>
-            <linearGradient id="area" x2="0" y2="1">
-              <stop stopColor="#159d8c" stopOpacity=".18" />
-              <stop offset="1" stopColor="#159d8c" stopOpacity=".01" />
-            </linearGradient>
-          </defs>
-          {[0, 30, 60, 90, 120].map((y) => (
-            <path
-              key={y}
-              d={`M0 ${y}h1000`}
-              vectorEffect="non-scaling-stroke"
-              fill="none"
-              stroke={y === 60 ? '#ccd8d5' : '#e4eae8'}
-              strokeDasharray="4 5"
-            />
-          ))}
-          {paths.ref.map(({ d, area }, i) => (
-            <g key={i}>
-              <path d={area} fill="url(#area)" />
-              <path d={d} className="curve" stroke="#079587" />
-            </g>
-          ))}
-          {paths.own?.map(({ d }, i) => (
-            <path key={i} d={d} className="curve" stroke="#ee8055" />
-          ))}
-        </svg>
-        {Object.entries(p.player.positions).map(([part, position]) => (
-          <i key={part} className={'cursor ' + part} style={{ left: position * 100 + '%' }} />
-        ))}
-        <div className="axis">
-          <span>Start</span>
-          <span>Middle</span>
-          <span>End</span>
+    <>
+      <div className={words.enabled ? 'graph withWords' : 'graph'}>
+        <div className="yaxis">
+          <span>High</span>
+          <span>Low</span>
+        </div>
+        <div className="pitchWindow" ref={words.viewport}>
+          <div className="pitchTimeline" ref={words.timeline}>
+            {top}
+            <div
+              className="plot"
+              onPointerMove={(e) => {
+                if (!words.enabled || e.pointerType !== 'mouse') return
+                const box = e.currentTarget.getBoundingClientRect()
+                words.setPointer((e.clientX - box.left) / box.width)
+              }}
+              onPointerLeave={() => words.setPointer(undefined)}
+            >
+              <svg
+                viewBox="0 0 1000 120"
+                preserveAspectRatio="none"
+                role="img"
+                aria-label="Relative pitch from start to end of each sentence. Gaps indicate no reliable pitch."
+              >
+                <defs>
+                  <linearGradient id="area" x2="0" y2="1">
+                    <stop stopColor="#159d8c" stopOpacity=".18" />
+                    <stop offset="1" stopColor="#159d8c" stopOpacity=".01" />
+                  </linearGradient>
+                </defs>
+                {[0, 30, 60, 90, 120].map((y) => (
+                  <path
+                    key={y}
+                    d={`M0 ${y}h1000`}
+                    vectorEffect="non-scaling-stroke"
+                    fill="none"
+                    stroke={y === 60 ? '#ccd8d5' : '#e4eae8'}
+                    strokeDasharray="4 5"
+                  />
+                ))}
+                {paths.ref.map(({ d, area }, i) => (
+                  <g key={i}>
+                    <path d={area} fill="url(#area)" />
+                    <path d={d} className="curve" stroke="#079587" />
+                  </g>
+                ))}
+                {paths.own?.map(({ d }, i) => (
+                  <path key={i} d={d} className="curve" stroke="#ee8055" />
+                ))}
+                {(['reference', 'take'] as const).map((part) => {
+                  const mark = words.active(part)
+                  if (!mark) return null
+                  const x = mark.left * 1000
+                  const width = (mark.right - mark.left) * 1000
+                  const source = part === 'reference'
+                  const id = 'pitch-' + part
+                  return (
+                    <g className={'pitchHighlight ' + part} key={part}>
+                      <clipPath id={id}>
+                        <rect x={x} width={width} height={120} />
+                      </clipPath>
+                      <g clipPath={'url(#' + id + ')'}>
+                        <rect
+                          width={1000}
+                          height={120}
+                          fill={source ? '#159d8c' : '#ee8055'}
+                          opacity={0.07}
+                        />
+                        {(source ? paths.ref : paths.own)?.map(({ d }, i) => (
+                          <path
+                            key={i}
+                            d={d}
+                            className="curve emphasized"
+                            stroke={source ? '#006e62' : '#c75122'}
+                          />
+                        ))}
+                      </g>
+                    </g>
+                  )
+                })}
+              </svg>
+              {Object.entries(p.player.positions).map(([part, position]) => (
+                <i key={part} className={'cursor ' + part} style={{ left: position * 100 + '%' }} />
+              ))}
+            </div>
+            {bottom ?? (
+              <div className="axis">
+                <span>Start</span>
+                <span>Middle</span>
+                <span>End</span>
+              </div>
+            )}
+          </div>
         </div>
       </div>
-    </div>
+      {words.enabled && (
+        <p className="pitchHint">
+          {bottom
+            ? 'Reference above, your take below. Select a matched word to hear both.'
+            : 'Select a word to play the reference from there.'}
+          {words.scrollable && ' Scroll sideways for more words.'}
+        </p>
+      )}
+    </>
   )
 }
 
@@ -151,6 +211,8 @@ const replayOptions = [
 
 export function Pitch({ p, help, upload }: { p: Practice; help: () => void; upload: () => void }) {
   const { take, clip, error, mode, player } = p
+  const [showWords, setShowWords] = useState(true)
+  const hasWords = clip?.words?.some((word) => word?.bounds)
   const ref = clip?.profile.summary
   const self = take?.profile.summary
   return (
@@ -170,10 +232,20 @@ export function Pitch({ p, help, upload }: { p: Practice; help: () => void; uplo
         <div className="legend">
           <span>Reference</span>
           <span className="mine">You</span>
+          {hasWords && (
+            <label className="wordToggle">
+              <input
+                type="checkbox"
+                checked={showWords}
+                onChange={(e) => setShowWords(e.target.checked)}
+              />
+              Show words
+            </label>
+          )}
         </div>
       </header>
       {clip ? (
-        <Graph p={p} />
+        <Graph p={p} showWords={showWords} />
       ) : (
         <div className="blank">
           {p.loading ? 'Preparing your reference…' : 'No audio available'}

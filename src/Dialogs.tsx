@@ -174,7 +174,10 @@ export function Dialog(props: DialogProps) {
             <p>
               <b>3. Compare.</b> The lines show how each voice rises and falls relative to its usual
               pitch in that clip. Both run from start to end, even if you speak at different speeds.
-              Gaps mean no reliable pitch was detected.
+              Gaps mean no reliable pitch was detected. With US voices, <b>Show words</b>
+              places the reference words above the curves and your aligned words below. Hover over a
+              word to highlight both sections. Tap it to compare recordings or, before recording, to
+              listen from that word. Scroll sideways on longer sentences.
             </p>
             <p>
               Choose <b>Reference</b> or <b>My take</b> in the player. Press <b>Pause</b> to hold

@@ -185,6 +185,7 @@ export function usePlayback(
     reset: () => select(initial.mode),
     stop: () => select(mode),
     replay: (target: Playback) => start(target, 0),
+    playFromReference: (from: number) => start('reference', from),
     toggle: () => (playing ? pause() : start(mode, time)),
   }
 }

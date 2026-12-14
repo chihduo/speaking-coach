@@ -78,6 +78,17 @@ practicing it. The model can miss a word that was spoken quickly.
 
 ### Playback controls
 
+In **Pitch comparison**, **Show words** adds labels when US English timings
+are available. The teal bars above the curves mark the reference words.
+The orange bars below mark your words. Each row follows its own recording.
+A word can move left or right when you change pace or pause.
+
+Hover over a label or focus it with Tab to highlight the same occurrence
+on both curves. Tap it to compare the two versions. A reference word without
+a matching take starts playback from that word. Move across the plot to see
+which word falls at that point in each voice. Scroll horizontally on long
+sentences, or turn off **Show words** to fit the whole curve.
+
 The player below the pitch chart starts on **Reference**. After a recording,
 use its source menu to choose **My take**, **In sequence**, **Together** or
 **Endings**. **Word pair** is available when a selected word has matching

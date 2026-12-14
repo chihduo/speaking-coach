@@ -1,0 +1,121 @@
+.wordToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: #3f605b;
+  cursor: pointer;
+  min-height: 30px;
+  font-weight: 560;
+}
+.wordToggle input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--teal);
+  margin: 0;
+}
+.pitchWindow {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 5px 0;
+  scrollbar-width: thin;
+  scrollbar-color: #a5c5c1 transparent;
+}
+.pitchTimeline {
+  position: relative;
+}
+.pitchWords {
+  --voice: #0a766b;
+  --wash: #dcf3ed;
+  --tick: #a1d5cc;
+  position: relative;
+  height: 39px;
+  font-size: 12.5px;
+  line-height: 1.1;
+  color: var(--voice);
+}
+.pitchWords.take {
+  --voice: #a44721;
+  --wash: #fff0e8;
+  --tick: #f7bf9e;
+}
+.pitchSpan {
+  position: absolute;
+  height: 100%;
+  top: 0;
+  pointer-events: none;
+}
+.pitchSpan::before {
+  content: '';
+  position: absolute;
+  height: 3px;
+  bottom: 4px;
+  left: 1px;
+  width: max(1px, calc(100% - 2px));
+  border-radius: 3px;
+  background: var(--tick);
+}
+.pitchWords.take .pitchSpan::before {
+  bottom: auto;
+  top: 4px;
+}
+.pitchSpan[data-active]::before {
+  background: var(--voice);
+}
+.pitchSpan button {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: max-content;
+  max-width: 165px;
+  min-width: 26px;
+  height: 29px;
+  display: block;
+  pointer-events: auto;
+  transform: translateX(calc(-50% + var(--shift, 0px)));
+  padding-inline: 5px;
+  border-radius: 6px;
+  font:
+    600 12.5px/1.2 Inter,
+    sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background 120ms;
+  scroll-margin-inline: 12px;
+}
+.pitchWords.take button {
+  top: 10px;
+}
+.pitchWords .pitchSpan button:not(:disabled):active {
+  transform: translateX(calc(-50% + var(--shift, 0px)));
+}
+.pitchSpan button:focus-visible {
+  outline-offset: -2px;
+}
+.pitchSpan[data-active] button,
+.pitchSpan button:not(:disabled):hover {
+  background: var(--wash);
+  color: var(--voice);
+}
+.curve.emphasized {
+  stroke-width: 4.6;
+}
+.pitchHint {
+  font-size: 12px;
+  color: #536d68;
+  margin: -7px 0 10px;
+  text-align: center;
+}
+@container (max-width: 510px) {
+  .feedback .legend {
+    flex-wrap: wrap;
+    width: 100%;
+    gap: 10px;
+  }
+  .wordToggle {
+    margin-left: auto;
+    font-size: 12px;
+  }
+}

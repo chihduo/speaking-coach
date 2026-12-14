@@ -395,9 +395,10 @@ button.outline:hover:not(:disabled) {
   display: flex;
   align-items: stretch;
   gap: 12px;
-  height: 143px;
+  --chart-height: 143px;
 }
 .blank {
+  height: var(--chart-height);
   align-items: center;
   justify-content: center;
   color: var(--muted);
@@ -412,14 +413,15 @@ button.outline:hover:not(:disabled) {
 }
 .yaxis {
   flex-direction: column;
-  margin-top: -7px;
-  margin-bottom: 18px;
+  margin-top: -2px;
+  height: calc(var(--chart-height) - 11px);
+}
+.graph.withWords .yaxis {
+  margin-top: 37px;
 }
 .plot {
-  flex: 1;
-  min-width: 0;
   position: relative;
-  margin-bottom: 25px;
+  height: calc(var(--chart-height) - 25px);
 }
 .plot svg {
   width: 100%;
@@ -808,7 +810,7 @@ footer {
   }
   .graph,
   .blank {
-    height: 176px;
+    --chart-height: 176px;
   }
   li button {
     min-height: 90px;
@@ -845,7 +847,7 @@ footer {
     padding-inline: 12px;
   }
   .graph {
-    height: 149px;
+    --chart-height: 149px;
   }
 }
 @container (max-width: 680px) {
@@ -1018,7 +1020,7 @@ footer {
   }
   .graph,
   .blank {
-    height: 123px;
+    --chart-height: 123px;
     margin: 21px 0 14px;
     gap: 8px;
   }
@@ -1154,7 +1156,7 @@ footer {
   .graph,
   .blank {
     margin-block: 22px 14px;
-    height: 122px;
+    --chart-height: 122px;
   }
   li button {
     min-height: 65px;
