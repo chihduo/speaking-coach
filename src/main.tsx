@@ -24,7 +24,7 @@ import { Pitch } from './Pitch'
 import { PracticeSentence, WordFeedback } from './Pronunciation'
 import { usePractice, type Practice } from './usePractice'
 import { ScriptPanel } from './ScriptPanel'
-import { speeds } from './practiceStorage'
+import { speeds, takeVolumes } from './practiceStorage'
 import { Report, ReportLinks } from './Report'
 import { api, logo, standalone, type Settings } from './session'
 import './studio.css'
@@ -270,6 +270,29 @@ function Studio({ settings }: { settings: Settings }) {
                     </>
                   )}
                 </div>
+                {take && (
+                  <label
+                    className="picker takeVolume"
+                    title="Adjust your recording during playback"
+                  >
+                    <span>
+                      My volume<b>{p.takeVolume}%</b>
+                    </span>
+                    <ChevronDown size={14} />
+                    <select
+                      aria-label="My volume"
+                      disabled={busy}
+                      value={p.takeVolume}
+                      onChange={(event) => p.setTakeVolume(Number(event.target.value))}
+                    >
+                      {takeVolumes.map((level) => (
+                        <option key={level} value={level}>
+                          {level}%{level === 100 ? ' (original)' : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <label className="picker speed">
                   <Gauge size={18} />
                   {speed.toFixed(2).replace(/0$/, '')}×<ChevronDown size={14} />

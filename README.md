@@ -25,6 +25,11 @@ record yourself, and try a specific change in the next take.
    Press **Replay** next to **Retry** to hear your latest take from the start.
    Playback trims silence around your speech automatically, keeping a small
    margin at each end and preserving pauses within the sentence.
+   Use **My volume** to boost your recorded voice from 100% to 400% while
+   listening. The setting applies to all comparisons, including saved takes
+   and individual words. Loud peaks are softened at boosted levels. Select
+   **100%** for the original level. The AI audio, recordings and scores stay
+   unchanged.
 3. **Play both** plays the reference followed by your take. **Play together**
    aligns the first speech sounds and plays both at their original speeds.
    The two pitch cursors show when your pace differs. **Play endings** isolates
@@ -62,7 +67,7 @@ Earlier versions saved only the last numeric results. These still count
 toward progress, but old recordings cannot be recovered.
 
 The app keeps the script library, your position and practiced marks, voice,
-speed, **Show words** and latest numeric summaries in `localStorage`. It
+speed, **My volume**, **Show words** and latest numeric summaries in `localStorage`. It
 keeps recordings, reports and earlier scores in IndexedDB. This data
 stays on the device and uses no cookies. Browser storage can run out of
 space or be cleared. If a recording cannot be saved, the app warns you

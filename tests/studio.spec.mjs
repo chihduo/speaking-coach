@@ -249,6 +249,66 @@ test('My take and Play both skip outer silence and keep a pause mid-sentence', a
   }
 })
 
+test('My volume boosts only recorded playback, without changing the take or assessment', async ({
+  page,
+  request,
+}) => {
+  // Monitor the signal Chrome actually sends to the speakers, including mixing.
+  await page.addInitScript(() => {
+    window.peaks = []
+    const connect = AudioNode.prototype.connect
+    AudioNode.prototype.connect = function (target, ...rest) {
+      if (this.context instanceof AudioContext && target === this.context.destination) {
+        const meter = this.context.createAnalyser()
+        meter.fftSize = 16384
+        connect.call(this, meter)
+        const data = new Float32Array(meter.fftSize)
+        const i = window.peaks.push(0) - 1
+        const sample = () => {
+          meter.getFloatTimeDomainData(data)
+          let peak = window.peaks[i]
+          for (const value of data) peak = Math.max(peak, Math.abs(value))
+          window.peaks[i] = peak
+          if (i === window.peaks.length - 1) requestAnimationFrame(sample)
+        }
+        sample()
+      }
+      return connect.call(this, target, ...rest)
+    }
+  })
+  const wav = await example(request)
+  // Give the learner track enough headroom for a clean 2x gain.
+  for (let i = 44; i < wav.length; i += 2) wav.writeInt16LE(Math.round(wav.readInt16LE(i) / 5), i)
+  await page.goto('/')
+  await expect(page.locator('.graph')).toBeVisible()
+  const volume = page.getByLabel('My volume')
+  await expect(volume).toHaveCount(0)
+  await page
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'quiet.wav', mimeType: 'audio/wav', buffer: wav })
+  await expect(volume).toHaveValue('100')
+  const before = await page.locator('.nextTake').innerText()
+  async function measure(target) {
+    await button(page, target).click()
+    await expect(button(page, 'Pause')).toBeVisible()
+    await expect(button(page, 'Play')).toBeVisible()
+    return page.evaluate(() => window.peaks.at(-1))
+  }
+  const recording = await measure('Replay my recording')
+  const reference = await measure('Listen')
+  expect(recording).toBeGreaterThan(0)
+  expect(reference).toBeGreaterThan(recording)
+  await volume.selectOption('200')
+  expect(await measure('Replay my recording')).toBeCloseTo(2 * recording, 4)
+  expect(await measure('Listen')).toBeCloseTo(reference, 4)
+  await page.reload()
+  await expect(volume).toHaveValue('200')
+  await volume.selectOption('100')
+  expect(await measure('My take')).toBeCloseTo(recording, 4)
+  expect(await page.locator('.nextTake').innerText()).toBe(before)
+  await expect(page.locator('.practiceReport header')).toContainText('Take 1')
+})
+
 test('Play together aligns speech starts, lets the longer clip finish and stops both on demand', async ({
   page,
   request,
@@ -284,9 +344,13 @@ test('Play together aligns speech starts, lets the longer clip finish and stops 
   await expect(page.locator('.cursor')).toHaveCount(0)
 
   await page.setViewportSize({ width: 360, height: 800 })
+  await page.getByLabel('My volume').selectOption('150')
   await page.keyboard.press('t')
   await expect(page.locator('.cursor')).toHaveCount(2)
+  // Changing the gain in flight must not restart either source.
+  await page.getByLabel('My volume').selectOption('300')
   await button(page, 'Stop together').click()
+  expect(await page.evaluate(() => window.starts.length)).toBe(4)
   await expect(page.locator('.cursor')).toHaveCount(0)
   await expect
     .poll(() => page.evaluate(() => window.starts.filter((s) => s.finished !== undefined).length))

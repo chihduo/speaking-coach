@@ -4,6 +4,7 @@ import type { Phrase } from './takeArchive'
 import type { Scores, Settings, Summary } from './session'
 
 export const speeds = [0.7, 0.8, 0.9, 1, 1.1, 1.2]
+export const takeVolumes = [100, 125, 150, 200, 300, 400]
 const storageKey = 'speaking-coach.practice.v1'
 
 export type LastAttempt = {
@@ -34,6 +35,7 @@ export function freshPractice({ voice, speed }: Settings) {
     activeScript: 0,
     voice,
     speed,
+    takeVolume: 100,
     showWords: true,
   }
 }
@@ -122,6 +124,7 @@ function load(settings: Settings) {
     if (index >= 0) state.activeScript = index
     if (settings.voices.some((v) => v.id === data.voice)) state.voice = data.voice
     if (speeds.includes(data.speed)) state.speed = data.speed
+    if (takeVolumes.includes(data.takeVolume)) state.takeVolume = data.takeVolume
     if (typeof data.showWords === 'boolean') state.showWords = data.showWords
   } catch {
     // The browser can block site storage or contain an unreadable previous entry.
@@ -131,11 +134,12 @@ function load(settings: Settings) {
 }
 
 function save(state: PracticeState, settings: Settings) {
-  const { sessions, activeScript, voice, speed, showWords } = state
+  const { sessions, activeScript, voice, speed, takeVolume, showWords } = state
   if (
     activeScript === 0 &&
     voice === settings.voice &&
     speed === settings.speed &&
+    takeVolume === 100 &&
     showWords &&
     sessions.every((s) => s.script.kind !== 'custom' && !s.index && !s.history.size)
   ) {
@@ -156,6 +160,7 @@ function save(state: PracticeState, settings: Settings) {
       active: sessions[activeScript].id,
       voice,
       speed,
+      takeVolume,
       showWords,
       sessions: entries,
     }),

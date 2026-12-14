@@ -26,7 +26,7 @@ type Mode = 'idle' | 'requesting' | 'recording' | 'analyzing'
 
 export function usePractice(settings: Settings) {
   const { practice, setPractice, storageWarning } = useSavedPractice(settings)
-  const { sessions, activeScript, voice, speed } = practice
+  const { sessions, activeScript, voice, speed, takeVolume } = practice
   const { id, script, index, takes: records, history, restored } = sessions[activeScript]
   const [archiveWarning, setArchiveWarning] = useState('')
   const [activeAudio, setActiveAudio] = useState<{ phrase: Phrase; take: Take }>()
@@ -72,7 +72,7 @@ export function usePractice(settings: Settings) {
   const wordIndex = selectedWord ?? review?.focus ?? (preview < 0 ? undefined : preview)
   const word = wordIndex === undefined ? undefined : review?.words?.[wordIndex]
   const wordPair = wordIndex === undefined ? undefined : (take?.pairs?.[wordIndex] ?? undefined)
-  const player = usePlayback(clip, take, busy, setError, wordPair)
+  const player = usePlayback(clip, take, takeVolume, busy, setError, wordPair)
 
   async function compareWord(sentence: number, position: number) {
     const target = takes.get(sentence)
@@ -457,6 +457,8 @@ export function usePractice(settings: Settings) {
     phrase,
     savedPhrase: records.get(index),
     voiceNames: settings.voices,
+    takeVolume,
+    setTakeVolume: (takeVolume: number) => setPractice((current) => ({ ...current, takeVolume })),
     showWords: practice.showWords,
     setShowWords: (showWords: boolean) => setPractice((current) => ({ ...current, showWords })),
     history,

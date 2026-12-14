@@ -174,7 +174,9 @@ export function Dialog(props: DialogProps) {
               choose an audio file or open the downloadable microphone version. Each take can be up
               to 45 seconds. Press <b>Replay</b> beside <b>Retry</b> to hear your latest recording
               of this sentence from the start. Playback skips silence at both ends and keeps pauses
-              within the sentence.
+              within the sentence. Use <b>My volume</b> to boost your voice during replay and
+              comparisons. Choose 100% for the original volume. Your recording, AI voice and scores
+              stay unchanged.
             </p>
             <p>
               <b>3. Compare.</b> The lines show how each voice rises and falls relative to its usual

@@ -10,6 +10,30 @@ type Transport = {
   time: number
   status: 'ready' | 'playing' | 'paused' | 'ended'
 }
+type Active = {
+  controller: AbortController
+  time: () => number
+  voice?: WaveShaperNode
+}
+
+// Apply gain to the learner's playback only. Round the loudest peaks toward
+// full scale to avoid hard clipping. A null curve passes the samples through.
+function volumeCurve(percent: number) {
+  if (percent === 100) return null
+  const gain = percent / 100
+  const knee = 0.8
+  const curve = new Float32Array(4097)
+  for (let i = 0; i < curve.length; i++) {
+    const x = ((2 * i) / (curve.length - 1) - 1) * gain
+    const level = Math.abs(x)
+    curve[i] =
+      level <= knee
+        ? x
+        : Math.sign(x) * (knee + (1 - knee) * Math.tanh((level - knee) / (1 - knee)))
+  }
+  return curve
+}
+
 const initial: Transport = { mode: 'reference', time: 0, status: 'ready' }
 
 // Map each clip's original audio onto a common playback clock, in seconds.
@@ -44,12 +68,18 @@ function timeline(mode: Playback, reference?: Clip, take?: Clip, wordPair?: Word
 export function usePlayback(
   reference: Clip | undefined,
   take: Clip | undefined,
+  takeVolume: number,
   busy: boolean,
   report: (message: string) => void,
   wordPair?: WordPair,
 ) {
   const [state, setState] = useState(initial)
-  const active = useRef<{ controller: AbortController; time: () => number } | undefined>(undefined)
+  const active = useRef<Active | undefined>(undefined)
+  const curve = useRef<ReturnType<typeof volumeCurve>>(null)
+  useEffect(() => {
+    curve.current = volumeCurve(takeVolume)
+    if (active.current?.voice) active.current.voice.curve = curve.current
+  }, [takeVolume])
   const { mode, status, time } = state
   const playing = status === 'playing'
   const schedule = useMemo(
@@ -85,7 +115,7 @@ export function usePlayback(
     release()
     const position = from >= plan.duration ? 0 : from
     const controller = new AbortController()
-    const run = { controller, time: () => position }
+    const run: Active = { controller, time: () => position }
     active.current = run
     setState({ mode: target, time: position, status: 'playing' })
     try {
@@ -98,6 +128,7 @@ export function usePlayback(
       let frame = 0
       controller.signal.addEventListener('abort', () => {
         cancelAnimationFrame(frame)
+        run.voice?.disconnect()
         output.disconnect()
         for (const source of sources) {
           source.onended = null
@@ -111,12 +142,16 @@ export function usePlayback(
       const when = ctx.currentTime + 0.015
       run.time = () => Math.min(plan.duration, position + Math.max(0, ctx.currentTime - when))
       let remaining = 0
-      for (const { buffer, delay, offset, length } of plan.tracks) {
+      for (const { part, buffer, delay, offset, length } of plan.tracks) {
         const skip = Math.max(0, position - delay)
         if (skip >= length) continue
         const source = ctx.createBufferSource()
         source.buffer = buffer
-        source.connect(output)
+        if (part === 'take') {
+          run.voice = ctx.createWaveShaper()
+          run.voice.curve = curve.current
+          source.connect(run.voice).connect(output)
+        } else source.connect(output)
         source.onended = () => {
           remaining--
           if (controller.signal.aborted || remaining > 0) return
