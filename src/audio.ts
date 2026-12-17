@@ -148,6 +148,10 @@ export async function encode(buffer: AudioBuffer) {
   const view = new DataView(bytes.buffer)
   for (let i = 0; i < pcm.length; i++)
     view.setInt16(i * 2, Math.max(-32768, Math.min(32767, Math.round(pcm[i] * 32768))), true)
+  return pcm64(bytes)
+}
+
+export function pcm64(bytes: Uint8Array) {
   let binary = ''
   for (let i = 0; i < bytes.length; i += 8192)
     binary += String.fromCharCode(...bytes.subarray(i, i + 8192))

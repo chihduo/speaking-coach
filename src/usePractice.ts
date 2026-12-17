@@ -15,10 +15,13 @@ import {
   describeTake,
   eraseTakes,
   readScript,
+  readMedia,
+  saveMedia,
   readTake,
   saveTake,
   type Phrase,
 } from './takeArchive'
+import type { Media, Original, PracticeScript } from './scripts'
 import { usePlayback } from './usePlayback'
 import { useSoundProfile } from './useSoundProfile'
 
@@ -26,8 +29,38 @@ type Mode = 'idle' | 'requesting' | 'recording' | 'analyzing'
 
 export function usePractice(settings: Settings) {
   const { practice, setPractice, storageWarning } = useSavedPractice(settings)
-  const { sessions, activeScript, voice, speed, takeVolume } = practice
+  const { sessions, activeScript, speed, takeVolume } = practice
   const { id, script, index, takes: records, history, restored } = sessions[activeScript]
+  const voice = script.original ? 'original' : practice.voice
+  const source = useMemo(() => {
+    if (!script.original) return
+    let cached: Promise<Media> | undefined
+    return {
+      metadata: script.original,
+      load: () =>
+        (cached ??= readMedia(id).catch((e) => {
+          cached = undefined
+          throw e
+        })),
+    }
+  }, [id, script.original])
+  const [picture, setPicture] = useState<{ id: string; file: Blob }>()
+  useEffect(() => {
+    let active = true
+    setPicture(undefined)
+    if (source?.metadata.video)
+      void source
+        .load()
+        .then(({ video }) => {
+          if (active && video) setPicture({ id, file: video })
+        })
+        .catch(() => {
+          if (active) setArchiveWarning('Couldn’t load the saved video. Try importing it again.')
+        })
+    return () => {
+      active = false
+    }
+  }, [id, source])
   const [archiveWarning, setArchiveWarning] = useState('')
   const [activeAudio, setActiveAudio] = useState<{ phrase: Phrase; take: Take }>()
   const wordRequest = useRef(0)
@@ -55,7 +88,10 @@ export function usePractice(settings: Settings) {
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
   const [loading, setLoading] = useState(true)
-  const refs = useMemo(() => new References(lines, voice, speed), [lines, voice, speed])
+  const refs = useMemo(
+    () => new References(lines, voice, speed, source),
+    [lines, voice, speed, source],
+  )
   const active = useRef(new AbortController())
   const mic = useRef<Recording | undefined>(undefined)
   const timeout = useRef<number | undefined>(undefined)
@@ -239,7 +275,7 @@ export function usePractice(settings: Settings) {
     if (next.voice || next.speed) {
       setPractice((current) => ({
         ...current,
-        voice: next.voice ?? current.voice,
+        voice: source ? current.voice : (next.voice ?? current.voice),
         speed: next.speed ?? current.speed,
       }))
     }
@@ -251,20 +287,23 @@ export function usePractice(settings: Settings) {
     setPractice((current) => ({ ...current, activeScript: i }))
   }
 
-  async function clearArchive(scriptId?: string) {
+  async function clearArchive(scriptId?: string, removeMedia = false) {
     setWriting(true)
     try {
-      await eraseTakes(scriptId)
+      await eraseTakes(scriptId, removeMedia)
       setArchiveWarning('')
       return true
     } catch {
-      const hasSaved = sessions.some(
-        (s) =>
-          (!scriptId || s.id === scriptId) &&
-          Array.from(s.history).some(
-            ([i, last]) => last.archiveId || s.takes.get(i)?.temporary?.previous,
-          ),
-      )
+      const hasSaved =
+        removeMedia ||
+        (!scriptId && sessions.some((s) => s.script.original)) ||
+        sessions.some(
+          (s) =>
+            (!scriptId || s.id === scriptId) &&
+            Array.from(s.history).some(
+              ([i, last]) => last.archiveId || s.takes.get(i)?.temporary?.previous,
+            ),
+        )
       setArchiveWarning(
         hasSaved
           ? 'Couldn’t clear recordings from browser storage. Check storage permissions and try again.'
@@ -299,6 +338,50 @@ export function usePractice(settings: Settings) {
       }))
     }
     prepareReference()
+    return true
+  }
+
+  async function saveOriginal(title: string, lines: string[], original: Original, media?: Media) {
+    const updated: PracticeScript = { kind: 'original', title, lines, original, sections: [] }
+    if (media) {
+      const newId = 'original-' + crypto.getRandomValues(new Uint32Array(3)).join('-')
+      setWriting(true)
+      try {
+        if (storageWarning) throw new Error(storageWarning)
+        await saveMedia(newId, media)
+      } catch {
+        throw new Error('Couldn’t save the source. Check browser storage or try a shorter file.')
+      } finally {
+        setWriting(false)
+      }
+      const session = newSession(updated, newId)
+      setPractice((current) => ({
+        ...current,
+        sessions: [...current.sessions, session],
+        activeScript: current.sessions.length,
+      }))
+    } else {
+      const changed =
+        JSON.stringify([script.lines, script.original?.ranges]) !==
+        JSON.stringify([lines, original.ranges])
+      if (changed) {
+        if (!(await clearArchive(id))) throw new Error('Couldn’t update saved practice.')
+        soundProfile.clearScript()
+        updateCurrent(newSession(updated, id))
+      } else updateCurrent({ script: updated })
+    }
+    prepareReference()
+  }
+
+  async function removeOriginal() {
+    if (!source || !(await clearArchive(id, true))) return false
+    prepareReference()
+    soundProfile.clearScript()
+    setPractice((current) => ({
+      ...current,
+      sessions: current.sessions.filter((s) => s.id !== id),
+      activeScript: 0,
+    }))
     return true
   }
 
@@ -456,7 +539,13 @@ export function usePractice(settings: Settings) {
     storageWarning: archiveWarning || storageWarning,
     phrase,
     savedPhrase: records.get(index),
-    voiceNames: settings.voices,
+    voiceNames: source
+      ? [{ id: 'original', name: 'Original audio', locale: 'en-US' }]
+      : settings.voices,
+    source,
+    video: picture?.id === id ? picture.file : undefined,
+    saveOriginal,
+    removeOriginal,
     takeVolume,
     setTakeVolume: (takeVolume: number) => setPractice((current) => ({ ...current, takeVolume })),
     showWords: practice.showWords,

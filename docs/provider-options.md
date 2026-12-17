@@ -10,7 +10,7 @@ services. Downloads, storage, and CPU time are the main local costs.
 | --- | --- | --- |
 | Read the script | [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) with [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) in Python. Use the generated audio for both playback and analysis. | Try [Kokoro in JavaScript](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) if removing the local service becomes important. |
 | Measure intonation | [Praat](https://praat.org/manual/how_to_choose_a_pitch_analysis_method.html) through [Parselmouth](https://parselmouth.readthedocs.io/en/stable/). Inspect the pitch track and voicing gaps. | Benchmark a browser pitch tracker if device setup or latency limits adoption. Keep the same test clips. |
-| Identify words | Start disabled. Add [faster-whisper](https://github.com/SYSTRAN/faster-whisper) with an [English Whisper model](https://github.com/openai/whisper) on CPU. Try `base.en` first. | If timestamps drift, evaluate a local forced aligner that matches the known script to the recording. |
+| Identify words | [faster-whisper](https://github.com/SYSTRAN/faster-whisper) runs [Whisper small.en](https://huggingface.co/Systran/faster-whisper-small.en) locally on CPU for imports. Pronunciada aligns the reviewed sentence for word replay. | Compare models on accents, background noise and recordings with multiple speakers. |
 | Assess pronunciation | [Pronunciada](https://pypi.org/project/pronunciada/1.3.1/) with the local Q4 model. Rank US English words by continuous grade, compare sounds in IPA, show word stress and align both clips for replay. | Test broader accent support and validate sound suggestions with human listeners before expanding. |
 | Explain a difference | Local rules select one cue from measured evidence. | Consider a language model only when more varied explanations improve practice. Keep cue selection local. |
 
@@ -39,7 +39,7 @@ would require permission to send the recording.
 
 ## Framework design
 
-The [Python service](../coach/providers.py) implements the voice, acoustics and coach contracts. Transcription and pronunciation are planned extensions. The registry uses capability and provider ID. Read
+The [Python service](../coach/providers.py) implements speech synthesis, transcription, acoustic analysis, pronunciation and coaching. The registry uses capability and provider ID. Read
 the selected IDs from the [local profile](../config/local.example.toml) at
 startup. Construct only the enabled adapters. Keep vendor SDKs and response
 formats inside the adapters. The session code sees these contracts.
@@ -48,7 +48,7 @@ formats inside the adapters. The session code sees these contracts.
 | --- | --- | --- |
 | `voice` | Sentence, locale, voice ID, rate | Audio samples, sample rate, optional word times, reference ID |
 | `acoustics` | One decoded clip | Time, voiced F0, energy, pause intervals, quality flags |
-| `transcription` | One clip and locale | Recognized words, approximate time spans, available confidence |
+| `transcription` | One 16 kHz mono English audio chunk | Recognized words with start and end times relative to the chunk |
 | `pronunciation` | Reference or take, sample rate and known script for a supported locale | Word times on both clips. For a take, status, optional word grades out of 10, IPA comparisons, articulation tips, stress and a suggested word index |
 | `coach` | Selected finding and supporting measurements | One suggestion and an optional replay span |
 

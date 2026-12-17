@@ -20,6 +20,8 @@ import {
   X,
 } from 'lucide-react'
 import { Dialog, type Panel } from './Dialogs'
+import { OriginalDialog } from './OriginalDialog'
+import { SyncedVideo } from './SyncedVideo'
 import { Landscape } from './Landscape'
 import { Pitch } from './Pitch'
 import { PracticeSentence, WordFeedback } from './Pronunciation'
@@ -29,10 +31,11 @@ import { speeds, takeVolumes } from './practiceStorage'
 import { Report, ReportLinks } from './Report'
 import { api, logo, standalone, type Settings } from './session'
 import './studio.css'
+import './original.css'
 
 function Studio({ settings }: { settings: Settings }) {
   const p = usePractice(settings)
-  const [panel, setPanel] = useState<Panel>()
+  const [panel, setPanel] = useState<Panel | 'import' | 'transcript'>()
   const [pending, setPending] = useState<{ voice: string } | { speed: number }>()
   const file = useRef<HTMLInputElement>(null)
   const { index, lines, take, mode, loading, busy, voice, speed } = p
@@ -100,7 +103,7 @@ function Studio({ settings }: { settings: Settings }) {
       window.removeEventListener('keydown', shortcuts)
     }
   }, [panel, canRecord])
-  function show(which: Panel) {
+  function show(which: Panel | 'import' | 'transcript') {
     p.player.pause()
     setPanel(which)
   }
@@ -140,13 +143,21 @@ function Studio({ settings }: { settings: Settings }) {
       <main className="wrap">
         <div className="title row">
           <h1>Shadowing studio</h1>
-          <button className="solid new" onClick={() => show('new')} disabled={busy}>
-            <Plus size={19} /> New script
-          </button>
+          <div className="sourceActions">
+            {settings.transcription && (
+              <button className="outline new" onClick={() => show('import')} disabled={busy}>
+                <AudioLines size={19} /> Original audio
+              </button>
+            )}
+            <button className="solid new" onClick={() => show('new')} disabled={busy}>
+              <Plus size={19} /> New script
+            </button>
+          </div>
         </div>
         <div className="workspace">
           <div className="practice">
-            <section className="card player">
+            <section className={'card player' + (p.video ? ' withVideo' : '')}>
+              {p.video && <SyncedVideo p={p} file={p.video} />}
               <div className="scene">
                 <div className="art">
                   <Landscape />
@@ -180,23 +191,34 @@ function Studio({ settings }: { settings: Settings }) {
                 </button>
               </div>
               <div className="controls">
-                <label className="picker">
-                  <Speech size={18} />
-                  {selected.name} <span>{selected.locale === 'en-US' ? 'US' : 'UK'}</span>
-                  <ChevronDown size={14} />
-                  <select
+                {p.source ? (
+                  <button
+                    className="picker sourceName"
+                    onClick={() => show('transcript')}
                     disabled={busy}
-                    value={voice}
-                    aria-label="AI voice"
-                    onChange={(e) => choose({ voice: e.target.value })}
+                    title="Review transcript"
                   >
-                    {settings.voices.map((v) => (
-                      <option key={v.id} value={v.id}>
-                        {v.name} · {v.locale === 'en-US' ? 'US' : 'UK'} English
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    <AudioLines size={18} /> Original
+                  </button>
+                ) : (
+                  <label className="picker">
+                    <Speech size={18} />
+                    {selected.name} <span>{selected.locale === 'en-US' ? 'US' : 'UK'}</span>
+                    <ChevronDown size={14} />
+                    <select
+                      disabled={busy}
+                      value={voice}
+                      aria-label="AI voice"
+                      onChange={(e) => choose({ voice: e.target.value })}
+                    >
+                      {settings.voices.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {v.name} · {v.locale === 'en-US' ? 'US' : 'UK'} English
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <div className="transport">
                   {p.storing ? (
                     <button className="outline" disabled>
@@ -332,7 +354,11 @@ function Studio({ settings }: { settings: Settings }) {
             {!p.busy && !p.error && <Report p={p} />}
             <Pitch p={p} help={() => show('help')} upload={upload} />
           </div>
-          <ScriptPanel p={p} edit={() => show('edit')} reset={() => show('history')} />
+          <ScriptPanel
+            p={p}
+            edit={() => show(p.source ? 'transcript' : 'edit')}
+            reset={() => show('history')}
+          />
         </div>
         <div className="bottom">
           <button onClick={() => show('clear')} disabled={busy}>
@@ -352,27 +378,31 @@ function Studio({ settings }: { settings: Settings }) {
           }}
         />
       </main>
-      {panel && (
-        <Dialog
-          panel={panel}
-          script={p.script}
-          hasHistory={p.history.size > 0}
-          saving={p.storing}
-          storageWarning={p.storageWarning}
-          close={() => {
-            if (!p.storing) setPanel(undefined)
-          }}
-          apply={apply}
-          confirm={async () => {
-            if (panel === 'history') await p.clearHistory()
-            else if (panel === 'clear') await p.clearSession()
-            else if (pending) {
-              p.change(pending)
-              setPending(undefined)
-            }
-            setPanel(undefined)
-          }}
-        />
+      {panel === 'import' || panel === 'transcript' ? (
+        <OriginalDialog p={p} edit={panel === 'transcript'} close={() => setPanel(undefined)} />
+      ) : (
+        panel && (
+          <Dialog
+            panel={panel}
+            script={p.script}
+            hasHistory={p.history.size > 0}
+            saving={p.storing}
+            storageWarning={p.storageWarning}
+            close={() => {
+              if (!p.storing) setPanel(undefined)
+            }}
+            apply={apply}
+            confirm={async () => {
+              if (panel === 'history') await p.clearHistory()
+              else if (panel === 'clear') await p.clearSession()
+              else if (pending) {
+                p.change(pending)
+                setPending(undefined)
+              }
+              setPanel(undefined)
+            }}
+          />
+        )
       )}
     </>
   )

@@ -25,7 +25,7 @@ def portable_html(directory: Path, endpoint: str, key: str) -> str:
     config = f'<meta name="coach" content="{endpoint}" data-client="{key}">'
     policy = (
         f"default-src 'none'; connect-src {endpoint}; script-src 'unsafe-inline'; "
-        "font-src data:; img-src data:; style-src 'unsafe-inline'; base-uri 'none'"
+        "font-src data:; img-src data:; media-src blob:; style-src 'unsafe-inline'; base-uri 'none'"
     )
     page = page.replace(
         "<head>", f'<head><meta http-equiv="Content-Security-Policy" content="{policy}">{config}'

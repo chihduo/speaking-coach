@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { library, maxLines, type PracticeScript } from './scripts'
+import { library, maxLines, type Original, type PracticeScript } from './scripts'
 import type { Phrase } from './takeArchive'
 import type { Scores, Settings, Summary } from './session'
 
@@ -72,12 +72,35 @@ function validAttempt(item: LastAttempt) {
   )
 }
 
+function validOriginal(data: Original | undefined, count: number): data is Original {
+  return (
+    !!data &&
+    typeof data.video === 'boolean' &&
+    Number.isFinite(data.duration) &&
+    data.duration > 0 &&
+    Array.isArray(data.ranges) &&
+    data.ranges.length === count &&
+    data.ranges.every(
+      (range, i) =>
+        Array.isArray(range) &&
+        range.length === 2 &&
+        range.every(Number.isFinite) &&
+        range[0] >= 0 &&
+        range[1] <= data.duration &&
+        range[1] > range[0] &&
+        range[1] - range[0] <= 45 &&
+        (!i || range[0] >= data.ranges[i - 1][1]),
+    )
+  )
+}
+
 function restoreSession(
   sessions: Session[],
   saved: {
     id: string
     index: number
     title?: string
+    original?: Original
     lines?: string[]
     history: [number, LastAttempt][]
   },
@@ -87,16 +110,22 @@ function restoreSession(
   if (
     !session &&
     typeof id === 'string' &&
-    id.startsWith('custom-') &&
+    (id.startsWith('custom-') || id.startsWith('original-')) &&
     typeof title === 'string' &&
     title.length > 0 &&
     title.length <= 80 &&
     Array.isArray(lines) &&
     lines.length > 0 &&
-    lines.length <= maxLines &&
+    (id.startsWith('original-') || lines.length <= maxLines) &&
     lines.every((line) => typeof line === 'string' && /[a-z0-9]/i.test(line) && line.length <= 240)
   ) {
-    session = newSession({ kind: 'custom', title, lines, sections: [] }, id)
+    if (id.startsWith('original-')) {
+      if (!validOriginal(saved.original, lines.length)) return
+      session = newSession(
+        { kind: 'original', original: saved.original, title, lines, sections: [] },
+        id,
+      )
+    } else session = newSession({ kind: 'custom', title, lines, sections: [] }, id)
     sessions.push(session)
   }
   if (!session) return
@@ -141,7 +170,9 @@ function save(state: PracticeState, settings: Settings) {
     speed === settings.speed &&
     takeVolume === 100 &&
     showWords &&
-    sessions.every((s) => s.script.kind !== 'custom' && !s.index && !s.history.size)
+    sessions.every(
+      (s) => !s.script.original && s.script.kind !== 'custom' && !s.index && !s.history.size,
+    )
   ) {
     localStorage.removeItem(storageKey)
     return
@@ -152,7 +183,9 @@ function save(state: PracticeState, settings: Settings) {
     index,
     // If a retry exceeded quota the previous durable recording is still in IndexedDB.
     history: Array.from(history, ([i, last]) => [i, takes.get(i)?.temporary?.previous ?? last]),
-    ...(script.kind === 'custom' ? { title: script.title, lines: script.lines } : {}),
+    ...(script.kind === 'custom' || script.original
+      ? { title: script.title, lines: script.lines, original: script.original }
+      : {}),
   }))
   localStorage.setItem(
     storageKey,

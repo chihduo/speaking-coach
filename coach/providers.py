@@ -10,6 +10,7 @@ import numpy as np
 
 from .analysis import Cue, LocalCoach, Praat, Profile, Summary
 from .models import DIRECTORY, ROOT, check_models
+from .original import TimedWord, Whisper
 from .pronunciation import Pronunciada, Review, Span
 
 
@@ -38,6 +39,10 @@ class Pronunciation(Protocol):
     def align(self, samples: np.ndarray, rate: int, text: str) -> list[Span | None]: ...
 
     def assess(self, samples: np.ndarray, rate: int, text: str) -> Review: ...
+
+
+class Transcription(Protocol):
+    def transcribe(self, samples: np.ndarray) -> list[TimedWord]: ...
 
 
 class Coach(Protocol):
@@ -86,6 +91,7 @@ LOCAL = {
     "voice": {"kokoro-onnx": KokoroVoice},
     "acoustics": {"praat": Praat},
     "coach": {"rules": LocalCoach},
+    "transcription": {"whisper": Whisper, "off": lambda: None},
     "pronunciation": {"pronunciada": Pronunciada, "off": lambda: None},
 }
 
@@ -99,6 +105,7 @@ class Providers:
     speed: float
     pronunciation: Pronunciation | None = None
     pronunciation_unavailable: bool = False
+    transcription: Transcription | None = None
 
 
 def build_providers(config=None):
@@ -112,8 +119,6 @@ def build_providers(config=None):
     practice = config["practice"]
     if config["cloud"]["enabled"] or practice["save_recordings"]:
         raise ValueError("Only local, in-memory practice is supported.")
-    if selection["transcription"] != "off":
-        raise ValueError("Transcription is not installed.")
     if any(selection[key] not in choices for key, choices in LOCAL.items()):
         raise ValueError("Unknown provider. Check config/local.toml.")
     instances = {}

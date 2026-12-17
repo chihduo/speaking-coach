@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import {
   AudioLines,
+  FileAudio2,
   Check,
   ChevronDown,
   FileText,
@@ -13,7 +14,12 @@ import {
 import type { Section } from './scripts'
 import type { Practice } from './usePractice'
 
-const icons = { lecture: GraduationCap, paper: Presentation, custom: FileText }
+const icons = {
+  lecture: GraduationCap,
+  paper: Presentation,
+  custom: FileText,
+  original: FileAudio2,
+}
 
 function label(section: Section) {
   return section.role ? section.role + ' · ' + section.title : section.title
@@ -126,7 +132,7 @@ export function ScriptPanel({
       <ol
         ref={list}
         aria-label={p.script.title}
-        className={p.script.kind === 'custom' ? undefined : 'builtIn'}
+        className={p.script.kind === 'custom' || p.source ? undefined : 'builtIn'}
       >
         {p.lines.map((text, i) => {
           const section = p.script.sections.find((part) => part.start === i)

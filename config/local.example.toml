@@ -7,7 +7,7 @@ save_recordings = false
 [providers]
 voice = "kokoro-onnx"
 acoustics = "praat"
-transcription = "off"  # Planned for milestone 3
+transcription = "whisper"  # Set to "off" to disable original audio imports
 pronunciation = "pronunciada"  # Set to "off" for pitch and timing only
 coach = "rules"
 

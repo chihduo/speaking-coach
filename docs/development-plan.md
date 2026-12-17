@@ -101,7 +101,7 @@ navigation, progress, and automatic preparation of the next reference.
 Use local Pronunciada to align the script to both clips for US English.
 Rank eligible words by estimated grade and suggest at most one word.
 Let the learner choose another word, hear both versions, try an articulation
-cue and compare the next grade. Transcription remains optional future work.
+cue and compare the next grade. Imported audio uses a reviewed Whisper transcript.
 
 - Compare timing estimates against a small set of manually marked recordings
   from different speakers. Validate the initial 6.8 cutoff on fresh recordings.
@@ -122,5 +122,19 @@ pronunciation assessment. First exercise the integration with a test double.
 - Only evaluate a real paid service after the user opts in. Compare its
   usefulness, latency, and cost per session against the local baseline.
 
-Keep practice history on the learner’s device. Defer accounts, cross-device
-sync and video import.
+### 5. Shadow an original recording
+
+Let the learner import local speech or video, optionally with a separate
+picture. Send mono audio to local Whisper in chunks of at most 29 seconds.
+Split on sentence endings, substantial pauses and practical length limits.
+Let the learner review the wording, preview cuts, adjust times and split or
+merge lines before practicing.
+
+- Use the original speaker for pitch and timing, preserving pitch at different
+  playback speeds. Align words again after changes to speed or transcript.
+- Drive a muted video from the audio playback position, including seeks and
+  word clips. During recording, use the microphone clock for a silent visual cue.
+- Keep source media in browser storage. Verify that clearing history preserves
+  the source and removing an import deletes its media and takes together.
+
+Defer accounts and cross-device sync.

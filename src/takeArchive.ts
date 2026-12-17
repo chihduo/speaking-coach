@@ -1,4 +1,5 @@
 import { guidance, rhythm, type Advice, type RhythmRow } from './assessment'
+import type { Media } from './scripts'
 import type { LastAttempt } from './practiceStorage'
 import type { Clip, Take } from './session'
 import type { SoundProfile } from './useSoundProfile'
@@ -162,11 +163,26 @@ export async function readTake(phrase: Phrase): Promise<Take> {
   }
 }
 
-export function eraseTakes(id?: string) {
+// A source uses a string key. History uses [id, sentence], so restarting
+// practice deletes the takes and keeps the source in the same database.
+export function saveMedia(id: string, media: Media) {
+  return write((_, clips) => {
+    clips.put(media, id)
+  })
+}
+
+export async function readMedia(id: string) {
+  const media = await read<Media | undefined>(audio, (store) => store.get(id))
+  if (!media?.audio) throw new Error('Original media is missing. Please import the file again.')
+  return media
+}
+
+export function eraseTakes(id?: string, removeMedia = false) {
   return write((info, clips) => {
     for (const store of [info, clips]) {
       if (id === undefined) store.clear()
       else store.delete(scriptRange(id))
     }
+    if (id && removeMedia) clips.delete(id)
   })
 }

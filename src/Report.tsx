@@ -213,7 +213,10 @@ function RhythmPanel({ rows, p }: { rows: RhythmRow[]; p: Practice }) {
       </summary>
       {!rows.length ? (
         <p className="reportAside">
-          No matching word timings for this take. Try the full sentence with a US voice.
+          No matching word timings for this take.{' '}
+          {p.source
+            ? 'Check the transcript and sentence times.'
+            : 'Try the full sentence with a US voice.'}
         </p>
       ) : (
         <>

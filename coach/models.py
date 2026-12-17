@@ -26,6 +26,19 @@ WORD_URL = (
 WORD_SHA256 = "17156f4e9342140d795fc24f65637a51109a0c5f4958771801f5fbfa4dc042d5"
 
 
+WHISPER_DIR = DIRECTORY / "whisper-small.en"
+WHISPER_URL = (
+    "https://huggingface.co/Systran/faster-whisper-small.en/resolve/"
+    "d1d751a5f8271d482d14ca55d9e2deeebbae577f"
+)
+WHISPER_HASHES = {
+    "config.json": "666a9605530ac1f61fa8177f3702b4dacec9966749e42610839fcc32661d5fae",
+    "tokenizer.json": "929c5252409436dce1b38a75d1abbcb5e132d170d8e324e4e04ed915fa2d22df",
+    "vocabulary.txt": "ff77588746d3a2595d32ab5b69ffd7b95ce2441ac57533cb66fc3eb575a115cf",
+    "model.bin": "62b2a45b05ee59acb4a5341b33ee35e041395d378d418a18acfe4c9e768ee37a",
+}
+
+
 def verified(path: Path, digest: str):
     if not path.is_file():
         return False
@@ -48,6 +61,11 @@ if __name__ == "__main__":
         for name, digest in HASHES.items()
     ]
     assets.append((WORD_MODEL, WORD_URL, WORD_SHA256))
+    WHISPER_DIR.mkdir(exist_ok=True)
+    assets.extend(
+        (WHISPER_DIR / name, f"{WHISPER_URL}/{name}", digest)
+        for name, digest in WHISPER_HASHES.items()
+    )
     for path, url, digest in assets:
         name = path.name
         if not verified(path, digest):

@@ -1,5 +1,14 @@
+import { pcm64 } from './audio'
+import type { Media, Original } from './scripts'
+
 export type Voice = { id: string; name: string; locale: string }
-export type Settings = { voices: Voice[]; voice: string; speed: number; pronunciation?: boolean }
+export type Settings = {
+  voices: Voice[]
+  voice: string
+  speed: number
+  pronunciation?: boolean
+  transcription?: boolean
+}
 export type Summary = { duration: number; pause: number; spread: number; ending: number | null }
 export type Profile = { start: number; summary: Summary; points: [number, number][] }
 export type WordSpan = {
@@ -117,19 +126,26 @@ export class References {
     private script: string[],
     private voice: string,
     private speed: number,
+    private original?: { metadata: Original; load: () => Promise<Media> },
   ) {}
+  private async request(index: number) {
+    const body = { text: this.script[index], voice: this.voice, speed: this.speed }
+    type Response = Omit<Clip, 'buffer'> & { audio: string }
+    const signal = this.abort.signal
+    if (!this.original) return api<Response>('reference', body, signal)
+    const { audio } = await this.original.load()
+    const [start, end] = this.original.metadata.ranges[index]
+    const segment = audio.slice(Math.round(start * 16000) * 2, Math.round(end * 16000) * 2)
+    signal.throwIfAborted()
+    const pcm = pcm64(new Uint8Array(await segment.arrayBuffer()))
+    return api<Response>('original', { ...body, pcm }, signal)
+  }
   get(index: number): Promise<Clip> {
     const existing = this.clips.get(index)
     if (existing) return existing
-    const result = api<Omit<Clip, 'buffer'> & { audio: string }>(
-      'reference',
-      {
-        text: this.script[index],
-        voice: this.voice,
-        speed: this.speed,
-      },
-      this.abort.signal,
-    )
+    // A long recording needs only a few decoded sentences in memory.
+    if (this.original && this.clips.size >= 6) this.clips.delete(this.clips.keys().next().value!)
+    const result = this.request(index)
       .then(async ({ profile, audio, words }) => {
         // Decode once so the full timeline is available before the first user gesture.
         const bytes = Uint8Array.from(atob(audio), (x) => x.charCodeAt(0))

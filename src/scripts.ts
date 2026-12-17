@@ -1,7 +1,15 @@
 // Only the spoken lines go to the voice and pronunciation providers.
 export type Section = { title: string; start: number; role?: 'Host' | 'Presenter' }
+export type Original = {
+  duration: number
+  video: boolean
+  ranges: [number, number][]
+}
+export type Media = { audio: Blob; video?: Blob; wordTimes: [number, number][] }
+
 export type PracticeScript = {
-  kind: 'lecture' | 'paper' | 'custom'
+  kind: 'lecture' | 'paper' | 'custom' | 'original'
+  original?: Original
   title: string
   lines: string[]
   sections: Section[]

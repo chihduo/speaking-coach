@@ -1,7 +1,39 @@
 # Speaking Coach
 
-A personal English shadowing studio. Paste a script, listen to one sentence,
-record yourself, and try a specific change in the next take.
+A personal English shadowing studio. Import a recording or paste a script,
+listen to one sentence, record yourself and try a specific change in the next take.
+
+## Practice with original audio
+
+1. Choose **Original audio** next to **New script**. Pick an English audio or
+   video file you have permission to use. Chrome can read common WAV, MP3,
+   M4A, MP4 and WebM files, depending on their codecs. The source limit is
+   512 MB and one hour. Short clips with one clear speaker work best.
+2. If the picture is in a separate file, choose **Attach separate video**.
+   Use a video with the same starting point as the audio. A video with its
+   own speech track needs only the first file.
+3. Select **Transcribe**. Local Whisper finds the words and times. The app
+   uses punctuation, pauses and length to divide them into practice lines.
+   Preview the results, correct text and adjust the start and end in seconds.
+   **Split** uses the nearest space to the cursor and the corresponding
+   Whisper word times when available. After changes to the word count the cut
+   is approximate. **Merge next** joins fragments. Check all lines before
+   starting, especially names, numbers, fast speech and overlapping speakers.
+4. Select **Start practice**. **Listen** plays the original speaker.
+   Changing speed keeps the pitch and recomputes the reference timings.
+   The muted picture follows the selected line, seeks, word comparisons and
+   endings. **Record** plays the picture silently as a visual cue. When
+   replaying your take, the picture follows the duration of your recording.
+5. Pitch and rhythm use the imported speaker. Pronunciation and expected IPA
+   use the US English model and the reviewed text. Differences in accent or a
+   transcription error can affect the scores. Check a flagged word by ear.
+6. **Edit** reopens the transcript. Changes to words or times clear that
+   import’s practice history. Renaming preserves it. **Clear history** keeps
+   the source, while **Edit** → **Remove import** deletes the browser copy,
+   transcript and associated practice data.
+
+The source picker takes files from your device. For online material, use a
+permitted local copy. The separate take upload still represents your voice.
 
 ## Practice
 
@@ -28,7 +60,7 @@ record yourself, and try a specific change in the next take.
    Use **My volume** to boost your recorded voice from 100% to 400% while
    listening. The setting applies to all comparisons, including saved takes
    and individual words. Loud peaks are softened at boosted levels. Select
-   **100%** for the original level. The AI audio, recordings and scores stay
+   **100%** for the original level. The reference, recordings and scores stay
    unchanged.
 3. **Play both** plays the reference followed by your take. **Play together**
    aligns the first speech sounds and plays both at their original speeds.
@@ -36,7 +68,7 @@ record yourself, and try a specific change in the next take.
    the last second of each clip. Expand **Timing and pitch details** for the
    numbers. **Retry** compares your delivery with the same reference again.
    The script list marks completed sentences.
-4. For US voices (Bella, Michael and Heart), look for **Pronunciation** under
+4. For original audio or a US voice, look for **Pronunciation** under
    the recording controls. In **Passage IPA**, tap the **Expected** or
    **Detected** transcription of any word to hear the reference followed by
    your take. You can also select an underlined word or use the word menu
@@ -55,7 +87,7 @@ record yourself, and try a specific change in the next take.
 
 Reopen the same site in the same browser profile and select a practiced
 sentence. **Replay** plays your latest recording. **Play together** uses
-the exact AI audio you heard when you practiced. The pitch chart, word
+the exact reference you heard when you practiced. The pitch chart, word
 timings, IPA comparisons and practice report return with the take. If the
 voice or speed changed, choose **Review saved take** to switch back.
 
@@ -82,13 +114,13 @@ practice from that browser profile.
   counts by script and see recurring patterns across the library. Turning it
   off deletes saved sound counts. Older combined counts have no script IDs
   and remain in the overall profile when you clear a single script.
-- **Clear session** removes all custom scripts, recordings, saved practice
+- **Clear session** removes all imports, custom scripts, recordings, saved practice
   history and sound counts for this app and restores the defaults. Both
   built-in scripts remain available.
 
 ### Practice report
 
-With a US voice, the report shows Pronunciada’s overall grade, accuracy,
+With original audio or a US voice, the report shows Pronunciada’s overall grade, accuracy,
 fluency and prosody out of ten. Completeness estimates the percentage of the
 script that was heard. Each grade comes from the model directly. The overall
 grade can differ from the average of the other measures. Changes compare
@@ -145,8 +177,9 @@ appear side by side in sequence and stack when both voices play together.
 ## Run locally
 
 Tested with Python 3.12, Node 22.23, npm 12, and Chrome on Linux. A CPU is
-sufficient. Initial setup needs internet access for packages and about 406 MB
-of model files. The first pronunciation run prepares another 52 MB locally.
+sufficient. Install FFmpeg for speed changes and the browser tests.
+Initial setup needs internet access for packages and about 892 MB
+of model files, including the 486 MB English Whisper model. The first pronunciation run prepares another 52 MB locally.
 No cloud account or API key is needed.
 
 ```sh
@@ -165,8 +198,14 @@ on another computer, see [Tailscale access](docs/private-access.md).
 ### Audio and privacy
 
 Anyone with access to this browser profile can replay saved takes. Use
-**Clear session** after practicing on a shared device. The browser requests
-synthesis for the current and upcoming sentences as needed. After each take
+**Clear session** after practicing on a shared device. For text scripts,
+the browser requests synthesis for the current and upcoming sentences.
+For imports it decodes speech locally, sends short mono audio chunks to
+Whisper on the host and sends individual lines of PCM and corrected text
+for pitch and alignment. The picture stays in the browser. IndexedDB holds
+the imported audio and optional video. The transcript and sentence ranges
+are saved alongside the script library. Long recordings can take substantial
+memory and storage. After each take
 it sends a mono recording and, with pronunciation
 enabled, the selected sentence, voice and speed. The browser retains the
 preceding word grades to show changes.
@@ -176,7 +215,7 @@ On a remote connection, the host and the device running the browser are separate
 computers. Uploading a file leaves the original on your device and saves a
 playable copy in the browser with your take.
 
-Kokoro generates the reference. Praat estimates pitch on voiced sounds. The
+Kokoro reads text scripts. Praat estimates pitch on voiced sounds. The
 graph shows changes relative to each speaker's median pitch and scales the
 horizontal axis to fit each clip. Use the duration readout to compare real
 seconds. Gaps indicate no reliable pitch. The cue compares pitch range,
@@ -235,6 +274,7 @@ with the old default, set `pronunciation = "pronunciada"` to enable word feedbac
 - [Development plan](docs/development-plan.md) describes the milestones and acceptance checks.
 - [Provider options](docs/provider-options.md) covers the local tools, alternatives and integration boundaries.
 - [Local settings](config/local.example.toml) are active by default. Copy to `config/local.toml` for private overrides. The host rejects cloud providers and server-side recording storage.
+- [Whisper small.en](https://huggingface.co/Systran/faster-whisper-small.en/tree/d1d751a5f8271d482d14ca55d9e2deeebbae577f) runs on the CPU with faster-whisper. Set `transcription = "whisper"` under `[providers]` when upgrading an old private configuration. Setting it to `"off"` disables new imports and keeps saved recordings playable.
 - [Model setup](coach/models.py) pins the [Kokoro v1.0 model and voices](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0) and [Pronunciada Q4 model](https://huggingface.co/kimitonatsu/pronunciada/tree/5859863ba5b627e5690c5ac707be723af2ea2f7f/zipa-small-crctc-500k) by SHA-256. Run the setup command again to repair an invalid download. [Kokoro weights](https://huggingface.co/hexgrad/Kokoro-82M) use Apache 2.0. Runtime components include kokoro-onnx (MIT), phonemizer (GPLv3), eSpeak NG and Praat through Parselmouth (GPLv3). Review the individual components before redistributing a bundle.
 
 ### Verification
@@ -246,7 +286,7 @@ npm test
 ```
 
 The Python tests use synthetic signals and a test voice. The browser tests
-need the local models, the default pronunciation setting and Chrome. They run
+need the local models, default providers, FFmpeg and Chrome. They run
 their own server on loopback port 8766 and feed generated audio into a
 simulated microphone.
 

@@ -7,6 +7,7 @@ import ipaddress
 import logging
 import os
 import secrets
+import subprocess
 import wave
 from contextlib import asynccontextmanager
 
@@ -21,8 +22,11 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .analysis import BadTake, Summary
 from .desktop import portable_html
 from .models import ROOT
+from .original import change_speed
 from .pronunciation import Review
 from .providers import Providers, build_providers
+
+ORIGINAL = "original"
 
 
 class Sentence(BaseModel):
@@ -38,8 +42,22 @@ class Sentence(BaseModel):
         return " ".join(value.split())
 
 
-class Attempt(BaseModel):
+class Audio(BaseModel):
     pcm: str = Field(min_length=1, max_length=1_920_000)
+
+    def samples(self):
+        try:
+            raw = base64.b64decode(self.pcm, validate=True)
+            return np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768
+        except (binascii.Error, ValueError):
+            raise HTTPException(422, "Invalid audio. Try another recording.") from None
+
+
+class Original(Audio, Sentence):
+    voice: str = Field(default=ORIGINAL, pattern="^original$")
+
+
+class Attempt(Audio):
     reference: Summary
     previous: Summary | None = None
     sentence: Sentence | None = None
@@ -66,7 +84,8 @@ def create_app(providers: Providers | None = None):
     # Only a client downloaded from this running instance can call the API
     # from a local file. Ordinary web requests remain same-origin.
     desktop_key = secrets.token_urlsafe(32)
-    paths = {"/api/settings", "/api/reference", "/api/take"}
+    audio_paths = {"/api/take", "/api/transcribe", "/api/original"}
+    paths = {"/api/settings", "/api/reference", *audio_paths}
 
     @app.get("/microphone.html")
     def download(request: Request):
@@ -112,7 +131,7 @@ def create_app(providers: Providers | None = None):
             ):
                 return JSONResponse({"detail": "Use a JSON request."}, status_code=415)
             length = request.headers.get("content-length", "")
-            limit = 2_000_000 if request.url.path == "/api/take" else 4096
+            limit = 2_000_000 if request.url.path in audio_paths else 4096
             if not length.isdecimal() or len(length) > 9 or int(length) > limit:
                 return JSONResponse(
                     {"detail": "Try a shorter clip or sentence."}, status_code=413
@@ -127,7 +146,7 @@ def create_app(providers: Providers | None = None):
                 "X-Content-Type-Options": "nosniff",
                 "Permissions-Policy": "microphone=(self), camera=(), geolocation=()",
                 "Content-Security-Policy": "default-src 'self'; object-src 'none'; frame-ancestors 'none'; "
-                "base-uri 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:",
+                "base-uri 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:",
             }
         )
         return response
@@ -145,11 +164,36 @@ def create_app(providers: Providers | None = None):
         return {
             "voices": services.voice.voices,
             "voice": services.default_voice,
+            "transcription": services.transcription is not None,
             "speed": services.speed,
             "pronunciation": bool(
                 services.pronunciation or services.pronunciation_unavailable
             ),
         }
+
+    @app.post("/api/transcribe")
+    def transcribe(audio: Audio):
+        provider = app.state.providers.transcription
+        if provider is None:
+            raise HTTPException(503, "Whisper is disabled on this host.")
+        samples = audio.samples()
+        if len(samples) < 3200 or np.max(np.abs(samples)) < 0.002:
+            return {"words": []}
+        try:
+            return {"words": provider.transcribe(samples)}
+        except Exception:  # noqa: BLE001 - provider errors can contain private content
+            raise HTTPException(
+                503,
+                "Whisper couldn’t transcribe this clip. Check the local model installation.",
+            ) from None
+
+    @app.post("/api/original")
+    def original(source: Original):
+        try:
+            samples = change_speed(source.samples(), source.speed)
+        except (OSError, subprocess.SubprocessError):
+            raise HTTPException(503, "Speed adjustment needs FFmpeg. Try 1×.") from None
+        return describe_reference(samples, 16000, source.text, "en-US")
 
     @app.post("/api/reference")
     def reference(sentence: Sentence):
@@ -159,17 +203,27 @@ def create_app(providers: Providers | None = None):
             raise HTTPException(422, "Select an available voice.")
         try:
             samples, rate = services.voice.render(sentence.text, voice, sentence.speed)
-            profile = services.acoustics.analyze(samples, rate)
+            return describe_reference(samples, rate, sentence.text, voice.locale)
         except ValueError:
             raise HTTPException(
                 422,
                 "Couldn’t generate a clear example. Try a longer English phrase or another voice.",
             ) from None
+
+    def describe_reference(samples, rate, text, locale):
+        services = app.state.providers
+        try:
+            profile = services.acoustics.analyze(samples, rate)
+        except BadTake:
+            raise HTTPException(
+                422,
+                "No clear pitch in this sentence. Check the timing or choose another line.",
+            ) from None
         response = {"audio": wav_data(samples, rate), "profile": profile}
         provider = services.pronunciation
-        if provider and voice.locale in provider.locales:
+        if provider and locale in provider.locales:
             try:
-                response["words"] = provider.align(samples, rate, sentence.text)
+                response["words"] = provider.align(samples, rate, text)
             except Exception:  # noqa: BLE001 - optional provider failures must preserve pitch
                 # Never write text, samples or provider exception details to logs.
                 logging.getLogger(__name__).warning(
@@ -180,13 +234,7 @@ def create_app(providers: Providers | None = None):
     @app.post("/api/take")
     def assess(attempt: Attempt):
         services = app.state.providers
-        try:
-            raw = base64.b64decode(attempt.pcm, validate=True)
-            samples = np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768
-        except (binascii.Error, ValueError):
-            raise HTTPException(
-                422, "Invalid audio. Please record another take."
-            ) from None
+        samples = attempt.samples()
         try:
             profile = services.acoustics.analyze(samples, 16000)
         except BadTake as issue:
@@ -199,12 +247,17 @@ def create_app(providers: Providers | None = None):
         if sentence and services.pronunciation_unavailable:
             response["pronunciation"] = Review("unavailable")
         elif sentence and provider:
-            voice = next(
-                (v for v in services.voice.voices if v.id == sentence.voice), None
+            locale = (
+                "en-US"
+                if sentence.voice == ORIGINAL
+                else next(
+                    (v.locale for v in services.voice.voices if v.id == sentence.voice),
+                    None,
+                )
             )
-            if not voice:
+            if not locale:
                 raise HTTPException(422, "Select an available voice.")
-            if voice.locale not in provider.locales:
+            if locale not in provider.locales:
                 response["pronunciation"] = Review("unsupported")
             else:
                 try:

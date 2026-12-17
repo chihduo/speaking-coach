@@ -170,6 +170,11 @@ export function Dialog(props: DialogProps) {
               word you want to practice.
             </p>
             <p>
+              Use <b>Original audio</b> to import speech from a recording or video. Preview the
+              transcript and adjust any words or times before starting. The picture plays silently
+              while you listen and record. <b>Edit</b> reopens the transcript.
+            </p>
+            <p>
               <b>2. Repeat.</b> Press Record, speak the line, then press Stop. If you see Upload,
               choose an audio file or open the downloadable microphone version. Each take can be up
               to 45 seconds. Press <b>Replay</b> beside <b>Retry</b> to hear your latest recording
@@ -229,9 +234,9 @@ export function Dialog(props: DialogProps) {
             </p>
             <p className="notice">
               Audio and text go to the computer hosting this app for local processing. No paid
-              services are used. This browser keeps your latest recording, the matching AI audio and
-              the report for each sentence. Recording again replaces that audio and report and keeps
-              earlier scores. Use <b>Clear history</b> to remove a script’s practice data.
+              services are used. This browser keeps your latest recording, the matching reference
+              and the report for each sentence. Recording again replaces that audio and report and
+              keeps earlier scores. Use <b>Clear history</b> to remove a script’s practice data.
             </p>
           </>
         ) : panel === 'keys' ? (
@@ -261,7 +266,7 @@ export function Dialog(props: DialogProps) {
                   leaves the other scripts unchanged.
                 </>
               ) : panel === 'clear' ? (
-                'This removes all custom scripts, saved practice history, recordings, reports and pronunciation counts from this browser and restores the default voice and speed.'
+                'This removes all imported media, custom scripts, saved practice history, recordings, reports and pronunciation counts from this browser and restores the default voice and speed.'
               ) : (
                 'This changes the reference across all scripts. You can review saved takes at their original voice and speed until you record those sentences again.'
               )}
