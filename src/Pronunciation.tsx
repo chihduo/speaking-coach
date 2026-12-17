@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { ChevronDown, Play, Square } from 'lucide-react'
 import { differs, hasUnsureSound, type ScoredWord, type Sound } from './session'
 import type { Practice } from './usePractice'
@@ -24,6 +25,20 @@ export function PracticeSentence({ p }: { p: Practice }) {
   )
     return line
 
+  function visitWord(index: number) {
+    // Let the IPA list select and reveal this occurrence before positioning the page.
+    // A click on the already selected word should bring it back into view too.
+    flushSync(() => p.chooseWord(index))
+    const ipa = document.querySelector<HTMLButtonElement>('.passageWord[aria-current]')
+    if (!ipa) return
+    ipa.focus({ preventScroll: true })
+    const { top, bottom } = ipa.getBoundingClientRect()
+    ipa.scrollIntoView({
+      block: top < 0 || bottom > window.innerHeight ? 'center' : 'nearest',
+      inline: 'nearest',
+    })
+  }
+
   return (
     <>
       {pieces.map((piece, i) => {
@@ -40,7 +55,7 @@ export function PracticeSentence({ p }: { p: Practice }) {
             aria-description={unsure ? unsureLabel : undefined}
             title={unsure ? unsureLabel : undefined}
             aria-pressed={index === p.wordIndex}
-            onClick={() => p.chooseWord(index)}
+            onClick={() => visitWord(index)}
           >
             {piece}
             {unsure && <UnsureMark />}

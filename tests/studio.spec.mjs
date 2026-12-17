@@ -769,6 +769,50 @@ test('passage IPA compares the chosen occurrence across recorded sentences', asy
   await expect(passage).toHaveCount(0)
 })
 
+test('practice words jump to the matching occurrence in Passage IPA, even when already selected', async ({
+  page,
+  request,
+}) => {
+  const line =
+    'I think we should take a short walk around the park before dinner, and then I think we can talk about it.'
+  await page.setViewportSize({ width: 360, height: 640 })
+  await observePlayback(page)
+  await page.goto('/')
+  await button(page, 'New script').click()
+  await page.getByLabel('Practice text').fill('A short conversation.\n' + line)
+  await button(page, 'Start practice').click()
+  await button(page, 'Next sentence').click()
+  await expect(button(page, 'Listen')).toBeEnabled()
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'line.wav',
+    mimeType: 'audio/wav',
+    buffer: await example(request, line),
+  })
+  await expect(page.locator('.pitchOverview')).toBeVisible()
+  const passage = page.getByRole('region', { name: 'Passage IPA' })
+  const list = passage.locator('.passageList')
+  const selected = button(page, 'Compare think, sentence 2, word 17')
+  const word = button(page, 'Practice think, word 17')
+  for (const repeat of [false, true]) {
+    await list.evaluate((box) => (box.scrollTop = 0))
+    await word.scrollIntoViewIfNeeded()
+    await expect(selected).not.toBeInViewport()
+    if (repeat) await word.press('Enter')
+    else await word.click()
+    await expect(selected).toHaveAttribute('aria-current', 'true')
+    await expect(selected).toBeInViewport({ ratio: 0.99 })
+    await expect(selected).toBeFocused()
+    await expect(page.getByLabel('Word to practice')).toHaveValue('16')
+  }
+  await button(page, 'Practice think, word 2').click()
+  const first = button(page, 'Compare think, sentence 2, word 2')
+  await expect(first).toHaveAttribute('aria-current', 'true')
+  await expect(first).toBeInViewport({ ratio: 0.99 })
+  expect(await page.evaluate(() => window.starts)).toEqual([])
+  await first.click()
+  await expect.poll(() => page.evaluate(() => window.starts.length)).toBe(2)
+})
+
 test('long Passage IPA lines keep the clicked word under the pointer during comparisons', async ({
   page,
   request,

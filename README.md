@@ -97,12 +97,12 @@ permitted local copy. The host keeps no media cache.
    numbers. **Retry** compares your delivery with the same reference again.
    The script list marks completed sentences.
 4. For original audio or a US voice, look for **Pronunciation** under
-   the recording controls. In **Passage IPA**, tap the **Expected** or
-   **Detected** transcription of any word to hear the reference followed by
-   your take. You can also select an underlined word or use the word menu
-   and press **Compare word**. Tap an individual sound in the word details
-   for a practice tip. Use **Retry** to record the sentence again and compare
-   grades.
+   the recording controls. Tap an underlined word in the practice sentence
+   to jump to its entry in **Passage IPA**. Tap the **Expected** or **Detected**
+   transcription to hear the reference word followed by your take. You can
+   also use the word menu and press **Compare word**. Tap a sound in the word
+   details for a practice tip. Use **Retry** to record the sentence again and
+   compare grades.
 5. Open **Report** below Replay to choose a practice target. Play the example
    and try the suggested exercise. **Rhythm & stress**, **Profile** and
    **Pitch chart** jump to the corresponding panels.

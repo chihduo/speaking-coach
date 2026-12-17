@@ -208,9 +208,9 @@ export function Dialog(props: DialogProps) {
             </p>
             <p>
               <b>4. Practice a word.</b> With a US voice, <b>Passage IPA</b> shows the sounds of
-              each sentence you’ve recorded in this script. Tap either IPA row for a word to go to
-              that sentence and hear the reference, then your voice. Tap a sound in the word details
-              for a practice tip.
+              each sentence you’ve recorded in this script. Tap an underlined word in the practice
+              sentence to jump to its IPA. Tap either IPA row to hear the reference word, then your
+              voice. Tap a sound in the word details for a practice tip.
             </p>
             <p>
               <b>Expected</b> shows the US English target. <b>Detected</b> estimates which sound
