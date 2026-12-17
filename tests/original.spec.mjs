@@ -314,4 +314,11 @@ test('YouTube imports one ID with timed English captions and opens an existing l
   await expect(page.locator('.sentence')).toContainText('Sentence 2 of 2')
   expect(whisper).toBe(0)
   expect(sent).toEqual([{ id: video }])
+
+  await button(page, 'Edit').click()
+  await button(page, 'Remove import').click()
+  await button(page, 'Remove').click()
+  await expect(page.getByLabel('AI voice')).toBeVisible()
+  await expect(button(page, 'My podcast')).toHaveCount(0)
+  expect(await page.pageErrors()).toEqual([])
 })

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import {
   AudioLines,
   FileAudio2,
@@ -46,7 +46,8 @@ export function ScriptPanel({
 }) {
   const scripts = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLOListElement>(null)
-  useEffect(() => {
+  // Retire the old resize observer before the browser measures a shorter list.
+  useLayoutEffect(() => {
     const choices = scripts.current!
     const sentences = list.current!
     const reveal = () => {
