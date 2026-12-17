@@ -257,14 +257,24 @@ def load(video: Video):
                     ).encode()
                     # Check the total length before relaying the first block.
                     # Validate every range so a truncated track cannot be saved.
+                    url = track["url"]
+                    redirects = 0
                     offset = 0
                     total = None
                     while total is None or offset < total:
                         end = min(offset + 4 * 1024 * 1024, total or MAX_BYTES) - 1
                         headers["Range"] = f"bytes={offset}-{end}"
-                        async with client.stream(
-                            "GET", track["url"], headers=headers
-                        ) as res:
+                        async with client.stream("GET", url, headers=headers) as res:
+                            # YouTube can move a long transfer to another media host.
+                            # Validate each hop and repeat only the outstanding range.
+                            if res.is_redirect:
+                                if redirects >= 3 or res.next_request is None:
+                                    return
+                                url = str(res.next_request.url)
+                                if not trusted(url, "googlevideo.com"):
+                                    return
+                                redirects += 1
+                                continue
                             res.raise_for_status()
                             size = int(res.headers.get("content-length", 0))
                             if res.status_code == 200 and offset == 0:

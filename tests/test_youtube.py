@@ -131,7 +131,18 @@ def test_youtube_prefers_720p_and_falls_back_within_the_total_size_limit():
     assert select(hd, combined, dict(low, acodec="mp4a")) == [("video", combined)]
 
 
-def test_stream_response_contains_media_and_caption_data_only(monkeypatch):
+@pytest.mark.parametrize(
+    "redirect, expected_requests, complete",
+    [
+        ("https://other.googlevideo.com/moved", 3, True),
+        ("https://googlevideo.com.example.org/moved", 2, False),
+        ("http://other.googlevideo.com/moved", 2, False),
+        ("https://media.googlevideo.com/loop", 5, False),
+    ],
+)
+def test_stream_follows_only_bounded_media_redirects(
+    monkeypatch, redirect, expected_requests, complete
+):
     url = "https://media.googlevideo.com/path?private_token=omitted"
     info = {
         "title": "Test",
@@ -152,10 +163,20 @@ def test_stream_response_contains_media_and_caption_data_only(monkeypatch):
     monkeypatch.setattr(youtube, "metadata", lambda _: info)
     original = httpx.AsyncClient
 
+    requests = []
+
     def get(request):
-        assert request.headers["range"].startswith("bytes=0-")
+        requests.append(str(request.url))
+        if len(requests) == 1:
+            assert request.headers["range"].startswith("bytes=0-")
+            return httpx.Response(
+                206, content=b"ab", headers={"content-range": "bytes 0-1/5"}
+            )
+        assert request.headers["range"] == "bytes=2-4"
+        if request.url.path != "/moved":
+            return httpx.Response(302, headers={"location": redirect})
         return httpx.Response(
-            206, content=b"abcde", headers={"content-range": "bytes 0-4/5"}
+            206, content=b"cde", headers={"content-range": "bytes 2-4/5"}
         )
 
     monkeypatch.setattr(
@@ -169,5 +190,8 @@ def test_stream_response_contains_media_and_caption_data_only(monkeypatch):
         return b"".join([block async for block in response.body_iterator])
 
     body = asyncio.run(read())
-    assert b"abcde" in body and b"Whisper" in body and b"private_token" not in body
+    assert requests == [url, url] + [redirect] * (expected_requests - 2)
+    assert (b"abcde" in body) == complete
+    assert (b"Whisper" in body) == complete
+    assert b"private_token" not in body
     assert response.headers["x-media-bytes"] == "5"
