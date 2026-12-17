@@ -187,7 +187,12 @@ export function Dialog(props: DialogProps) {
             <p>
               <b>3. Compare.</b> The lines show how each voice rises and falls relative to its usual
               pitch in that clip. Both run from start to end, even if you speak at different speeds.
-              Gaps mean no reliable pitch was detected. With US voices, <b>Show words</b>
+              Gaps mean no reliable pitch was detected. <b>Pitch overview</b> shows the latest take
+              of each recorded line in script order. Select a point to open that part of the
+              detailed pitch chart. Press <b>Play</b> to hear the reference from there.
+            </p>
+            <p>
+              With US voices, <b>Show words</b>
               places the reference words above the curves and your aligned words below. Hover over a
               word to highlight both sections. Tap it to compare recordings or, before recording, to
               listen from that word. Scroll sideways on longer sentences.

@@ -171,6 +171,14 @@ practicing it. The model can miss a word that was spoken quickly.
 
 ### Playback controls
 
+**Pitch overview** below the quick links shows the latest recording of each
+sentence made with your current voice and speed, in script order. Each plot
+fits both voices from start to end. Teal shows the reference and orange shows
+your take, relative to each speaker’s usual pitch. Gaps mean the pitch could
+not be measured reliably. Choose **Show all** to expand long passages. Select
+a point to open **Pitch comparison** at that position and press **Play** to
+hear the reference from there.
+
 In **Pitch comparison**, **Show words** adds labels when US English timings
 are available. The teal bars above the curves mark the reference words.
 The orange bars below mark your words. Each row follows its own recording.

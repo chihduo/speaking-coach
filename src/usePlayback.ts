@@ -221,6 +221,13 @@ export function usePlayback(
     stop: () => select(mode),
     replay: (target: Playback) => start(target, 0),
     playFromReference: (from: number) => start('reference', from),
+    cueReference: (fraction: number) => {
+      if (busy || !reference) return
+      release()
+      const { start, summary } = reference.profile
+      const time = Math.min(reference.buffer.duration, start + fraction * summary.duration)
+      setState({ mode: 'reference', status: 'ready', time })
+    },
     toggle: () => (playing ? pause() : start(mode, time)),
   }
 }

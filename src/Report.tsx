@@ -26,7 +26,7 @@ const measures = [
   ['completeness', 'Completeness'],
 ] as const
 
-function visitPanel(id: string) {
+export function visitPanel(id: string) {
   const panel = document.getElementById(id)
   if (!panel) return
   if (panel instanceof HTMLDetailsElement) panel.open = true

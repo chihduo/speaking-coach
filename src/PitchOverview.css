@@ -1,0 +1,150 @@
+.pitchOverview {
+  margin-inline: var(--pad);
+  padding: 14px 0;
+  border-top: 1px solid var(--edge);
+}
+.pitchOverview header {
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 9px;
+}
+.pitchOverview strong {
+  letter-spacing: -0.016em;
+}
+.pitchOverview .legend {
+  width: auto;
+}
+.overviewLines {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 156px), 1fr));
+  gap: 6px;
+  max-height: 222px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #a5c5c1 transparent;
+}
+.overviewLines[data-expanded] {
+  max-height: none;
+}
+.overviewLines button {
+  min-width: 0;
+  display: block;
+  padding: 8px 9px;
+  border-radius: 9px;
+  background: #f7f9f9;
+  text-align: left;
+}
+.overviewLines button[aria-current] {
+  background: #f0f8f6;
+}
+.overviewLines button[aria-current]:not(:only-child) {
+  box-shadow: inset 0 0 0 1.5px #4eab9e;
+}
+.overviewLines button:hover,
+.overviewLines button:focus-visible {
+  box-shadow: inset 0 0 0 1px #8acabf;
+}
+.overviewLines button:focus-visible {
+  outline-offset: -3px;
+}
+.overviewPlot {
+  display: block;
+  position: relative;
+  cursor: crosshair;
+  height: 65px;
+}
+.overviewLines button:only-child .overviewPlot {
+  height: 88px;
+}
+.overviewPlot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.overviewPlot .curve {
+  stroke-width: 2.1;
+}
+.overviewPlot .curve.reference {
+  stroke-width: 2.7;
+}
+.pitchGuide {
+  stroke: #dce8e5;
+  vector-effect: non-scaling-stroke;
+}
+.pitchGuide.middle {
+  stroke: #bdceca;
+  stroke-dasharray: 3 4;
+}
+.overviewPlot::after,
+.overviewPlot i {
+  position: absolute;
+  inset-block: 0;
+  width: 2px;
+  background: var(--teal);
+  pointer-events: none;
+}
+.overviewPlot i.take {
+  background: #e36e40;
+}
+.overviewPlot::after {
+  content: '';
+  width: 0;
+  left: var(--at, -100vw);
+  border-left: 1px dashed #547472;
+}
+.overviewLine {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  margin-top: 5px;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 19px;
+  letter-spacing: 0;
+  color: #506866;
+}
+.overviewLine b {
+  color: #405a57;
+  font-weight: 650;
+}
+.overviewLines [aria-current] b {
+  color: #006e62;
+}
+.overviewLine span {
+  font-weight: 460;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.overviewActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin-top: 7px;
+  font-size: 12px;
+  color: #536d68;
+}
+.overviewActions button {
+  min-height: 28px;
+  color: #09695f;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@container (max-width: 380px) {
+  .pitchOverview {
+    padding-block: 10px;
+  }
+  .pitchOverview header {
+    margin-bottom: 6px;
+  }
+  .overviewLines {
+    max-height: 196px;
+  }
+  .overviewPlot {
+    height: 55px;
+  }
+}

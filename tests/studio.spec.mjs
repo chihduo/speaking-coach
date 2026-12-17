@@ -593,6 +593,7 @@ test('word feedback stays optional on UK voices', async ({ page, request }) => {
     .setInputFiles({ name: 'uk.wav', mimeType: 'audio/wav', buffer: await example(request) })
   await expect(page.locator('.advice.hasCue')).toBeVisible()
   await expect(page.locator('.pronunciation')).toContainText('US voice')
+  await expect(page.locator('.overviewPlot .curve')).toHaveCount(2)
   await expect(page.locator('.nextTake')).toBeVisible()
   await expect(page.locator('.scorecard,.rhythmPanel,.soundProfile')).toHaveCount(0)
   await expect(page.getByLabel('Show words')).toHaveCount(0)
@@ -1193,6 +1194,75 @@ test('rhythm separates word emphasis from microphone gain and handles insufficie
   await expect(page.locator('#pitch-comparison')).toBeFocused()
 })
 
+test('pitch overview fits whole recordings in script order and opens the requested point silently', async ({
+  page,
+  request,
+}) => {
+  const lines = [
+    'What a beautiful day for a long walk along the river with a few friends from school, a picnic and a book to read while the sun sets over the mountains.',
+    'I think we should think about it.',
+    'Is that the right answer?',
+  ]
+  await observePlayback(page)
+  await page.goto('/')
+  await button(page, 'New script').click()
+  await page.getByLabel('Practice text').fill(lines.join('\n'))
+  await button(page, 'Start practice').click()
+  const overview = page.getByRole('region', { name: 'Passage pitch overview' })
+  const plots = overview.locator('.overviewPlot')
+  await expect(overview).toHaveCount(0)
+
+  for (const i of [1, 0, 2]) {
+    await page.locator('.script ol button').nth(i).click()
+    await expect(button(page, 'Listen')).toBeEnabled()
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'line.wav',
+      mimeType: 'audio/wav',
+      buffer: await example(request, lines[i]),
+    })
+    await expect(button(page, 'Replay my recording')).toBeEnabled()
+    await expect(page.locator('.reportLinks + .pitchOverview + .pronunciation')).toBeVisible()
+    const active = overview.locator('[aria-current]')
+    await expect(active).toContainText('Line ' + (i + 1))
+    // The overview must have the same curves and gaps as the word chart.
+    for (const [part, selector] of [
+      ['reference', 'g > path.curve'],
+      ['take', 'svg > path.curve'],
+    ]) {
+      const paths = page.locator('.plot ' + selector + ':not(.emphasized)')
+      const segments = await paths.evaluateAll((els) => els.map((el) => el.getAttribute('d')))
+      expect(segments.length).toBeGreaterThan(0)
+      await expect(active.locator('path.' + part)).toHaveAttribute('d', segments.join(' '))
+    }
+  }
+  await expect(overview.locator('.overviewLine b')).toHaveText(['Line 1', 'Line 2', 'Line 3'])
+  await page.setViewportSize({ width: 320, height: 740 })
+  const grid = overview.locator('.overviewLines')
+  await expect.poll(() => grid.evaluate((e) => e.scrollTop)).toBeGreaterThan(0)
+  await button(page, 'Show all 3 lines').click()
+  expect(
+    await grid.evaluate((e) => e.scrollHeight <= e.clientHeight && e.scrollWidth <= e.clientWidth),
+  ).toBe(true)
+  const first = plots.first()
+  const bounds = await first.boundingBox()
+  await first.click({ position: { x: bounds.width * 0.86, y: 30 } })
+  await expect(page.locator('#pitch-comparison')).toBeFocused()
+  await expect(page.locator('.sentence')).toContainText('Sentence 1 of 3')
+  await expect(page.locator('.cursor.reference')).toBeInViewport()
+  const cursor = (locator) => locator.evaluate((el) => parseFloat(el.style.left) / 100)
+  expect(await cursor(page.locator('.cursor.reference'))).toBeCloseTo(0.86, 2)
+  expect(await cursor(first.locator('i.reference'))).toBeCloseTo(0.86, 2)
+  expect(await page.locator('.pitchWindow').evaluate((el) => el.scrollLeft)).toBeGreaterThan(0)
+  expect(await page.evaluate(() => window.starts)).toEqual([])
+  await button(page, 'Play').click()
+  await expect.poll(() => page.evaluate(() => window.starts[0]?.offset)).toBeGreaterThan(1)
+  await page.keyboard.press('Escape')
+  await overview.getByRole('button', { name: /Inspect pitch for sentence 2/ }).press('Enter')
+  await expect(page.locator('#pitch-comparison')).toBeFocused()
+  await expect(page.locator('.sentence')).toContainText('Sentence 2 of 3')
+  expect(await page.pageErrors()).toEqual([])
+})
+
 test('pitch words follow each voice independently and compare the right repeated word', async ({
   page,
   request,
@@ -1510,6 +1580,9 @@ test('the current report, pitch, reference and both scores survive a retry and r
   }
   const snapshot = () =>
     page.evaluate(() => ({
+      overview: Array.from(document.querySelectorAll('.overviewPlot path.curve'), (el) =>
+        el.getAttribute('d'),
+      ),
       curves: Array.from(document.querySelectorAll('.plot path.curve'), (el) =>
         el.getAttribute('d'),
       ),
@@ -1519,6 +1592,7 @@ test('the current report, pitch, reference and both scores survive a retry and r
       ),
     }))
   const original = await snapshot()
+  expect(original.overview).toHaveLength(2)
   expect(original.curves.length).toBeGreaterThan(1)
   expect(original.report).toHaveLength(5)
   const keys = [['lecture', 0]]

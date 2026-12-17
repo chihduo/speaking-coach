@@ -24,6 +24,7 @@ import { OriginalDialog } from './OriginalDialog'
 import { SyncedVideo } from './SyncedVideo'
 import { Landscape } from './Landscape'
 import { Pitch } from './Pitch'
+import { PitchOverview } from './PitchOverview'
 import { PracticeSentence, WordFeedback } from './Pronunciation'
 import { usePractice, type Practice } from './usePractice'
 import { ScriptPanel } from './ScriptPanel'
@@ -342,7 +343,12 @@ function Studio({ settings }: { settings: Settings }) {
                 </label>
               </div>
               {take && !p.error && !p.busy && <ReportLinks take={take} />}
-              {p.takes.size > 0 && !p.error && !p.busy && <WordFeedback p={p} />}
+              {p.takes.size > 0 && !p.error && !p.busy && (
+                <>
+                  <PitchOverview p={p} />
+                  <WordFeedback p={p} />
+                </>
+              )}
             </section>
             {!canRecord && (
               <div className="access">

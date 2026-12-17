@@ -13,40 +13,8 @@ import {
   TriangleAlert,
 } from 'lucide-react'
 import { PlaybackControls } from './Playback'
-import type { Profile } from './session'
+import { pitchPaths } from './pitchPaths'
 import type { Practice } from './usePractice'
-
-function line(profile: Profile, limit: number) {
-  const { start, points, summary } = profile
-  const segments: number[][][] = []
-  // A small symmetric smoothing window reduces jitter without bridging silent gaps.
-  points.forEach(([time, pitch], i) => {
-    const x = ((time - start) / summary.duration) * 1000
-    if (i === 0 || time - points[i - 1][0] > 0.105) segments.push([])
-    let total = pitch * 3,
-      count = 3
-    for (const j of [i - 2, i - 1, i + 1, i + 2]) {
-      if (points[j] && Math.abs(points[j][0] - time) <= 0.065) {
-        total += points[j][1]
-        count++
-      }
-    }
-    segments.at(-1)!.push([x, 60 - ((total / count) * 54) / limit])
-  })
-  return segments.map((path) => {
-    let d = 'M' + path[0].join(' ')
-    for (let i = 1; i < path.length - 1; i++) {
-      const [x, y] = path[i],
-        [nx, ny] = path[i + 1]
-      d += ' Q' + x + ' ' + y + ' ' + (x + nx) / 2 + ' ' + (y + ny) / 2
-    }
-    const last = path.at(-1)!
-    return {
-      d: d + ' L' + last.join(' '),
-      area: d + ' L' + last.join(' ') + ' V120 H' + path[0][0] + ' Z',
-    }
-  })
-}
 
 function Graph({ p, showWords }: { p: Practice; showWords: boolean }) {
   const words = usePitchWords(p, showWords)
@@ -54,11 +22,7 @@ function Graph({ p, showWords }: { p: Practice; showWords: boolean }) {
   const bottom = words.row('take')
   const ref = p.clip!.profile,
     own = p.take?.profile
-  const paths = useMemo(() => {
-    const max = (clip: Profile) => clip.points.reduce((m, [, v]) => Math.max(m, Math.abs(v)), 4)
-    const limit = Math.max(max(ref), own ? max(own) : 0)
-    return { ref: line(ref, limit), own: own && line(own, limit) }
-  }, [ref, own])
+  const paths = useMemo(() => pitchPaths(ref, own), [ref, own])
   return (
     <>
       <div className={words.enabled ? 'graph withWords' : 'graph'}>
