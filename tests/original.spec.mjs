@@ -250,3 +250,68 @@ test('audio only keeps a sentence across recognition chunks and rejects empty sp
   await expect(button(page, 'Listen')).toBeEnabled()
   await expect(page.locator('video')).toHaveCount(0)
 })
+
+test('YouTube imports one ID with timed English captions and opens an existing lesson without fetching it again', async ({
+  page,
+  request,
+}) => {
+  const { movie } = await samples(request)
+  const video = 'Ab3-cd_Ef01'
+  const settings = await (await request.get('/api/settings')).json()
+  await page.route('**/api/settings', (route) =>
+    route.fulfill({ json: { ...settings, youtube: true } }),
+  )
+  const sent = []
+  let whisper = 0
+  page.on('request', (r) => {
+    if (r.url().endsWith('/api/transcribe')) whisper++
+  })
+  await page.route('**/api/youtube', async (route) => {
+    sent.push(route.request().postDataJSON())
+    const form = new FormData()
+    form.set('video', new Blob([movie], { type: 'video/mp4' }), 'clip.mp4')
+    form.set(
+      'transcript',
+      JSON.stringify({
+        title: 'My podcast',
+        source: 'Auto-generated English captions',
+        words: [
+          { text: 'Think about', start: 0.25, end: 1.2 },
+          { text: 'the last time you learned something new.', start: 1.2, end: 3.15 },
+          { text: 'How can we make this explanation easier to follow?', start: 3.15, end: 6.2 },
+        ],
+      }),
+    )
+    const response = new Response(form)
+    await route.fulfill({
+      contentType: response.headers.get('Content-Type'),
+      body: Buffer.from(await response.arrayBuffer()),
+    })
+  })
+  await page.goto('/#youtube=' + video)
+  const url = page.getByLabel('YouTube link')
+  await expect(url).toHaveValue('https://www.youtube.com/watch?v=' + video)
+  expect(sent).toEqual([])
+  await url.fill('https://invalid.example/watch?v=' + video)
+  const submit = button(page, 'Import video')
+  await expect(submit).toBeDisabled()
+  await url.fill('https://www.youtube.com/watch?v=' + video + '&list=other')
+  await submit.click()
+  await expect(page.locator('.captionInfo')).toContainText('Auto-generated English captions')
+  await expect(page.locator('.transcriptLine')).toHaveCount(2)
+  const boundary = Number(await page.getByLabel('Start of sentence 2').inputValue())
+  expect(Math.abs(boundary - 3.15)).toBeLessThanOrEqual(0.201)
+  expect(Number(await page.getByLabel('End of sentence 1').inputValue())).toBe(boundary)
+  await button(page, 'Start practice').click()
+  await expect(page.locator('video')).toHaveJSProperty('muted', true)
+  await button(page, 'Next sentence').click()
+  await expect(button(page, 'Listen')).toBeEnabled()
+  await page.reload()
+  await button(page, 'Original audio').click()
+  await button(page, 'YouTube').click()
+  await url.fill('https://youtu.be/' + video + '?t=30')
+  await button(page, 'Resume practice').click()
+  await expect(page.locator('.sentence')).toContainText('Sentence 2 of 2')
+  expect(whisper).toBe(0)
+  expect(sent).toEqual([{ id: video }])
+})

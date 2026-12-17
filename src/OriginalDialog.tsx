@@ -10,7 +10,17 @@ import {
   X,
 } from 'lucide-react'
 import { audio, audioError } from './audio'
-import { clock, fromOriginal, rate, seconds, transcribe, type Draft, type Line } from './original'
+import {
+  clock,
+  fromOriginal,
+  rate,
+  seconds,
+  transcribe,
+  youtubeId,
+  youtubeMedia,
+  type Draft,
+  type Line,
+} from './original'
 import type { Practice } from './usePractice'
 
 function issue(lines: Line[], i: number, duration: number) {
@@ -51,13 +61,23 @@ export function OriginalDialog({
   p,
   edit,
   close,
+  youtube,
+  linkedVideo,
 }: {
   p: Practice
   edit: boolean
   close: () => void
+  youtube?: boolean
+  linkedVideo?: string
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [file, setFile] = useState<File>()
+  const [online, setOnline] = useState(!!linkedVideo)
+  const [url, setUrl] = useState(
+    linkedVideo ? 'https://www.youtube.com/watch?v=' + linkedVideo : '',
+  )
+  const id = online ? youtubeId(url) : undefined
+  const existing = id ? p.sessions.findIndex((s) => s.script.original?.youtube?.id === id) : -1
   const [companion, setCompanion] = useState<File>()
   const [title, setTitle] = useState(edit ? p.script.title : '')
   const [draft, setDraft] = useState<Draft>()
@@ -102,16 +122,46 @@ export function OriginalDialog({
   }, [])
 
   async function prepare() {
-    if (!file) return
+    if (online && !id) return
+    if (existing >= 0) {
+      p.selectScript(existing)
+      close()
+      return
+    }
     setError('')
     setProgress(0)
-    setStage('Reading the audio track…')
+    setStage(id ? 'Looking for English captions…' : 'Reading the audio track…')
     const signal = controller.current.signal
     try {
-      const result = await transcribe(file, companion, signal, (done, total) => {
-        setStage('Transcribing English · ' + clock(done) + ' of ' + clock(total))
-        setProgress(done / total)
-      })
+      const video = id
+        ? await youtubeMedia(id, signal, (bytes, total) => {
+            setStage(
+              'Getting audio and video · ' +
+                (bytes / 1e6).toFixed(1) +
+                (total ? ' of ' + (total / 1e6).toFixed(1) : '') +
+                ' MB',
+            )
+            if (total > 0) setProgress(Math.min(1, bytes / total))
+          })
+        : undefined
+      if (signal.aborted) return
+      const input = video?.file ?? file
+      if (!input) return
+      if (video) {
+        setTitle(video.title)
+        setStage(video.words.length ? 'Matching captions to speech…' : 'Reading the audio track…')
+      }
+      const result = await transcribe(
+        input,
+        video ? video.companion : companion,
+        signal,
+        (done, total) => {
+          setStage('Transcribing English · ' + clock(done) + ' of ' + clock(total))
+          setProgress(done / total)
+        },
+        video?.words,
+      )
+      if (video && id) result.youtube = { id, source: video.source }
       if (!signal.aborted) setDraft(result)
     } catch (e) {
       if (!signal.aborted) setError(audioError(e))
@@ -172,6 +222,7 @@ export function OriginalDialog({
         {
           duration: draft.duration,
           video: !!draft.media.video,
+          youtube: draft.youtube,
           ranges: draft.lines.map((l) => [l.start, l.end]),
         },
         edit ? undefined : draft.media,
@@ -214,7 +265,9 @@ export function OriginalDialog({
             <b>{stage}</b>
             <progress max={1} value={progress || undefined} />
             <small>
-              Whisper runs on the computer hosting Speaking Coach. You can cancel at any time.
+              {online
+                ? 'You can cancel this import. Only the selected video will be added.'
+                : 'Whisper runs on the computer hosting Speaking Coach. You can cancel at any time.'}
             </small>
           </div>
         ) : draft ? (
@@ -225,6 +278,23 @@ export function OriginalDialog({
               {draft.lines.length === 1 ? 'sentence' : 'sentences'}
               {draft.media.video ? ' · Muted video' : ''}
             </div>
+            {draft.youtube && (
+              <p className="captionInfo">
+                <b>
+                  {draft.youtube.source === 'Whisper'
+                    ? 'Local Whisper transcript'
+                    : draft.youtube.source}
+                </b>{' '}
+                ·{' '}
+                <a
+                  href={'https://www.youtube.com/watch?v=' + draft.youtube.id}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Watch on YouTube
+                </a>
+              </p>
+            )}
             <input
               className="scriptTitle"
               aria-label="Script title"
@@ -338,60 +408,124 @@ export function OriginalDialog({
         ) : (
           !edit && (
             <>
-              <p>
-                Choose English speech to shadow. Whisper will turn it into timed sentences. Videos
-                play muted alongside the original audio.
-              </p>
-              <label className="chooseSource">
-                <AudioLines size={25} />
-                <b>{file?.name || 'Choose audio or video'}</b>
-                <span>WAV, MP3, M4A, MP4 or WebM · Up to 512 MB and one hour</span>
-                <input
-                  type="file"
-                  aria-label="Choose audio or video"
-                  accept="audio/*,video/*,.m4a,.mp4,.webm"
-                  onChange={(e) => {
-                    const selected = e.target.files?.[0]
-                    if (selected) {
-                      setFile(selected)
-                      setTitle(selected.name.replace(/\.[^.]+$/, '').slice(0, 80))
-                      setError('')
-                    }
-                  }}
-                />
-              </label>
-              <div className="companion">
-                <label className="link">
-                  <FileVideo size={17} />
-                  {companion?.name || 'Attach separate video (optional)'}
-                  <input
-                    type="file"
-                    aria-label="Attach separate video"
-                    accept="video/*,.mp4,.webm"
-                    onChange={(e) => {
-                      setCompanion(e.target.files?.[0])
-                      e.target.value = ''
-                    }}
-                  />
-                </label>
-                {companion && (
+              {youtube && (
+                <div className="importTabs" role="group" aria-label="Import source">
                   <button
-                    aria-label="Remove attached video"
-                    onClick={() => setCompanion(undefined)}
+                    aria-pressed={!online}
+                    onClick={() => {
+                      setOnline(false)
+                      setError('')
+                    }}
                   >
-                    <X size={16} />
+                    Local file
                   </button>
-                )}
-              </div>
-              {companion && (
-                <p>
-                  Both files should start at the same moment. The attached video will play muted.
-                </p>
+                  <button
+                    aria-pressed={online}
+                    onClick={() => {
+                      setOnline(true)
+                      setError('')
+                    }}
+                  >
+                    YouTube
+                  </button>
+                </div>
               )}
-              <p className="notice">
-                Only audio goes to your private host for transcription. This browser saves the
-                source and transcript. Use media you have permission to import.
-              </p>
+              {online ? (
+                <>
+                  <p>
+                    Use a public English video up to one hour long. We’ll use English captions when
+                    available and local Whisper otherwise.
+                  </p>
+                  <label className="youtubeLink">
+                    YouTube link
+                    <input
+                      type="url"
+                      className="scriptTitle"
+                      placeholder="https://www.youtube.com/watch?v=…"
+                      value={url}
+                      onChange={(e) => {
+                        setUrl(e.target.value)
+                        setError('')
+                      }}
+                    />
+                  </label>
+                  {url && !id && (
+                    <p className="error" role="alert">
+                      Paste a link to one YouTube video.
+                    </p>
+                  )}
+                  {existing >= 0 ? (
+                    <p className="notice">
+                      Already saved as <b>{p.sessions[existing].script.title}</b>. Resume where you
+                      left off.
+                    </p>
+                  ) : (
+                    <p className="notice">
+                      Import only videos you have permission to use. Your private host requests the
+                      video and captions from YouTube. Starting practice saves a copy in this
+                      browser.
+                    </p>
+                  )}
+                </>
+              ) : (
+                <>
+                  <p>
+                    Choose English speech to shadow. Whisper will turn it into timed sentences.
+                    Videos play muted alongside the original audio.
+                  </p>
+                  <label className="chooseSource">
+                    <AudioLines size={25} />
+                    <b>{file?.name || 'Choose audio or video'}</b>
+                    <span>WAV, MP3, M4A, MP4 or WebM · Up to 512 MB and one hour</span>
+                    <input
+                      type="file"
+                      aria-label="Choose audio or video"
+                      accept="audio/*,video/*,.m4a,.mp4,.webm"
+                      onChange={(e) => {
+                        const selected = e.target.files?.[0]
+                        if (selected) {
+                          setFile(selected)
+                          setTitle(selected.name.replace(/\.[^.]+$/, '').slice(0, 80))
+                          setError('')
+                        }
+                      }}
+                    />
+                  </label>
+                  <div className="companion">
+                    <label className="link">
+                      <FileVideo size={17} />
+                      {companion?.name || 'Attach separate video (optional)'}
+                      <input
+                        type="file"
+                        aria-label="Attach separate video"
+                        accept="video/*,.mp4,.webm"
+                        onChange={(e) => {
+                          setCompanion(e.target.files?.[0])
+                          e.target.value = ''
+                        }}
+                      />
+                    </label>
+                    {companion && (
+                      <button
+                        aria-label="Remove attached video"
+                        onClick={() => setCompanion(undefined)}
+                      >
+                        <X size={16} />
+                      </button>
+                    )}
+                  </div>
+                  {companion && (
+                    <p>
+                      Both files should start at the same moment. The attached video will play
+                      muted.
+                    </p>
+                  )}
+                  <p className="notice">
+                    Only audio goes to your private host for transcription. This browser saves the
+                    source and transcript. Use media you have permission to import.
+                  </p>
+                </>
+              )}
             </>
           )
         )}
@@ -430,8 +564,8 @@ export function OriginalDialog({
           ) : (
             !stage &&
             !edit && (
-              <button className="solid" disabled={!file} onClick={prepare}>
-                Transcribe
+              <button className="solid" disabled={online ? !id || p.busy : !file} onClick={prepare}>
+                {online ? (existing >= 0 ? 'Resume practice' : 'Import video') : 'Transcribe'}
               </button>
             )
           )}

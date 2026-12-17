@@ -16,7 +16,7 @@ listen to one sentence, record yourself and try a specific change in the next ta
    uses punctuation, pauses and length to divide them into practice lines.
    Preview the results, correct text and adjust the start and end in seconds.
    **Split** uses the nearest space to the cursor and the corresponding
-   Whisper word times when available. After changes to the word count the cut
+   word times from captions or Whisper when available. After changes to the word count the cut
    is approximate. **Merge next** joins fragments. Check all lines before
    starting, especially names, numbers, fast speech and overlapping speakers.
 4. Select **Start practice**. **Listen** plays the original speaker.
@@ -32,8 +32,33 @@ listen to one sentence, record yourself and try a specific change in the next ta
    the source, while **Edit** → **Remove import** deletes the browser copy,
    transcript and associated practice data.
 
-The source picker takes files from your device. For online material, use a
-permitted local copy. The separate take upload still represents your voice.
+### Practice with YouTube captions
+
+Choose **Original audio** → **YouTube**, paste a video link and click
+**Import video**. Use only videos you have permission to import. The app
+takes one video from a watch link, even when the link includes a playlist.
+The host needs `yt-dlp` and Node on its PATH. The local file workflow
+remains available without YouTube access.
+
+The importer looks for English captions supplied by the creator, then
+automatic English captions. It skips translated tracks. When neither
+supplies usable text, the app transcribes the soundtrack with local Whisper.
+The review screen identifies the source. Check the cuts and wording,
+especially for automatic captions. The app can move a shared cut by up to
+200 ms to find a quieter moment. Select **Start practice** to keep the lesson
+in this browser. The separate take upload still represents your voice.
+
+A link ending in `/#youtube=VIDEO_ID` opens the importer with that video
+selected. Opening the link alone makes no YouTube request. After you import,
+you can reopen the saved lesson from the library or use **Resume practice**.
+
+The private host sends the video ID to YouTube and streams the soundtrack,
+picture and available captions to your browser. No browser cookies, scripts
+or microphone recordings are sent to YouTube. This path needs internet access
+on the host for the first import. It supports public, unrestricted recordings
+up to one hour with a compatible MP4 stream and up to 512 MB of media.
+Playback availability and captions can change. If a transfer fails, try a
+permitted local copy. The host keeps no media cache.
 
 ## Practice
 
@@ -200,9 +225,10 @@ on another computer, see [Tailscale access](docs/private-access.md).
 Anyone with access to this browser profile can replay saved takes. Use
 **Clear session** after practicing on a shared device. For text scripts,
 the browser requests synthesis for the current and upcoming sentences.
-For imports it decodes speech locally, sends short mono audio chunks to
-Whisper on the host and sends individual lines of PCM and corrected text
-for pitch and alignment. The picture stays in the browser. IndexedDB holds
+For imports it decodes speech in the browser and sends individual lines of
+PCM and corrected text to the host for pitch and alignment. Local files and
+videos without usable captions also send short mono audio chunks to
+Whisper. Pictures from local files stay in the browser. IndexedDB holds
 the imported audio and optional video. The transcript and sentence ranges
 are saved alongside the script library. Long recordings can take substantial
 memory and storage. After each take

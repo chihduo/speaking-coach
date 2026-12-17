@@ -8,6 +8,7 @@ export type Settings = {
   speed: number
   pronunciation?: boolean
   transcription?: boolean
+  youtube?: boolean
 }
 export type Summary = { duration: number; pause: number; spread: number; ending: number | null }
 export type Profile = { start: number; summary: Summary; points: [number, number][] }
@@ -94,7 +95,7 @@ const desktop = document.querySelector<HTMLMetaElement>('meta[name="coach"]')
 export const standalone = !!desktop
 export const logo = document.querySelector<HTMLLinkElement>('link[rel="icon"]')!.href
 
-export async function api<T>(url: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+export async function request(url: string, body?: unknown, signal?: AbortSignal) {
   const headers = new Headers()
   if (desktop) headers.set('X-Coach-Client', desktop.dataset.client!)
   if (body !== undefined) headers.set('Content-Type', 'application/json')
@@ -115,7 +116,11 @@ export async function api<T>(url: string, body?: unknown, signal?: AbortSignal):
       typeof detail === 'string' ? detail : 'The coach is unavailable. Please try again.',
     )
   }
-  return res.json()
+  return res
+}
+
+export async function api<T>(url: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  return (await request(url, body, signal)).json()
 }
 
 // A cache belongs to one in-memory script and voice setting. No persistence.

@@ -1,10 +1,10 @@
 import { pcm64 } from './audio'
-import { api } from './session'
+import { api, request } from './session'
 import type { Media, Original } from './scripts'
 
 type Word = { text: string; start: number; end: number }
 export type Line = Word
-export type Draft = { media: Media; duration: number; lines: Line[] }
+export type Draft = { media: Media; duration: number; lines: Line[]; youtube?: Original['youtube'] }
 export const rate = 16000
 export const seconds = (n: number) => Math.round(n * 1000) / 1000
 
@@ -16,11 +16,39 @@ export function fromOriginal(original: Original, lines: string[], media: Media):
   return {
     media,
     duration: original.duration,
+    youtube: original.youtube,
     lines: lines.map((text, i) => ({
       text,
       start: original.ranges[i][0],
       end: original.ranges[i][1],
     })),
+  }
+}
+
+// Caption onsets sometimes land inside a syllable. Among nearby 40 ms
+// windows, favor a quiet one close to the supplied time. Move both edges
+// together so a sound cannot be played twice or disappear between lines.
+function settleCuts(lines: Line[], samples: Int16Array) {
+  for (let i = 1; i < lines.length; i++) {
+    const before = lines[i - 1],
+      after = lines[i]
+    if (before.end !== after.start) continue
+    // Do not shorten already brief utterances such as a one-word reply.
+    const left = Math.max(0, Math.min(0.2, before.end - before.start - 0.7))
+    const right = Math.max(0, Math.min(0.2, after.end - after.start - 0.7))
+    let best = Infinity,
+      shift = 0
+    for (let ms = -Math.floor((left * 1000) / 5) * 5; ms <= right * 1000; ms += 5) {
+      const center = Math.round((after.start + ms / 1000) * rate)
+      let energy = 0
+      for (let j = center - 320; j < center + 320; j += 2) energy += samples[j] * samples[j]
+      const cost = Math.sqrt(energy / 320) * (1 + Math.abs(ms) / 200) + Math.abs(ms) * 0.25
+      if (cost < best) {
+        best = cost
+        shift = ms
+      }
+    }
+    before.end = after.start = seconds(after.start + shift / 1000)
   }
 }
 
@@ -123,11 +151,75 @@ async function decode(file: File) {
   return pcm
 }
 
+export function youtubeId(input: string) {
+  try {
+    const url = new URL(input.trim())
+    if (!['https:', 'http:'].includes(url.protocol) || url.port || url.username || url.password)
+      return
+    let id
+    if (url.hostname === 'youtu.be') id = url.pathname.slice(1)
+    else if (
+      ['www.youtube.com', 'youtube.com', 'm.youtube.com', 'music.youtube.com'].includes(
+        url.hostname,
+      )
+    ) {
+      id =
+        url.pathname === '/watch'
+          ? url.searchParams.get('v')
+          : /^\/(?:shorts|embed|live)\/([\w-]+)\/?$/.exec(url.pathname)?.[1]
+    }
+    if (id && /^[\w-]{11}$/.test(id)) return id
+  } catch {
+    // Only a validated YouTube ID is ever sent to the server.
+  }
+}
+
+export async function youtubeMedia(
+  id: string,
+  signal: AbortSignal,
+  progress: (bytes: number, total: number) => void,
+) {
+  const response = await request('youtube', { id }, signal)
+  const total = Number(response.headers.get('X-Media-Bytes'))
+  let bytes = 0
+  const body = response.body!.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        const before = Math.floor(bytes / 524288)
+        bytes += chunk.length
+        if (Math.floor(bytes / 524288) > before) progress(bytes, total)
+        controller.enqueue(chunk)
+      },
+    }),
+  )
+  const form = await new Response(body, { headers: response.headers })
+    .formData()
+    .catch(() => undefined)
+  const metadata = form?.get('transcript')
+  const video = form?.get('video')
+  const audio = form?.get('audio')
+  if (typeof metadata !== 'string' || !(video instanceof File) || !video.size)
+    throw new Error('The video transfer didn’t finish. Please retry or choose a local file.')
+  const { title, source, words } = JSON.parse(metadata) as {
+    title: string
+    source: string
+    words: Word[]
+  }
+  return {
+    file: audio instanceof File ? audio : video,
+    companion: audio instanceof File ? video : undefined,
+    title,
+    source,
+    words,
+  }
+}
+
 export async function transcribe(
   file: File,
   companion: File | undefined,
   signal: AbortSignal,
   progress: (done: number, total: number) => void,
+  captions: Word[] = [],
 ): Promise<Draft> {
   if (file.size > 512 * 1024 * 1024)
     throw new Error(
@@ -141,8 +233,9 @@ export async function transcribe(
   const pcm = await decode(file)
   signal.throwIfAborted()
   const duration = pcm.length / rate
-  const words: Word[] = []
-  for (let start = 0; start < pcm.length;) {
+  const words = captions.filter((w) => w.start >= 0 && w.start < duration && w.end > w.start)
+  const useWhisper = words.length === 0
+  for (let start = 0; useWhisper && start < pcm.length;) {
     progress(start / rate, duration)
     const end = boundary(pcm, start)
     const part = new Uint8Array(pcm.buffer, start * 2, (end - start) * 2)
@@ -152,6 +245,7 @@ export async function transcribe(
     start = end
   }
   const lines = sentences(words, duration)
+  if (!useWhisper) settleCuts(lines, pcm)
   if (!lines.length)
     throw new Error(
       'Whisper couldn’t find English speech. Choose a clearer recording with one speaker.',

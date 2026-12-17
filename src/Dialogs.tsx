@@ -170,9 +170,10 @@ export function Dialog(props: DialogProps) {
               word you want to practice.
             </p>
             <p>
-              Use <b>Original audio</b> to import speech from a recording or video. Preview the
-              transcript and adjust any words or times before starting. The picture plays silently
-              while you listen and record. <b>Edit</b> reopens the transcript.
+              Use <b>Original audio</b> to import speech from a file or a YouTube video you can use.
+              The YouTube option tries English captions first and falls back to Whisper. Preview the
+              words and times before starting. The picture plays silently while you listen and
+              record. <b>Edit</b> reopens the transcript.
             </p>
             <p>
               <b>2. Repeat.</b> Press Record, speak the line, then press Stop. If you see Upload,

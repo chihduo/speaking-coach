@@ -1,6 +1,7 @@
 // Only the spoken lines go to the voice and pronunciation providers.
 export type Section = { title: string; start: number; role?: 'Host' | 'Presenter' }
 export type Original = {
+  youtube?: { id: string; source: string }
   duration: number
   video: boolean
   ranges: [number, number][]

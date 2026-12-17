@@ -19,6 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from . import youtube
 from .analysis import BadTake, Summary
 from .desktop import portable_html
 from .models import ROOT
@@ -85,7 +86,7 @@ def create_app(providers: Providers | None = None):
     # from a local file. Ordinary web requests remain same-origin.
     desktop_key = secrets.token_urlsafe(32)
     audio_paths = {"/api/take", "/api/transcribe", "/api/original"}
-    paths = {"/api/settings", "/api/reference", *audio_paths}
+    paths = {"/api/settings", "/api/reference", "/api/youtube", *audio_paths}
 
     @app.get("/microphone.html")
     def download(request: Request):
@@ -165,11 +166,16 @@ def create_app(providers: Providers | None = None):
             "voices": services.voice.voices,
             "voice": services.default_voice,
             "transcription": services.transcription is not None,
+            "youtube": youtube.available(),
             "speed": services.speed,
             "pronunciation": bool(
                 services.pronunciation or services.pronunciation_unavailable
             ),
         }
+
+    @app.post("/api/youtube")
+    def import_youtube(video: youtube.Video):
+        return youtube.load(video)
 
     @app.post("/api/transcribe")
     def transcribe(audio: Audio):

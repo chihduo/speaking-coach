@@ -35,7 +35,17 @@ import './original.css'
 
 function Studio({ settings }: { settings: Settings }) {
   const p = usePractice(settings)
-  const [panel, setPanel] = useState<Panel | 'import' | 'transcript'>()
+  const [linkedVideo, setLinkedVideo] = useState(() =>
+    settings.youtube ? /^#youtube=([\w-]{11})$/.exec(location.hash)?.[1] : undefined,
+  )
+  const [panel, setPanel] = useState<Panel | 'import' | 'transcript' | undefined>(
+    linkedVideo ? 'import' : undefined,
+  )
+  function closeImport() {
+    if (linkedVideo) history.replaceState(null, '', location.pathname + location.search)
+    setLinkedVideo(undefined)
+    setPanel(undefined)
+  }
   const [pending, setPending] = useState<{ voice: string } | { speed: number }>()
   const file = useRef<HTMLInputElement>(null)
   const { index, lines, take, mode, loading, busy, voice, speed } = p
@@ -379,7 +389,13 @@ function Studio({ settings }: { settings: Settings }) {
         />
       </main>
       {panel === 'import' || panel === 'transcript' ? (
-        <OriginalDialog p={p} edit={panel === 'transcript'} close={() => setPanel(undefined)} />
+        <OriginalDialog
+          p={p}
+          edit={panel === 'transcript'}
+          close={closeImport}
+          youtube={settings.youtube}
+          linkedVideo={linkedVideo}
+        />
       ) : (
         panel && (
           <Dialog

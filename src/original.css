@@ -53,6 +53,45 @@
 .originalDialog {
   width: min(680px, 94vw);
 }
+.importTabs {
+  display: flex;
+  margin-top: 18px;
+  padding: 4px;
+  gap: 4px;
+  background: #edf4f2;
+  border-radius: 12px;
+}
+.importTabs button {
+  flex: 1;
+  font-size: 14px;
+  color: var(--muted);
+  height: 36px;
+  border-radius: 9px;
+}
+.importTabs button[aria-pressed='true'] {
+  color: var(--teal);
+  background: white;
+  box-shadow: 0 1px 3px #0d383518;
+}
+.originalDialog .captionInfo {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--teal);
+}
+.captionInfo a {
+  color: var(--teal);
+}
+.youtubeLink {
+  display: block;
+  font-weight: 600;
+  font-size: 14px;
+  margin-top: 18px;
+}
+.youtubeLink .scriptTitle {
+  margin-top: 7px;
+  font-size: 15px;
+  font-weight: 400;
+}
 .originalDialog .dialogInner {
   padding: 24px;
 }
