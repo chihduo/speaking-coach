@@ -107,6 +107,30 @@ def test_caption_preference_fallback_and_source_restrictions():
         assert not youtube.trusted(bad, "googlevideo.com")
 
 
+def test_youtube_prefers_720p_and_falls_back_within_the_total_size_limit():
+    base = {"protocol": "https", "url": "https://media.googlevideo.com/video"}
+    audio = dict(
+        base, ext="m4a", vcodec="none", acodec="mp4a", format_id="140", filesize=10
+    )
+    hd = dict(base, ext="mp4", vcodec="avc1", acodec="none", height=720, filesize=50)
+    sd = dict(hd, height=480, filesize=30)
+    low = dict(hd, height=360, filesize=20)
+    full_hd = dict(hd, height=1080)
+    combined = dict(hd, acodec="mp4a")
+
+    def select(*formats):
+        return youtube.tracks({"formats": formats})
+
+    assert select(sd, combined, audio, hd, full_hd, low) == [
+        ("audio", audio),
+        ("video", hd),
+    ]
+    assert select(audio, low, full_hd, sd) == [("audio", audio), ("video", sd)]
+    large = dict(hd, filesize=None, filesize_approx=youtube.MAX_BYTES - 5)
+    assert select(audio, large, sd) == [("audio", audio), ("video", sd)]
+    assert select(hd, combined, dict(low, acodec="mp4a")) == [("video", combined)]
+
+
 def test_stream_response_contains_media_and_caption_data_only(monkeypatch):
     url = "https://media.googlevideo.com/path?private_token=omitted"
     info = {

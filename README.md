@@ -37,6 +37,9 @@ listen to one sentence, record yourself and try a specific change in the next ta
 Choose **Original audio** → **YouTube**, paste a video link and click
 **Import video**. Use only videos you have permission to import. The app
 takes one video from a watch link, even when the link includes a playlist.
+New imports default to 720p. If that resolution is unavailable or would
+exceed the 512 MB limit with audio, the app chooses the highest compatible
+lower resolution. Saved lessons keep their original video when you resume.
 The host needs `yt-dlp` and Node on its PATH. The local file workflow
 remains available without YouTube access.
 

@@ -14,6 +14,7 @@ from fastapi import HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+DEFAULT_HEIGHT = 720
 MAX_BYTES = 512 * 1024 * 1024
 MAX_CAPTIONS = 8 * 1024 * 1024
 
@@ -82,6 +83,10 @@ def trusted(url, domain):
         return False
 
 
+def media_bytes(track):
+    return track.get("filesize") or track.get("filesize_approx") or 0
+
+
 def tracks(info):
     # Preserve the original English soundtrack. Prefer a separate silent
     # picture for the browser so the audio decoder only has to open the audio.
@@ -91,7 +96,7 @@ def tracks(info):
         if f.get("protocol") == "https"
         and trusted(f.get("url", ""), "googlevideo.com")
         and not f.get("has_drm")
-        and (f.get("filesize") or f.get("filesize_approx") or 0) <= MAX_BYTES
+        and media_bytes(f) <= MAX_BYTES
     ]
     sounds = [
         f
@@ -106,18 +111,21 @@ def tracks(info):
         for f in options
         if f.get("ext") == "mp4"
         and str(f.get("vcodec")).startswith("avc")
-        and 0 < (f.get("height") or 0) <= 480
+        and 0 < (f.get("height") or 0) <= DEFAULT_HEIGHT
     ]
-    silent = [f for f in pictures if f.get("acodec") == "none"]
-    if sounds and silent:
-        sound = max(
-            sounds,
-            key=lambda f: (not f["format_id"].endswith("-drc"), f.get("abr") or 0),
-        )
-        picture = min(silent, key=lambda f: abs(360 - f["height"]))
-        return [("audio", sound), ("video", picture)]
-    for f in reversed(pictures):
-        if str(f.get("acodec")).startswith("mp4a") and (
+    sounds.sort(
+        key=lambda f: (not f["format_id"].endswith("-drc"), f.get("abr") or 0),
+        reverse=True,
+    )
+    # Try the best resolution first. At the same resolution, prefer a
+    # separate soundtrack. Both tracks must fit the shared transfer limit.
+    pictures.sort(key=lambda f: (f["height"], f.get("acodec") == "none"), reverse=True)
+    for f in pictures:
+        if f.get("acodec") == "none":
+            for sound in sounds:
+                if media_bytes(sound) + media_bytes(f) <= MAX_BYTES:
+                    return [("audio", sound), ("video", f)]
+        elif str(f.get("acodec")).startswith("mp4a") and (
             f.get("language") or "en"
         ).startswith("en"):
             return [("video", f)]
@@ -294,10 +302,7 @@ def load(video: Video):
             # Missing final boundary makes the browser discard incomplete media.
             return
 
-    estimate = sum(
-        track.get("filesize") or track.get("filesize_approx") or 0
-        for _, track in streams
-    )
+    estimate = sum(media_bytes(track) for _, track in streams)
     return StreamingResponse(
         parts(),
         media_type=f"multipart/form-data; boundary={boundary}",
