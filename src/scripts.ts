@@ -6,7 +6,7 @@ export type Original = {
   video: boolean
   ranges: [number, number][]
 }
-export type Media = { audio: Blob; video?: Blob; wordTimes: [number, number][] }
+export type Media = { audio: Blob | string; video?: Blob | string; wordTimes: [number, number][] }
 
 export type PracticeScript = {
   kind: 'lecture' | 'paper' | 'custom' | 'original'

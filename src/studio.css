@@ -149,6 +149,38 @@ nav button {
 nav svg {
   width: 18px;
 }
+nav .syncButton {
+  width: auto;
+  color: #126b61;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+nav .syncButton.attention {
+  color: #9b490d;
+}
+nav .syncButton span {
+  display: inline;
+}
+.syncDialog footer {
+  flex-wrap: wrap;
+}
+@media (max-width: 720px) {
+  .top nav {
+    gap: 8px;
+  }
+  .top .syncButton {
+    font-size: 13px;
+    gap: 4px;
+  }
+}
+@media (max-width: 390px) {
+  .top .brand {
+    font-size: 16px;
+  }
+  .top .syncButton svg {
+    display: none;
+  }
+}
 nav .shortcuts svg {
   width: 20px;
 }

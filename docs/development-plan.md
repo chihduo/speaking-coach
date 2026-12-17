@@ -29,7 +29,7 @@ and [Web Audio](https://developer.mozilla.org/en-US/docs/Web/API/AudioWorklet)
 for recording and playback. The downloadable client uses the browser’s native recorder. Package dependencies and assets locally.
 
 The service handles synthesis, audio conversion, measurements, and cue selection.
-The host processes recordings in memory. Keep progress, preferences, custom
+Speech analysis processes recordings in memory. Keep progress, preferences, custom
 scripts and the most recent numeric summaries in browser `localStorage`. In
 IndexedDB, store each sentence’s latest recording with its original reference,
 report and score history. Write the report and audio pair in one transaction.
@@ -137,4 +137,19 @@ merge lines before practicing.
 - Keep source media in browser storage. Verify that clearing history preserves
   the source and removing an import deletes its media and takes together.
 
-Defer accounts and cross-device sync.
+### 6. Resume on another device
+
+[Device sync](private-access.md#device-sync) is available to the host owner
+through Tailscale Serve. Keep it optional for the host and each browser.
+The sync API stores personal practice separately from transient speech requests.
+
+- Verify that a fresh browser sends no library data before consent. Reject
+  direct connections and other Tailscale identities.
+- Start with a populated browser. Resume at the same sentence in a second
+  profile and compare the saved recording, report, IPA and pitch. Verify
+  video seeking and sentence playback without another import.
+- Resume an interrupted upload, merge separate offline edits and surface
+  conflicting changes for review. Check that deleting history, removing an
+  import and clearing the session propagate when the devices reconnect.
+
+Separate app accounts and multi-user sharing remain future work.

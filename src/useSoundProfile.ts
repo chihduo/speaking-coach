@@ -5,9 +5,9 @@ import type { Pronunciation } from './session'
 // of a pattern, while retaining the number of individual sounds for context.
 type Pair = { expected: string; detected: string; count: number; takes: number }
 type Counts = { takes: number; pairs: Pair[] }
-type Profiles = Record<string, Counts>
-const storageKey = 'speaking-coach.sound-counts.v2'
-const oldKey = 'speaking-coach.sound-counts.v1'
+export type Profiles = Record<string, Counts>
+export const storageKey = 'speaking-coach.sound-counts.v2'
+export const oldKey = 'speaking-coach.sound-counts.v1'
 const empty: Counts = { takes: 0, pairs: [] }
 
 function validCounts(counts: Counts) {
@@ -28,7 +28,7 @@ function validCounts(counts: Counts) {
   )
 }
 
-function loadCounts(): Profiles | null {
+export function loadCounts(): Profiles | null {
   try {
     const raw = localStorage.getItem(storageKey)
     if (raw) {
@@ -66,6 +66,32 @@ function combine(profiles: Profiles) {
     }
   }
   return combined
+}
+
+// Independent new takes contribute the sum of both devices' increments.
+// Check that neither side reset counts before subtracting their shared history.
+export function mergeCounts(before: Counts = empty, left?: Counts, right?: Counts) {
+  if (!left || !right || left.takes <= before.takes || right.takes <= before.takes) return
+  const result = combine({ left, right })
+  result.takes -= before.takes
+  for (const pair of before.pairs) {
+    const find = (counts: Counts) =>
+      counts.pairs.find((p) => p.expected === pair.expected && p.detected === pair.detected)
+    const l = find(left),
+      r = find(right),
+      total = find(result)
+    if (
+      !l ||
+      !r ||
+      !total ||
+      Math.min(l.count, r.count) < pair.count ||
+      Math.min(l.takes, r.takes) < pair.takes
+    )
+      return
+    total.count -= pair.count
+    total.takes -= pair.takes
+  }
+  return result
 }
 
 function summarize({ takes, pairs }: Counts) {
@@ -111,7 +137,10 @@ export function useSoundProfile(scriptId: string) {
     try {
       if (remember) localStorage.setItem(storageKey, JSON.stringify(next))
       else if (saving) localStorage.removeItem(storageKey)
-      if (saving || remember) localStorage.removeItem(oldKey)
+      if (saving || remember) {
+        localStorage.removeItem(oldKey)
+        window.dispatchEvent(new Event('coach-change'))
+      }
     } catch {
       setWarning(
         remember

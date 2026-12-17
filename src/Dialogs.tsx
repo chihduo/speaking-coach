@@ -13,9 +13,19 @@ type DialogProps = {
   hasHistory: boolean
   saving: boolean
   storageWarning: string
+  linked: boolean
 }
 
-function Editor({ panel, script, close, apply, hasHistory, saving, storageWarning }: DialogProps) {
+function Editor({
+  panel,
+  script,
+  close,
+  apply,
+  hasHistory,
+  saving,
+  storageWarning,
+  linked,
+}: DialogProps) {
   const copying = panel === 'edit' && script.kind !== 'custom'
   const [title, setTitle] = useState(
     panel === 'new' ? '' : script.title + (copying ? ' (copy)' : ''),
@@ -87,6 +97,7 @@ function Editor({ panel, script, close, apply, hasHistory, saving, storageWarnin
       {panel === 'edit' && !copying && hasHistory && (
         <p className="warning">
           Changing the sentences clears the practice history for this script.
+          {linked && ' This change applies to all linked devices when they sync.'}
         </p>
       )}
       {panel === 'edit' && storageWarning && (
@@ -99,7 +110,9 @@ function Editor({ panel, script, close, apply, hasHistory, saving, storageWarnin
       )}
       {panel === 'new' && (
         <p>
-          This browser saves your scripts and progress on this device. Clear session removes them.
+          {linked
+            ? 'Scripts and progress also go to your private server when you sync.'
+            : 'This browser saves your scripts and progress on this device. Clear session removes them.'}
         </p>
       )}
       <footer>
@@ -235,14 +248,21 @@ export function Dialog(props: DialogProps) {
             </p>
             <p>
               Open <b>Profile</b> for sound differences that recur across takes. To keep your
-              profile after reloading, enable <b>Remember sound counts on this device</b>. Turning
-              it off deletes the saved counts.
+              profile after reloading, enable{' '}
+              <b>
+                {props.linked
+                  ? 'Remember sound counts across linked devices'
+                  : 'Remember sound counts on this device'}
+              </b>
+              . Turning it off deletes the saved counts.
             </p>
             <p className="notice">
               Audio and text go to the computer hosting this app for local processing. No paid
               services are used. This browser keeps your latest recording, the matching reference
               and the report for each sentence. Recording again replaces that audio and report and
-              keeps earlier scores. Use <b>Clear history</b> to remove a script’s practice data.
+              keeps earlier scores. Use <b>Clear history</b> to remove a script’s practice data.{' '}
+              {props.linked &&
+                'When you sync, your practice, recordings, saved counts and imported media are also stored on your private server.'}
             </p>
           </>
         ) : panel === 'keys' ? (
@@ -277,6 +297,12 @@ export function Dialog(props: DialogProps) {
                 'This changes the reference across all scripts. You can review saved takes at their original voice and speed until you record those sentences again.'
               )}
             </p>
+            {props.linked && (panel === 'history' || panel === 'clear') && (
+              <p className="warning">
+                This also removes the data from your private server and other linked devices when
+                they sync.
+              </p>
+            )}
             <footer>
               <button onClick={close}>Cancel</button>
               <button className="solid" onClick={confirm}>

@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react'
 import { audio, audioError } from './audio'
+import { readSegment } from './syncMedia'
 import {
   clock,
   fromOriginal,
@@ -63,7 +64,9 @@ export function OriginalDialog({
   close,
   youtube,
   linkedVideo,
+  linked,
 }: {
+  linked: boolean
   p: Practice
   edit: boolean
   close: () => void
@@ -178,9 +181,7 @@ export function OriginalDialog({
     try {
       const ctx = await audio()
       const samples = new Int16Array(
-        await draft.media.audio
-          .slice(Math.round(start * rate) * 2, Math.round(end * rate) * 2)
-          .arrayBuffer(),
+        await readSegment(draft.media.audio, start, end, controller.current.signal),
       )
       if (previewId.current !== token) return
       const buffer = ctx.createBuffer(1, samples.length, rate)
@@ -257,7 +258,9 @@ export function OriginalDialog({
         {deleting ? (
           <p>
             Remove <b>{p.script.title}</b>, its media, transcript, recordings and history from this
-            browser? Your original files stay on your device.
+            browser? Your original files stay on your device.{' '}
+            {linked &&
+              'This also removes the import and its history from the server and linked devices when they sync.'}
           </p>
         ) : stage ? (
           <div className="importStatus" role="status">
@@ -401,7 +404,7 @@ export function OriginalDialog({
             {edit && p.history.size > 0 && (
               <p className="warning">
                 Changing text or times clears this script’s practice history. Renaming it preserves
-                history.
+                history. {linked && 'These changes apply to all linked devices when they sync.'}
               </p>
             )}
           </>
@@ -463,7 +466,7 @@ export function OriginalDialog({
                     <p className="notice">
                       Import only videos you have permission to use. Your private host requests the
                       video and captions from YouTube. Starting practice saves a copy in this
-                      browser.
+                      browser. {linked && 'Sync also stores the import on your private server.'}
                     </p>
                   )}
                 </>
@@ -522,7 +525,10 @@ export function OriginalDialog({
                   )}
                   <p className="notice">
                     Only audio goes to your private host for transcription. This browser saves the
-                    source and transcript. Use media you have permission to import.
+                    source and transcript.{' '}
+                    {linked &&
+                      'Sync also stores your imported audio, video and transcript on that server.'}{' '}
+                    Use media you have permission to import.
                   </p>
                 </>
               )}

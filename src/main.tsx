@@ -20,6 +20,8 @@ import {
   X,
 } from 'lucide-react'
 import { Dialog, type Panel } from './Dialogs'
+import { SyncButton, SyncDialog } from './SyncDialog'
+import { useSync } from './useSync'
 import { OriginalDialog } from './OriginalDialog'
 import { SyncedVideo } from './SyncedVideo'
 import { Landscape } from './Landscape'
@@ -34,13 +36,19 @@ import { api, logo, standalone, type Settings } from './session'
 import './studio.css'
 import './original.css'
 
-function Studio({ settings }: { settings: Settings }) {
+function Studio({ settings, refresh }: { settings: Settings; refresh: () => void }) {
   const p = usePractice(settings)
   const [linkedVideo, setLinkedVideo] = useState(() =>
     settings.youtube ? /^#youtube=([\w-]{11})$/.exec(location.hash)?.[1] : undefined,
   )
-  const [panel, setPanel] = useState<Panel | 'import' | 'transcript' | undefined>(
+  const [panel, setPanel] = useState<Panel | 'import' | 'transcript' | 'sync' | undefined>(
     linkedVideo ? 'import' : undefined,
+  )
+  const sync = useSync(
+    settings,
+    p.busy || p.player.playing || !!panel,
+    p.syncWarning || p.soundProfile.warning,
+    refresh,
   )
   function closeImport() {
     if (linkedVideo) history.replaceState(null, '', location.pathname + location.search)
@@ -114,7 +122,7 @@ function Studio({ settings }: { settings: Settings }) {
       window.removeEventListener('keydown', shortcuts)
     }
   }, [panel, canRecord])
-  function show(which: Panel | 'import' | 'transcript') {
+  function show(which: Panel | 'import' | 'transcript' | 'sync') {
     p.player.pause()
     setPanel(which)
   }
@@ -140,6 +148,7 @@ function Studio({ settings }: { settings: Settings }) {
             Speaking Coach
           </div>
           <nav>
+            {sync.available && <SyncButton sync={sync} disabled={busy} open={() => show('sync')} />}
             <button className="shortcuts" disabled={busy} onClick={() => show('keys')}>
               <Keyboard />
               Shortcuts
@@ -367,7 +376,7 @@ function Studio({ settings }: { settings: Settings }) {
                 </div>
               </div>
             )}
-            {!p.busy && !p.error && <Report p={p} />}
+            {!p.busy && !p.error && <Report p={p} linked={sync.linked} />}
             <Pitch p={p} help={() => show('help')} upload={upload} />
           </div>
           <ScriptPanel
@@ -394,9 +403,12 @@ function Studio({ settings }: { settings: Settings }) {
           }}
         />
       </main>
-      {panel === 'import' || panel === 'transcript' ? (
+      {panel === 'sync' ? (
+        <SyncDialog sync={sync} close={() => setPanel(undefined)} />
+      ) : panel === 'import' || panel === 'transcript' ? (
         <OriginalDialog
           p={p}
+          linked={sync.linked}
           edit={panel === 'transcript'}
           close={closeImport}
           youtube={settings.youtube}
@@ -406,6 +418,7 @@ function Studio({ settings }: { settings: Settings }) {
         panel && (
           <Dialog
             panel={panel}
+            linked={sync.linked}
             script={p.script}
             hasHistory={p.history.size > 0}
             saving={p.storing}
@@ -431,6 +444,7 @@ function Studio({ settings }: { settings: Settings }) {
 }
 
 function App() {
+  const [generation, refresh] = useState(0)
   const [settings, setSettings] = useState<Settings>()
   const [error, setError] = useState(false)
   useEffect(() => {
@@ -457,6 +471,6 @@ function App() {
         )}
       </div>
     )
-  return <Studio settings={settings} />
+  return <Studio key={generation} settings={settings} refresh={() => refresh((n) => n + 1)} />
 }
 createRoot(document.getElementById('root')!).render(<App />)

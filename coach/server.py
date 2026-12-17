@@ -1,4 +1,4 @@
-"""Stateless local API. Audio and script text only live for one request."""
+"""Speech requests are stateless. Optional owner sync uses separate routes."""
 
 import base64
 import binascii
@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import youtube
+from . import sync, youtube
 from .analysis import BadTake, Summary
 from .desktop import portable_html
 from .models import ROOT
@@ -133,6 +133,8 @@ def create_app(providers: Providers | None = None):
                 return JSONResponse({"detail": "Use a JSON request."}, status_code=415)
             length = request.headers.get("content-length", "")
             limit = 2_000_000 if request.url.path in audio_paths else 4096
+            if request.url.path == "/api/sync":
+                limit = sync.MAX_JSON
             if not length.isdecimal() or len(length) > 9 or int(length) > limit:
                 return JSONResponse(
                     {"detail": "Try a shorter clip or sentence."}, status_code=413
@@ -159,10 +161,14 @@ def create_app(providers: Providers | None = None):
             status_code=422,
         )
 
+    app.include_router(sync.router)
+
     @app.get("/api/settings")
-    def settings():
+    def settings(request: Request):
         services = app.state.providers
+        store = getattr(app.state, "sync", None)
         return {
+            **({"sync": store.account} if store and store.allowed(request) else {}),
             "voices": services.voice.voices,
             "voice": services.default_voice,
             "transcription": services.transcription is not None,

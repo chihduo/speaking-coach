@@ -1,4 +1,5 @@
 import { pcm64 } from './audio'
+import { readSegment } from './syncMedia'
 import type { Media, Original } from './scripts'
 
 export type Voice = { id: string; name: string; locale: string }
@@ -9,6 +10,7 @@ export type Settings = {
   pronunciation?: boolean
   transcription?: boolean
   youtube?: boolean
+  sync?: string
 }
 export type Summary = { duration: number; pause: number; spread: number; ending: number | null }
 export type Profile = { start: number; summary: Summary; points: [number, number][] }
@@ -140,9 +142,8 @@ export class References {
     if (!this.original) return api<Response>('reference', body, signal)
     const { audio } = await this.original.load()
     const [start, end] = this.original.metadata.ranges[index]
-    const segment = audio.slice(Math.round(start * 16000) * 2, Math.round(end * 16000) * 2)
     signal.throwIfAborted()
-    const pcm = pcm64(new Uint8Array(await segment.arrayBuffer()))
+    const pcm = pcm64(new Uint8Array(await readSegment(audio, start, end, signal)))
     return api<Response>('original', { ...body, pcm }, signal)
   }
   get(index: number): Promise<Clip> {

@@ -5,7 +5,7 @@ import type { Scores, Settings, Summary } from './session'
 
 export const speeds = [0.7, 0.8, 0.9, 1, 1.1, 1.2]
 export const takeVolumes = [100, 125, 150, 200, 300, 400]
-const storageKey = 'speaking-coach.practice.v1'
+export const storageKey = 'speaking-coach.practice.v1'
 
 export type LastAttempt = {
   archiveId?: string
@@ -94,17 +94,16 @@ function validOriginal(data: Original | undefined, count: number): data is Origi
   )
 }
 
-function restoreSession(
-  sessions: Session[],
-  saved: {
-    id: string
-    index: number
-    title?: string
-    original?: Original
-    lines?: string[]
-    history: [number, LastAttempt][]
-  },
-) {
+export type SavedSession = {
+  id: string
+  index: number
+  title?: string
+  original?: Original
+  lines?: string[]
+  history: [number, LastAttempt][]
+}
+
+function restoreSession(sessions: Session[], saved: SavedSession) {
   const { id, index, title, lines, history } = saved
   let session = sessions.find((entry) => entry.id === id)
   if (
@@ -177,8 +176,13 @@ function save(state: PracticeState, settings: Settings) {
     localStorage.removeItem(storageKey)
     return
   }
+  localStorage.setItem(storageKey, JSON.stringify(serialize(state)))
+}
+
+export function serialize(state: PracticeState) {
+  const { sessions, activeScript, voice, speed, takeVolume, showWords } = state
   // Never serialize live takes, reference clips, pitch curves or audio buffers.
-  const entries = sessions.map(({ id, index, history, script, takes }) => ({
+  const entries: SavedSession[] = sessions.map(({ id, index, history, script, takes }) => ({
     id,
     index,
     // If a retry exceeded quota the previous durable recording is still in IndexedDB.
@@ -187,17 +191,14 @@ function save(state: PracticeState, settings: Settings) {
       ? { title: script.title, lines: script.lines, original: script.original }
       : {}),
   }))
-  localStorage.setItem(
-    storageKey,
-    JSON.stringify({
-      active: sessions[activeScript].id,
-      voice,
-      speed,
-      takeVolume,
-      showWords,
-      sessions: entries,
-    }),
-  )
+  return {
+    active: sessions[activeScript].id,
+    voice,
+    speed,
+    takeVolume,
+    showWords,
+    sessions: entries,
+  }
 }
 
 export function useSavedPractice(settings: Settings) {
@@ -205,7 +206,10 @@ export function useSavedPractice(settings: Settings) {
   const [storageWarning, setStorageWarning] = useState('')
   useEffect(() => {
     try {
+      const previous = localStorage.getItem(storageKey)
       save(practice, settings)
+      if (previous !== localStorage.getItem(storageKey))
+        window.dispatchEvent(new Event('coach-change'))
       setStorageWarning('')
     } catch {
       setStorageWarning('Couldn’t update your saved practice. Check this browser’s site storage.')

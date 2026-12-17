@@ -307,7 +307,15 @@ function RhythmPanel({ rows, p }: { rows: RhythmRow[]; p: Practice }) {
   )
 }
 
-function ProfilePanel({ profile, p }: { profile: SoundProfile; p: Practice }) {
+function ProfilePanel({
+  profile,
+  p,
+  linked,
+}: {
+  profile: SoundProfile
+  p: Practice
+  linked: boolean
+}) {
   const { takes, patterns, matched, total } = profile
   // Audio never comes from saved counts. Look for an example in this open script.
   const examples = useMemo(() => {
@@ -375,7 +383,9 @@ function ProfilePanel({ profile, p }: { profile: SoundProfile; p: Practice }) {
             checked={profile.saving}
             onChange={(e) => profile.remember(e.target.checked)}
           />
-          Remember sound counts on this device
+          {linked
+            ? 'Remember sound counts across linked devices'
+            : 'Remember sound counts on this device'}
         </label>
         <p>
           {profile.saving
@@ -452,7 +462,7 @@ const ScoreHistory = memo(function ScoreHistory({
   )
 })
 
-export function Report({ p }: { p: Practice }) {
+export function Report({ p, linked }: { p: Practice; linked: boolean }) {
   const { take, soundProfile, phrase } = p
   const ready = take?.pronunciation?.status === 'ready'
   const scores = ready ? take?.pronunciation?.scores : undefined
@@ -491,7 +501,7 @@ export function Report({ p }: { p: Practice }) {
       )}
       <ScoreHistory savedPhrase={p.savedPhrase} voiceNames={p.voiceNames} />
       {(ready || soundProfile.takes > 0 || soundProfile.saving || soundProfile.warning) && (
-        <ProfilePanel p={p} profile={soundProfile} />
+        <ProfilePanel p={p} profile={soundProfile} linked={linked} />
       )}
     </section>
   )

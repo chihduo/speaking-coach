@@ -61,7 +61,7 @@ or microphone recordings are sent to YouTube. This path needs internet access
 on the host for the first import. It supports public, unrestricted recordings
 up to one hour with a compatible MP4 stream and up to 512 MB of media.
 Playback availability and captions can change. If a transfer fails, try a
-permitted local copy. The host keeps no media cache.
+permitted local copy. The importer uses no persistent cache. Device sync can store the saved lesson on the host.
 
 ## Practice
 
@@ -111,6 +111,37 @@ permitted local copy. The host keeps no media cache.
    240 characters each. **Edit** opens a copy of a built-in script. Editing
    your own text resets its history. Renaming a script preserves its history.
 
+### Continue on a phone
+
+1. Connect both devices to Tailscale with the account that owns the server.
+   Use the [private HTTPS setup](docs/private-access.md#device-sync).
+2. Start in the browser and at the HTTPS address where you already practice.
+   Choose **Sync** → **Turn on sync**. Leave this tab open until **Saved** appears.
+   This first upload can be large if you have imported videos.
+3. Open the same address on the phone and turn on sync once there. The app
+   restores your script, sentence, voice, speed, volume and word display.
+   It also brings over your scores, IPA, pitch, reports, saved sound counts
+   and latest take per sentence. Play a recording to cache its audio on the phone.
+   Imported media streams from the server, including saved YouTube lessons.
+
+Before switching devices, wait for **Saved**. The other device checks for changes
+on opening, when you return to the tab and every 15 seconds while visible.
+An open editor, playback or a recording defers the update. Choose **Sync now**
+from the status button to check immediately. **Offline** means local changes
+will retry when connected. Speech analysis, new references and uncached audio
+and video still need the server.
+
+**Review** appears when changes overlap. Choose **Keep this device** or
+**Keep server changes** for the conflicting edits. Independent sentence
+recordings merge automatically. **Pause sync** stops updates on this browser.
+The server copy remains available, and changes merge after **Resume sync**.
+
+**Clear history**, **Remove import** and **Clear session** apply to the server
+and other linked devices when they sync. Clearing the browser’s site data instead
+removes the local copy and disconnects this browser. Keep the server copy until
+you have checked the handoff. A browser at another address, such as the direct
+HTTP port, cannot read the practice saved at the HTTPS address.
+
 ### Resuming and clearing practice
 
 Reopen the same site in the same browser profile and select a practiced
@@ -128,8 +159,8 @@ toward progress, but old recordings cannot be recovered.
 
 The app keeps the script library, your position and practiced marks, voice,
 speed, **My volume**, **Show words** and latest numeric summaries in `localStorage`. It
-keeps recordings, reports and earlier scores in IndexedDB. This data
-stays on the device and uses no cookies. Browser storage can run out of
+keeps recordings, reports and earlier scores in IndexedDB. The default setup keeps
+these saves on the device. Optional sync copies them to the private host. Browser storage can run out of
 space or be cleared. If a recording cannot be saved, the app warns you
 and keeps it available in the open tab. Clearing site data removes saved
 practice from that browser profile.
@@ -233,21 +264,22 @@ on another computer, see [Tailscale access](docs/private-access.md).
 
 ### Audio and privacy
 
-Anyone with access to this browser profile can replay saved takes. Use
-**Clear session** after practicing on a shared device. For text scripts,
+Anyone with access to this browser profile can replay saved takes. Use a
+private profile and enable sync only on trusted devices. For text scripts,
 the browser requests synthesis for the current and upcoming sentences.
 For imports it decodes speech in the browser and sends individual lines of
 PCM and corrected text to the host for pitch and alignment. Local files and
 videos without usable captions also send short mono audio chunks to
-Whisper. Pictures from local files stay in the browser. IndexedDB holds
+Whisper. Pictures from local files stay in the browser unless you enable sync. IndexedDB holds
 the imported audio and optional video. The transcript and sentence ranges
 are saved alongside the script library. Long recordings can take substantial
 memory and storage. After each take
 it sends a mono recording and, with pronunciation
 enabled, the selected sentence, voice and speed. The browser retains the
 preceding word grades to show changes.
-The host processes these in memory and has no practice database. No third-party
-service receives the recordings or scripts.
+The speech endpoints process these in memory. With sync enabled, the app also
+saves practice and media in the host's private [sync storage](docs/private-access.md#storage-and-recovery).
+No third-party service receives the recordings or scripts.
 On a remote connection, the host and the device running the browser are separate
 computers. Uploading a file leaves the original on your device and saves a
 playable copy in the browser with your take.
@@ -310,7 +342,7 @@ with the old default, set `pronunciation = "pronunciada"` to enable word feedbac
 
 - [Development plan](docs/development-plan.md) describes the milestones and acceptance checks.
 - [Provider options](docs/provider-options.md) covers the local tools, alternatives and integration boundaries.
-- [Local settings](config/local.example.toml) are active by default. Copy to `config/local.toml` for private overrides. The host rejects cloud providers and server-side recording storage.
+- [Local settings](config/local.example.toml) are active by default. Copy to `config/local.toml` for private overrides. The speech endpoints reject cloud providers and recording retention. Device sync uses a separate opt-in store.
 - [Whisper small.en](https://huggingface.co/Systran/faster-whisper-small.en/tree/d1d751a5f8271d482d14ca55d9e2deeebbae577f) runs on the CPU with faster-whisper. Set `transcription = "whisper"` under `[providers]` when upgrading an old private configuration. Setting it to `"off"` disables new imports and keeps saved recordings playable.
 - [Model setup](coach/models.py) pins the [Kokoro v1.0 model and voices](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0) and [Pronunciada Q4 model](https://huggingface.co/kimitonatsu/pronunciada/tree/5859863ba5b627e5690c5ac707be723af2ea2f7f/zipa-small-crctc-500k) by SHA-256. Run the setup command again to repair an invalid download. [Kokoro weights](https://huggingface.co/hexgrad/Kokoro-82M) use Apache 2.0. Runtime components include kokoro-onnx (MIT), phonemizer (GPLv3), eSpeak NG and Praat through Parselmouth (GPLv3). Review the individual components before redistributing a bundle.
 
@@ -325,7 +357,8 @@ npm test
 The Python tests use synthetic signals and a test voice. The browser tests
 need the local models, default providers, FFmpeg and Chrome. They run
 their own server on loopback port 8766 and feed generated audio into a
-simulated microphone.
+simulated microphone. The handoff test uses a simulated owner and a temporary
+sync database shared by two isolated Chrome profiles.
 
 With the normal server running on port 8765, run `node tools/benchmark.mjs`
 for the local app or `node tools/benchmark.mjs --desktop` for the downloaded

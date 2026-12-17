@@ -1,0 +1,218 @@
+import { test, expect } from '@playwright/test'
+import { samples } from './samples.mjs'
+
+const owner = { 'Tailscale-User-Login': 'demo@example.test' }
+const button = (page, name) => page.getByRole('button', { name, exact: true })
+const status = (page) => page.locator('.syncButton')
+const saved = (page) => expect(status(page)).toHaveText('Saved', { timeout: 12000 })
+const focus = (page) => page.evaluate(() => window.dispatchEvent(new Event('focus')))
+const profileTakes = (page) =>
+  page.evaluate(() => {
+    const profiles = JSON.parse(localStorage.getItem('speaking-coach.sound-counts.v2'))
+    return Object.values(profiles).map((p) => p.takes)
+  })
+async function currentTake(page, index) {
+  return page.evaluate((i) => {
+    const data = JSON.parse(localStorage.getItem('speaking-coach.practice.v1'))
+    const session = data.sessions.find((s) => s.id === data.active)
+    return session.history.find(([key]) => key === (i ?? session.index))?.[1].archiveId
+  }, index)
+}
+const take = async (page, buffer) => {
+  const previous = await currentTake(page)
+  await page
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'take.wav', mimeType: 'audio/wav', buffer })
+  await expect.poll(() => currentTake(page), { timeout: 16000 }).not.toBe(previous)
+  await expect(page.locator('.scorecard')).toBeVisible({ timeout: 16000 })
+  await expect(page.locator('.passageWord:enabled').first()).toBeVisible()
+}
+async function enable(page) {
+  await expect(status(page)).toHaveText('Sync')
+  await status(page).click()
+  await button(page, 'Turn on sync').click()
+  await saved(page)
+}
+
+test('private sync migrates an existing movie, transfers a take, and reconciles offline edits', async ({
+  page,
+  browser,
+  request,
+}) => {
+  test.setTimeout(90000)
+  const phone = await browser.newPage({
+    viewport: { width: 375, height: 812 },
+    isMobile: true,
+    hasTouch: true,
+    extraHTTPHeaders: owner,
+  })
+  const files = [],
+    uploads = []
+  for (const p of [page, phone])
+    p.on('request', (r) => {
+      if (!r.url().includes('/api/sync')) return
+      if (r.method() === 'PUT') uploads.push(r.url())
+      if (p === phone) files.push(r)
+    })
+  try {
+    await page.goto('/')
+    await expect(button(page, 'New script')).toBeVisible()
+    await expect(status(page)).toHaveCount(0)
+    await page.setExtraHTTPHeaders(owner)
+    const { takes, movie } = await samples(request)
+    await page.reload()
+    await button(page, 'Original audio').click()
+    await page
+      .getByLabel('Choose audio or video')
+      .setInputFiles({ name: 'Talk.mp4', mimeType: 'video/mp4', buffer: movie })
+    await button(page, 'Transcribe').click()
+    await expect(page.locator('.transcriptLine')).toHaveCount(2, { timeout: 15000 })
+    await button(page, 'Start practice').click()
+    await button(page, 'Next sentence').click()
+    await expect(button(page, 'Listen')).toBeEnabled()
+    await take(page, takes[1])
+    await page.locator('.soundProfile summary').click()
+    await page.getByLabel('Remember sound counts on this device').check()
+    expect(await profileTakes(page)).toEqual([1])
+    expect(uploads).toEqual([])
+    await enable(page)
+    expect(uploads.filter((u) => u.includes('/video-'))).toHaveLength(1)
+    await phone.goto('/')
+    await expect(button(phone, 'New script')).toBeVisible()
+    expect(files).toEqual([])
+    await enable(phone)
+    expect(await profileTakes(phone)).toEqual([1])
+    await expect(phone.getByText('Sentence 2 of 2')).toBeVisible()
+    await expect(button(phone, 'Replay my recording')).toBeEnabled()
+    await expect(phone.locator('.scorecard')).toBeVisible()
+    await expect(phone.locator('.passageWord:enabled').first()).toBeVisible()
+    await expect(phone.locator('.graph').first()).toBeVisible()
+    await expect(phone.locator('video')).toHaveJSProperty('muted', true)
+    await expect(phone.locator('video')).toHaveAttribute('src', /^\/api\/sync\/files\/video-/)
+    await button(phone, 'Play together').click()
+    await expect(phone.locator('video')).toHaveJSProperty('paused', false)
+    await button(phone, 'Previous sentence').click()
+    await expect(button(phone, 'Listen')).toBeEnabled()
+    expect(files.some((r) => r.url().includes('/pcm-') && r.headers().range)).toBe(true)
+    await saved(phone)
+    await focus(page)
+    await expect(page.getByText('Sentence 1 of 2')).toBeVisible()
+    await saved(page)
+
+    // A cached pair can be opened without the network. On reconnect,
+    // merge this device's position with a recording on the other device.
+    await phone.context().setOffline(true)
+    await expect(status(phone)).toHaveText('Offline')
+    await button(phone, 'Next sentence').click()
+    await expect(button(phone, 'Replay my recording')).toBeEnabled()
+    await take(page, takes[0])
+    await saved(page)
+    await phone.context().setOffline(false)
+    await saved(phone)
+    await button(phone, 'Previous sentence').click()
+    await expect(button(phone, 'Replay my recording')).toBeEnabled()
+    await saved(phone)
+    expect(uploads.filter((u) => u.includes('/video-'))).toHaveLength(1)
+
+    // Keep the analysis API available and disconnect just the sync route.
+    // Record independent retries before reconnecting.
+    await phone.route('**/api/sync**', (route) => route.abort())
+    await button(phone, 'Next sentence').click()
+    await expect(button(phone, 'Replay my recording')).toBeEnabled()
+    await take(phone, takes[1])
+    await expect(status(phone)).toHaveText('Offline')
+    const mobileTake = await currentTake(phone)
+    await take(page, takes[0])
+    await saved(page)
+    const desktopTake = await currentTake(page)
+    await phone.unroute('**/api/sync**')
+    await focus(phone)
+    await saved(phone)
+    expect(await currentTake(phone)).toBe(mobileTake)
+    expect(await profileTakes(phone)).toEqual([4])
+    await button(phone, 'Previous sentence').click()
+    await expect(button(phone, 'Replay my recording')).toBeEnabled()
+    expect(await currentTake(phone)).toBe(desktopTake)
+    await saved(phone)
+    await focus(page)
+    await expect.poll(() => currentTake(page, 1)).toBe(mobileTake)
+    expect(await profileTakes(page)).toEqual([4])
+    await saved(page)
+
+    // A different retry of the same sentence needs an explicit choice.
+    await status(phone).click()
+    await button(phone, 'Pause sync').click()
+    await take(phone, takes[0])
+    const pendingTake = await currentTake(phone)
+    await take(page, takes[0])
+    await saved(page)
+    await status(phone).click()
+    await button(phone, 'Resume sync').click()
+    await expect(status(phone)).toHaveText('Review')
+    await status(phone).click()
+    await expect(phone.getByRole('dialog')).toContainText('sentence 1')
+    await button(phone, 'Keep this device').click()
+    await saved(phone)
+    await focus(page)
+    await expect.poll(() => currentTake(page)).toBe(pendingTake)
+    await saved(page)
+    expect(uploads.filter((u) => u.includes('/video-'))).toHaveLength(1)
+
+    await status(phone).click()
+    await button(phone, 'Pause sync').click()
+    await expect(status(phone)).toHaveText('Paused')
+    await button(phone, 'Clear history for Talk').click()
+    await button(phone, 'Clear history').click()
+    await expect(button(phone, 'Replay my recording')).toHaveCount(0)
+    await page.reload()
+    await expect(button(page, 'Replay my recording')).toBeEnabled()
+    await saved(page)
+    await button(page, 'Edit').click()
+    await button(page, 'Remove import').click()
+    await button(page, 'Remove').click()
+    await expect(page.locator('video')).toHaveCount(0)
+    await saved(page)
+    await status(phone).click()
+    await button(phone, 'Resume sync').click()
+    await expect(status(phone)).toHaveText('Review')
+    await status(phone).click()
+    await button(phone, 'Keep server changes').click()
+    await saved(phone)
+    await expect(phone.locator('video')).toHaveCount(0)
+    await phone.reload()
+    await saved(phone)
+    await expect(button(phone, 'Talk')).toHaveCount(0)
+
+    await button(phone, 'New script').click()
+    await phone.getByLabel('Script title').fill('On the road')
+    await phone.getByLabel('Practice text').fill('How are you? I am well.')
+    await button(phone, 'Start practice').click()
+    await phone.getByLabel('Speaking speed').selectOption('0.8')
+    await saved(phone)
+    await focus(page)
+    await expect(button(page, 'On the road')).toBeVisible()
+    await expect(page.getByLabel('Speaking speed')).toHaveValue('0.8')
+    await saved(page)
+    await button(page, 'Clear session').click()
+    // Clearing also waits for the local archive transaction. Observe the
+    // corresponding commit before asking the phone to pull the new revision.
+    const cleared = page.waitForResponse(
+      (r) =>
+        r.url().endsWith('/api/sync') &&
+        r.request().method() === 'POST' &&
+        r.request().postDataJSON().data.practice.sessions.length === 2 &&
+        r.ok(),
+      { timeout: 8000 },
+    )
+    await page.getByRole('dialog').getByRole('button', { name: 'Clear session' }).click()
+    await expect(button(page, 'On the road')).toHaveCount(0)
+    expect((await cleared).ok()).toBe(true)
+    await saved(page)
+    await focus(phone)
+    await expect(button(phone, 'On the road')).toHaveCount(0)
+    await expect(phone.getByLabel('Speaking speed')).toHaveValue('1')
+    await saved(phone)
+  } finally {
+    await phone.close()
+  }
+})

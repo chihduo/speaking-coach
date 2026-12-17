@@ -1,5 +1,6 @@
 import { guidance, rhythm, type Advice, type RhythmRow } from './assessment'
 import type { Media } from './scripts'
+import { fetchPair } from './syncMedia'
 import type { LastAttempt } from './practiceStorage'
 import type { Clip, Take } from './session'
 import type { SoundProfile } from './useSoundProfile'
@@ -20,8 +21,8 @@ export type Phrase = Omit<Take, 'buffer' | 'reference'> & {
   temporary?: { take: Take; previous?: LastAttempt }
 }
 
-type Samples = { sampleRate: number; channels: Float32Array[] }
-type AudioPair = { archiveId: string; learner: Samples; reference: Samples }
+export type Samples = { sampleRate: number; channels: Float32Array[] }
+export type AudioPair = { archiveId: string; learner: Samples; reference: Samples }
 
 export function describeTake(
   take: Take,
@@ -102,7 +103,7 @@ function database() {
   return pending
 }
 
-async function read<T>(store: string, run: (s: IDBObjectStore) => IDBRequest<T>) {
+export async function read<T>(store: string, run: (s: IDBObjectStore) => IDBRequest<T>) {
   const db = await database()
   return new Promise<T>((resolve, reject) => {
     const req = run(db.transaction(store).objectStore(store))
@@ -112,7 +113,7 @@ async function read<T>(store: string, run: (s: IDBObjectStore) => IDBRequest<T>)
 }
 
 // A retry replaces both clips and the report together or leaves all three alone.
-async function write(run: (info: IDBObjectStore, clips: IDBObjectStore) => void) {
+export async function write(run: (info: IDBObjectStore, clips: IDBObjectStore) => void) {
   const db = await database()
   return new Promise<void>((resolve, reject) => {
     const tx = db.transaction([reports, audio], 'readwrite')
@@ -150,12 +151,23 @@ export async function readScript(id: string) {
   return read<Phrase[]>(reports, (store) => store.getAll(scriptRange(id)))
 }
 
+export type RemotePair = { archiveId: string; remote: true }
+
 export async function readTake(phrase: Phrase): Promise<Take> {
   if (phrase.temporary) return phrase.temporary.take
-  const pair = await read<AudioPair | undefined>(audio, (store) =>
-    store.get([phrase.scriptId, phrase.sentence]),
-  )
-  if (!pair || pair.archiveId !== phrase.archiveId) throw new Error('Saved audio unavailable')
+  const key = [phrase.scriptId, phrase.sentence]
+  const stored = await read<AudioPair | RemotePair | undefined>(audio, (store) => store.get(key))
+  if (!stored || stored.archiveId !== phrase.archiveId) throw new Error('Saved audio unavailable')
+  const pair = 'remote' in stored ? await fetchPair(phrase.archiveId) : stored
+  if ('remote' in stored) {
+    // Cache just the requested pair. A retry or a clear may have won the race.
+    await write((_, clips) => {
+      const check = clips.get(key)
+      check.onsuccess = () => {
+        if (check.result?.archiveId === pair.archiveId) clips.put(pair, key)
+      }
+    }).catch(() => {}) // Playback still works if the local cache is full.
+  }
   return {
     ...phrase,
     buffer: unpack(pair.learner),
@@ -180,8 +192,10 @@ export async function readMedia(id: string) {
 export function eraseTakes(id?: string, removeMedia = false) {
   return write((info, clips) => {
     for (const store of [info, clips]) {
-      if (id === undefined) store.clear()
-      else store.delete(scriptRange(id))
+      if (id !== undefined) store.delete(scriptRange(id))
+      else if (store === info)
+        store.delete(IDBKeyRange.lowerBound([])) // Keep the sync checkpoint.
+      else store.clear()
     }
     if (id && removeMedia) clips.delete(id)
   })

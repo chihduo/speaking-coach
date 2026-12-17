@@ -2,6 +2,7 @@
 [practice]
 language = "en-US"
 speed = 1.0
+# Speech analysis is always transient. Optional device sync is enabled separately with --sync.
 save_recordings = false
 
 [providers]

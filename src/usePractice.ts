@@ -44,7 +44,7 @@ export function usePractice(settings: Settings) {
         })),
     }
   }, [id, script.original])
-  const [picture, setPicture] = useState<{ id: string; file: Blob }>()
+  const [picture, setPicture] = useState<{ id: string; file: Blob | string }>()
   useEffect(() => {
     let active = true
     setPicture(undefined)
@@ -62,6 +62,12 @@ export function usePractice(settings: Settings) {
     }
   }, [id, source])
   const [archiveWarning, setArchiveWarning] = useState('')
+  // A missing remote clip may be a deletion waiting to sync. Block a
+  // library replacement only if unsaved local work would be lost.
+  const temporary = useMemo(
+    () => sessions.some((s) => Array.from(s.takes.values()).some((t) => t.temporary)),
+    [sessions],
+  )
   const [activeAudio, setActiveAudio] = useState<{ phrase: Phrase; take: Take }>()
   const wordRequest = useRef(0)
   const takes = useMemo(
@@ -537,6 +543,11 @@ export function usePractice(settings: Settings) {
   return {
     sessions,
     storageWarning: archiveWarning || storageWarning,
+    syncWarning:
+      storageWarning ||
+      (temporary
+        ? 'A take is only available in this tab. Free up site storage and retry the recording before syncing.'
+        : ''),
     phrase,
     savedPhrase: records.get(index),
     voiceNames: source

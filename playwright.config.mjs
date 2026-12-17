@@ -7,7 +7,7 @@ export default defineConfig({
   retries: 0,
   use: { baseURL: 'http://127.0.0.1:8766', channel: 'chrome' },
   webServer: {
-    command: '.venv/bin/python -m coach.serve --port 8766',
+    command: '.venv/bin/python -m tests.browser_server',
     url: 'http://127.0.0.1:8766/api/settings',
     reuseExistingServer: false,
     timeout: 25000,

@@ -35,7 +35,7 @@ function frame(p: Practice, start: number, end: number) {
   }
 }
 
-export function SyncedVideo({ p, file }: { p: Practice; file: Blob }) {
+export function SyncedVideo({ p, file }: { p: Practice; file: Blob | string }) {
   const ref = useRef<HTMLVideoElement>(null)
   const [ready, setReady] = useState(false)
   const [error, setError] = useState(false)
@@ -44,7 +44,7 @@ export function SyncedVideo({ p, file }: { p: Practice; file: Blob }) {
 
   useEffect(() => {
     const video = ref.current!
-    const url = URL.createObjectURL(file)
+    const url = typeof file === 'string' ? file : URL.createObjectURL(file)
     setReady(false)
     setError(false)
     video.src = url
@@ -52,7 +52,7 @@ export function SyncedVideo({ p, file }: { p: Practice; file: Blob }) {
       video.pause()
       video.removeAttribute('src')
       video.load()
-      URL.revokeObjectURL(url)
+      if (typeof file !== 'string') URL.revokeObjectURL(url)
     }
   }, [file])
 
@@ -82,6 +82,7 @@ export function SyncedVideo({ p, file }: { p: Practice; file: Blob }) {
       <video
         ref={ref}
         muted
+        preload="metadata"
         playsInline
         disablePictureInPicture
         aria-label="Muted practice video"

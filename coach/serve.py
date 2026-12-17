@@ -18,12 +18,21 @@ def main():
     parser.add_argument(
         "--tailnet", action="store_true", help="Also listen directly on Tailscale IPv4"
     )
+    parser.add_argument(
+        "--sync",
+        action="store_true",
+        help="Enable owner sync via Tailscale Serve on HTTPS port 8443",
+    )
     args = parser.parse_args()
+    if args.sync and not args.tailnet:
+        parser.error("--sync needs --tailnet and Tailscale Serve")
     if not (ROOT / "dist" / "index.html").is_file():
         parser.error("Run npm run build first.")
     addresses = ["127.0.0.1"]
     if args.tailnet:
-        status = json.loads(subprocess.check_output(["tailscale", "status", "--json"], timeout=5))
+        status = json.loads(
+            subprocess.check_output(["tailscale", "status", "--json"], timeout=5)
+        )
         if status["BackendState"] != "Running":
             parser.error("Connect Tailscale first.")
         node = status["Self"]
@@ -43,8 +52,19 @@ def main():
             listener.bind((address, args.port))
             sockets.append(listener)
             print(f"Listening on http://{address}:{args.port}", flush=True)
+        from .server import app
+
+        if args.sync:
+            from .sync import Store
+
+            owner = status.get("User", {}).get(str(node["UserID"]), {}).get("LoginName")
+            if not owner or node.get("Tags"):
+                parser.error("Sync needs a Tailscale user-owned host")
+            app.state.sync = Store(
+                ROOT / "data" / "sync", owner, f"https://{name}:8443"
+            )
         cfg = uvicorn.Config(
-            "coach.server:app",
+            app,
             access_log=False,
             proxy_headers=False,
             limit_concurrency=16,
