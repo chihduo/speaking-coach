@@ -398,9 +398,12 @@ npm run build
 ```
 
 Open [Speaking Coach on this computer](http://127.0.0.1:8765). For subsequent
-starts, run the last command. Rebuild after frontend changes. See
-[private access](docs/private-access.md) for Tailscale deployment, microphone
-options, device sync and instructions for keeping the service running.
+starts, run the last command. Rebuild after frontend changes.
+
+On Linux with systemd, run `./tools/install_service.py` to start the local
+app automatically at boot. See [automatic startup](docs/private-access.md#start-automatically-on-linux)
+for preview, Tailscale and device sync options. The [private access guide](docs/private-access.md)
+also covers HTTPS and microphone access.
 
 ### Audio and privacy
 

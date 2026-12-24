@@ -93,6 +93,55 @@ assumption. Tagged devices without a user identity do not qualify.
   media. It leaves stored files in place. To clear the synced library from
   the app, use **Clear session** while connected and wait for **Saved**.
 
+## Start automatically on Linux
+
+On a host running systemd, finish [local setup](../README.md#run-locally)
+and choose the access you want at boot. Run one of these commands from the
+checkout you want to serve.
+
+| Access | Registration command |
+| --- | --- |
+| This computer only | `./tools/install_service.py` |
+| This computer and the tailnet | `./tools/install_service.py --tailnet` |
+| Tailnet with [device sync](#device-sync) | `./tools/install_service.py --sync` |
+
+For either Tailscale option, connect the host first. The installer leaves
+Tailscale Serve and its HTTPS routes unchanged. The sync option includes
+`--tailnet` and requires the [private HTTPS route](#optional-private-https)
+on port 8443.
+
+The [installer](../tools/install_service.py) uses the checkout's absolute
+path and runs the app as the Linux account that owns that directory. To
+choose another account, add `--user alice` with the appropriate login name.
+The account must be non-root, able to read the app, run its virtual
+environment and write its practice data. The checkout must be available at
+boot, before anyone logs in.
+
+For example, preview the sync configuration, register it and check that
+systemd reports `enabled`.
+
+```sh
+./tools/install_service.py --sync --dry-run
+./tools/install_service.py --sync
+systemctl is-enabled speaking-coach.service
+```
+
+The preview prints the unit without making changes. Registration uses
+`sudo` when needed to install or update `/etc/systemd/system/speaking-coach.service`,
+reload systemd and enable startup at the next boot. It leaves the current
+session running. After boot, systemd retries every 15 seconds if the app
+exits, including while Tailscale connects.
+
+To switch over before rebooting, stop any manual or tmux instance using
+port 8765 first. Then run `sudo systemctl start speaking-coach.service`.
+Check `systemctl status speaking-coach.service` or read the current boot's
+logs with `journalctl -u speaking-coach.service -b`.
+
+If you move the checkout or change access modes, rerun registration with
+the desired options. To apply an update to an already running service,
+run `sudo systemctl restart speaking-coach.service`. To stop it and turn
+off automatic startup, run `sudo systemctl disable --now speaking-coach.service`.
+
 ## Keeping the prototype running
 
 For a detached session from the project root, use the following commands on
