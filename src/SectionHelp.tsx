@@ -59,7 +59,7 @@ const sections = {
   },
   'Pitch overview': {
     description:
-      'Each small chart covers one sentence. The green reference curve appears before you listen. After you record, your voice appears in orange. The highlighted chart is your current sentence.',
+      'Each small chart covers one sentence. Recordings appear newest first. The highlighted chart is your current sentence. If you haven’t recorded it yet, its green reference curve appears at the top. Recording adds your voice in orange.',
     tip: 'Follow the moving line as you listen. Tap a point on the curve to open Pitch comparison, then press Play to hear the reference from there.',
   },
   'Pitch comparison': {

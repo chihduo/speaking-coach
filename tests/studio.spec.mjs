@@ -1581,7 +1581,7 @@ test('pitch overview previews the reference before listening and follows the sel
   await expect(overview.locator('path.take')).toHaveCount(0)
 })
 
-test('pitch overview fits whole recordings in script order and opens the requested point silently', async ({
+test('pitch overview shows newest recordings first and opens the requested point silently', async ({
   page,
   request,
 }) => {
@@ -1597,13 +1597,15 @@ test('pitch overview fits whole recordings in script order and opens the request
   await button(page, 'Start practice').click()
   const overview = page.getByRole('region', { name: 'Passage pitch overview' })
   const plots = overview.locator('.overviewPlot')
-  await expect(overview.locator('.overviewLine b')).toHaveText(['Line 1'])
+  const labels = overview.locator('.overviewLine b')
+  await expect(labels).toHaveText(['Line 1'])
 
   for (const [count, i] of [1, 0, 2].entries()) {
     await page.locator('.script ol button').nth(i).click()
     await expect(button(page, 'Listen')).toBeEnabled()
     await expect(plots).toHaveCount(count + 1)
     await expect(plots.locator('path.take')).toHaveCount(count)
+    await expect(labels.first()).toHaveText('Line ' + (i + 1))
     await expect(overview.locator('[aria-current] path.take')).toHaveCount(0)
     await page.locator('input[type=file]').setInputFiles({
       name: 'line.wav',
@@ -1627,23 +1629,30 @@ test('pitch overview fits whole recordings in script order and opens the request
       await expect(active.locator('path.' + part)).toHaveAttribute('d', segments.join(' '))
     }
   }
-  await expect(overview.locator('.overviewLine b')).toHaveText(['Line 1', 'Line 2', 'Line 3'])
+  const newestFirst = ['Line 3', 'Line 1', 'Line 2']
+  await expect(labels).toHaveText(newestFirst)
   await page.setViewportSize({ width: 320, height: 740 })
   const grid = overview.locator('.overviewLines')
+  await expect.poll(() => grid.evaluate((e) => e.scrollTop)).toBe(0)
+  // Selecting an older take reveals its chart without changing recency.
+  await page.locator('.script ol button').nth(1).click()
   await expect.poll(() => grid.evaluate((e) => e.scrollTop)).toBeGreaterThan(0)
+  await expect(labels).toHaveText(newestFirst)
   await button(page, 'Show all 3 lines').click()
   expect(
     await grid.evaluate((e) => e.scrollHeight <= e.clientHeight && e.scrollWidth <= e.clientWidth),
   ).toBe(true)
-  const first = plots.first()
-  const bounds = await first.boundingBox()
-  await first.click({ position: { x: bounds.width * 0.86, y: 30 } })
+  const lineOne = overview
+    .getByRole('button', { name: /Inspect pitch for sentence 1/ })
+    .locator('.overviewPlot')
+  const bounds = await lineOne.boundingBox()
+  await lineOne.click({ position: { x: bounds.width * 0.86, y: 30 } })
   await expect(page.locator('#pitch-comparison')).toBeFocused()
   await expect(page.locator('.sentence')).toContainText('Sentence 1 of 3')
   await expect(page.locator('.cursor.reference')).toBeInViewport()
   const cursor = (locator) => locator.evaluate((el) => parseFloat(el.style.left) / 100)
   expect(await cursor(page.locator('.cursor.reference'))).toBeCloseTo(0.86, 2)
-  expect(await cursor(first.locator('i.reference'))).toBeCloseTo(0.86, 2)
+  expect(await cursor(lineOne.locator('i.reference'))).toBeCloseTo(0.86, 2)
   expect(await page.locator('.pitchWindow').evaluate((el) => el.scrollLeft)).toBeGreaterThan(0)
   expect(await page.evaluate(() => window.starts)).toEqual([])
   await button(page, 'Play').click()
@@ -1652,6 +1661,17 @@ test('pitch overview fits whole recordings in script order and opens the request
   await overview.getByRole('button', { name: /Inspect pitch for sentence 2/ }).press('Enter')
   await expect(page.locator('#pitch-comparison')).toBeFocused()
   await expect(page.locator('.sentence')).toContainText('Sentence 2 of 3')
+  await expect(button(page, 'Replay my recording')).toBeEnabled()
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'retry.wav',
+    mimeType: 'audio/wav',
+    buffer: await example(request, lines[1]),
+  })
+  const afterRetry = ['Line 2', 'Line 3', 'Line 1']
+  await expect(labels).toHaveText(afterRetry)
+  await page.reload()
+  await expect(labels).toHaveText(afterRetry)
+  await expect(plots.locator('path.take')).toHaveCount(3)
   expect(await page.pageErrors()).toEqual([])
 })
 

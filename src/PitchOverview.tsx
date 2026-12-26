@@ -43,9 +43,11 @@ export function PitchOverview({ p }: { p: Practice }) {
     if (!p.phrase && p.clip) return { sentence: p.index, text: p.lines[p.index], reference: p.clip }
   }, [p.phrase, p.clip, p.index, p.lines])
   const plots = useMemo(() => {
-    const lines: PitchLine[] = Array.from(p.takes.values())
-    if (preview) lines.push(preview)
-    return lines.sort((a, b) => a.sentence - b.sentence)
+    const recordedAt = (take: Phrase) => take.attempts.at(-1)?.recordedAt ?? 0
+    const saved = Array.from(p.takes.values()).sort(
+      (a, b) => recordedAt(b) - recordedAt(a) || a.sentence - b.sentence,
+    )
+    return preview ? [preview, ...saved] : saved
   }, [p.takes, preview])
 
   useLayoutEffect(() => {

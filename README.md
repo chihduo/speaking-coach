@@ -422,10 +422,11 @@ The **green** reference curve appears as soon as the current sentence is
 ready, before you press Play. Follow the moving cursor as you listen.
 Recording adds your **orange** curve to the same chart.
 
-The overview keeps your latest take for each recorded line at the current
-voice and speed. It also previews the selected line if you haven't recorded
-it yet. Lines appear in script order, with the current sentence highlighted.
-Choose **Show all** to expand a long passage.
+The overview shows your latest take for each line at the current voice and
+speed, newest first. Recording a line again moves its chart to the top.
+The current sentence is highlighted. If you haven't recorded it yet, its
+reference preview appears above the recordings. Choose **Show all** to
+expand a long passage.
 
 Look for a rise in one voice where the other falls. Select that point to open
 [Pitch comparison](#pitch-comparison) at the same position without starting
