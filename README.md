@@ -5,35 +5,49 @@ then compare the two voices and pick one change to try. You can use a local AI
 voice, an audio or video file, or a YouTube lesson. The speech models run on
 your computer or private host without a paid service or API key.
 
-[Run locally](#run-locally) · [Practice](#practice) · [Import a lesson](#practice-with-original-audio) · [Pitch](#pitch-overview) · [Pronunciation](#pronunciation) · [Report](#practice-report) · [Playback](#playback-controls) · [Device sync](#continue-on-a-phone) · [All screenshots](docs/screenshots)
+[Run locally](#run-locally) · [Practice](#practice) · [Daily Practice](#daily-practice) · [Import a lesson](#practice-with-original-audio) · [Pitch](#pitch-overview) · [Pronunciation](#pronunciation) · [Report](#practice-report) · [Playback](#playback-controls) · [Device sync](#continue-on-a-phone) · [All screenshots](docs/screenshots)
 
 ![Shadowing studio with How to practice, Original audio and New script](docs/screenshots/studio.png)
 
 ## Practice
 
+Select the circled **?** beside a heading for an explanation and a practice
+tip for that section. Opening help pauses playback. Close it with **×**, Esc
+or a tap outside the popup, then press **Resume** to keep listening.
+**How to practice** in the top bar opens the full guide.
+
 1. Open **University classroom** to try the first sentence, choose **New script**
    to paste your own text, or select **Original audio** to follow a speaker.
-2. Press **Listen**. Notice which syllable the speaker holds or stresses.
+2. Press **Listen**, or **Play** below a video. Notice which syllable the
+   speaker holds or stresses.
 3. Press **Record**, allow microphone access, repeat the line and press **Stop**.
    Recording stops automatically after 45 seconds.
-4. Press **Replay** to hear yourself. Use **Play both** to hear the example
+4. Press **Play** in **My recording** to hear yourself. Use **Play both** to hear the example
    first or **Play together** to listen for a difference in timing.
 5. Choose one suggestion under **Report**, then press **Retry**. Use the arrows
    beside the sentence to move on when you're ready.
 
 ![Sentence 12 of 188 with navigation arrows and the word helpful selected](docs/screenshots/practice-sentence.png)
 
-After a take, **Retry** replaces **Record**. **Replay** beside it starts your
-latest take from the beginning. Playback trims silence at the edges, leaves
-a small margin for consonants and keeps pauses inside the sentence.
+After a take, **My recording** appears below the sentence. Drag the orange
+slider or jump five seconds in either direction to find a word. **Play**,
+**Pause** and **Resume** share one button. **Retry** sits immediately to its
+right and starts a new take. The circular arrow replays your recording from
+the beginning, even during playback.
 
-![Original source, Listen, Retry, Replay, recording volume at 150% and speed at 1.0×](docs/screenshots/recording-controls.png)
+You can switch to the video or compare a word and then resume your recording
+where you left off. The recording position resets when you change sentences,
+replace the take or reload the page. The slider follows the trimmed audio,
+including a small margin for consonants and pauses inside the sentence.
+
+![My recording paused at 0.9 seconds with Retry right of Resume, five-second jumps, a circular replay arrow and volume at 150%](docs/screenshots/recording-controls.png)
 
 - Set the example speed from **0.7× to 1.2×**. For imported audio, the app
   preserves pitch and recalculates the word timings.
-- Use **My volume** (the speaker icon) to boost your voice from **100% to
-  400%** during playback, including word comparisons. The reference stays
-  at its original level. The setting leaves the saved audio and scores unchanged.
+- Use **My volume** in **My recording** to boost your recording from **100% to
+  400%**. For video lessons, **Video volume** beside the speed selector
+  adjusts the original speaker independently. Both controls work during
+  playback and comparisons. Saved audio and scores stay unchanged.
 
 ### Microphone and file upload
 
@@ -80,6 +94,136 @@ preserves the history.
 Kokoro reads text scripts. Choose **Bella**, **Michael** or **Heart** for US
 English with word feedback. **Emma** and **George** provide UK English with
 pitch, timing and playback comparisons.
+
+### My favorites
+
+Select the star beside a sentence number to bookmark a phrase, even before
+you record it. Open **My favorites → Phrases** in the top bar to see saved
+phrases from text scripts, imported recordings and videos. On phones, tap
+the star and count. The count includes both phrases and word examples.
+
+![My favorites with a source filter, score history and pitch comparison](docs/screenshots/favorites.png)
+
+- Search the text or filter by source. Sort by **Recently bookmarked**,
+  **Lowest score** (overall) or **Least recently practiced** (unrecorded first).
+- Play **Reference** or **My recording** from the list. **History** shows
+  attempt dates and scores, the latest pitch curves and a practice suggestion.
+  Pronunciation uses accuracy. Rhythm uses prosody, which also covers stress
+  and intonation. Changes compare consecutive takes at the same voice and speed.
+- Select **Practice** on a phrase, or use **Practice all** or **Shuffle** for
+  the filtered list. The arrows and ← → keys move through the chosen phrases
+  across sources. Each opens with its last recorded voice and speed when
+  available. **Exit favorites** returns to your previous script, sentence and
+  video position.
+
+Favorites use the original sentence's history and media. A retry replaces
+the latest audio and full report and keeps earlier scores. Removing a star
+keeps the history. If you edit a script, unchanged sentences keep their stars.
+The app matches repeated lines in their order of appearance.
+
+#### Favorite words
+
+After recording a sentence with word feedback, save an underlined word in
+either of two ways.
+
+- Tap it to jump to **Passage IPA**. Use the star beside **Compare word**
+  in Pronunciation. The word picker works here too.
+- Right-click the word, hold it on a touch screen or focus it and press
+  **Shift + F10**. Choose **Add to favorites** in the popup. **Listen** plays
+  the speaker's word. **Compare word** plays both versions.
+
+![Word menu for “think” with Listen, Compare word and Add to favorites](docs/screenshots/word-menu.png)
+
+Open **My favorites → Words**. Each star saves the specific occurrence,
+independently of the sentence star. Words with the same spelling share a card.
+Choose an example to see the original sentence and its latest grade and IPA.
+**My word** plays your recording. **Details** opens sound guidance and the
+grade history. Word playback requires matching timings for that example.
+
+![Word favorites with the selected word in context, sound guidance and grade history](docs/screenshots/word-favorites.png)
+
+**Suggested words** uses the latest reports and available sound counts.
+It flags a grade below 7, two consecutive grades below 8, recurring sound
+substitutions or repeated stress differences. An uncertain sound alone does
+not trigger a suggestion. Use the star to keep any example you want to revisit.
+
+Search for a word or filter by source and expected IPA sound, then choose
+**Practice**, **Practice all** or **Shuffle**. Record the full sentence for a
+new grade on the highlighted word. A retry updates the original sentence's
+recording and feedback. Removing a word star preserves its practice history.
+**Clear history** keeps word bookmarks but removes the recordings and grades.
+
+## Daily Practice
+
+Open **Daily Practice** in the top bar, or the calendar icon on a phone.
+You can bookmark the dashboard by adding `/#daily` to the site address.
+It has a separate list for the [Interactive English course](https://www.youtube.com/playlist?list=PL22PlEs4C28OQqfekW9KaLA454EI54JUZ).
+Your studio script, position and playback settings stay in place.
+
+![Course dashboard with lesson progress, filters and a suggested first lesson](docs/screenshots/daily-practice.png)
+
+1. Choose **Start lesson** to try the suggested American Accent Workout, or
+   search for another lesson and select **Start**. Only the selected video
+   is imported. Use videos you have permission to import. **Refresh playlist**
+   checks YouTube for changes and keeps your saved lessons available.
+2. Select an exercise. **Demonstration** restarts the selected example.
+   **Loop** repeats it with a short pause. **Explanation** opens the surrounding
+   chapter or a shorter excerpt for long chapters. Closing it returns you to
+   the same exercise. On phones, **Exercises** jumps to the list.
+3. Press **Record**, say the line and press **Stop**. Review the pitch, IPA
+   and pronunciation feedback. You can star phrases and words in the same
+   **My favorites** list you use in the studio.
+4. Choose **All lessons** to browse the course or **Exit lesson** to return
+   to your previous practice. **Continue** resumes your last lesson.
+
+![Daily Practice with the video, demonstration controls and grouped exercises](docs/screenshots/daily-lesson.png)
+
+### Instructor's comments
+
+![Lesson 02 comments on reductions, vowel sounds and stress timing](docs/screenshots/instructor-comments.png)
+
+Choose a topic below the video to hear the instructor explain the current
+phrase. **Play all** plays the related comments in order. **Show transcript**
+shows the saved captions or Whisper text for the selected clip. Use the
+arrow beside the heading to collapse the panel while you practice.
+
+Use the video controls to pause, seek, restart or slow down an explanation.
+**Space** pauses and resumes it. **Exercise** or **Esc** returns early.
+When playback ends, your place in the sentence, speaking speed, recording
+and scores are still there. Use **Explanation** for the surrounding lesson
+when you want more context or a phrase has no matching comment.
+
+The [comment index](src/instructorCues.json) covers the 21 videos in the
+built-in playlist. It contains topic labels and original video times in
+seconds. Each group pairs a list of exercise intervals with a list of
+comment clips, each stored as `[start, end, title]`. More specific groups
+come first. The app matches repeated demonstrations by time, so existing
+imports work without downloading the lesson again. New videos added by
+**Refresh playlist** need their own entries to show this panel.
+
+### Progress and editing
+
+Each exercise with a take counts once toward completion. The average uses
+the latest available overall grade per exercise. **Review** finds lessons
+where the latest overall grade is below 8 or a word grade is below 7.
+Open a result to jump to the first such exercise. **Review mistakes** in
+the lesson filters its list using the same thresholds.
+
+The app uses chapter titles, English captions or local Whisper, and repeated
+phrases to suggest exercises. It groups repeated demonstrations, keeps longer
+variations separate, and falls back to transcript lines if it finds no clear
+repetitions. Automatic text and timing can be wrong, especially with fast speech.
+
+- **Edit** previews alternate examples and lets you correct the text and
+  times. Saving a change resets only this exercise's recording and grades.
+  Changing the text also removes its word bookmarks.
+- **Full transcript** lets you search and play any line. Use **+** to add
+  a missing exercise, including a line from an explanation.
+- **Remove lesson** deletes the lesson, its media, bookmarks and practice
+  history. Linked devices receive these changes through private sync.
+
+Daily Practice prefers 720p and accepts public lessons up to 65 minutes
+and 512 MB. **Original audio** keeps its separate one-hour limit.
 
 ## Practice with original audio
 
@@ -131,10 +275,25 @@ and have no overlap.
 
 ![Muted practice video showing the current position and the end of the sentence](docs/screenshots/muted-video.png)
 
-The video stays muted. **Listen** plays the original soundtrack for the
-selected sentence. The picture follows playback, seeking, word comparisons
-and endings. During recording it provides a silent cue. During replay it
-follows the duration of your take.
+The bar directly below the video plays the original soundtrack for the
+selected sentence. The corner clock shows the time in the full video.
+The slider shows elapsed time and duration within this sentence.
+
+- Press **Play**, **Pause** or **Resume** in the same spot, or use Space.
+  Drag the slider or jump five seconds in either direction. The controls
+  stay within the sentence. **Restart sentence** starts it again immediately.
+- If the speaker is quiet, use the speaker icon beside speed to raise
+  **Video volume**. Start at **125%** and adjust while listening. Choose
+  **100%** to return to the original level. The setting carries across videos.
+- Changing speed keeps you on the same word. You can pause, record a take,
+  listen to a word comparison, then press **Resume** under the video.
+  The player under the pitch chart still controls the selected comparison.
+- The app remembers the current sentence and paused position for each
+  video, including when you reopen the lesson. Selecting a different sentence
+  starts that line at the beginning. Playback stops at the end of the line.
+
+The picture stays muted. It follows playback and seeking, gives you a
+silent cue while recording and follows your timing during replay.
 
 Pitch and rhythm use the original speaker. Pronunciation feedback uses the
 reviewed text and a US English target. A transcript error or a different
@@ -144,7 +303,7 @@ accent can affect the result, so listen before deciding what to change.
 
 ![Quick links to Report, Rhythm and stress, Profile and Pitch chart](docs/screenshots/quick-links.png)
 
-The links under **Replay** take you to the relevant panels. Start with
+The links below the recording controls take you to the relevant panels. Start with
 **Pitch chart** to inspect a word or **Report** for a suggested exercise.
 **Rhythm & stress** and **Profile** appear when word analysis is available.
 
@@ -152,10 +311,14 @@ The links under **Replay** take you to the relevant panels. Start with
 
 ![Pitch overview of five recorded sentences, with line 12 outlined and both voices overlaid](docs/screenshots/pitch-overview.png)
 
-Each plot shows the latest take for one recorded line at the current voice
-and speed. Lines appear in script order. **Teal** is the reference and
-**orange** is your voice. The outline marks the current sentence. Choose
-**Show all** to expand a long passage.
+The **green** reference curve appears as soon as the current sentence is
+ready, before you press Play. Follow the moving cursor as you listen.
+Recording adds your **orange** curve to the same chart.
+
+The overview keeps your latest take for each recorded line at the current
+voice and speed. It also previews the selected line if you haven't recorded
+it yet. Lines appear in script order, with the current sentence highlighted.
+Choose **Show all** to expand a long passage.
 
 Look for a rise in one voice where the other falls. Select that point to open
 [Pitch comparison](#pitch-comparison) at the same position without starting
@@ -311,6 +474,7 @@ A different delivery can still sound natural.
 | P / T | Play both in sequence / play together. |
 | ← / → | Change sentence, or seek 0.05 seconds with the slider focused. |
 | Shift + ← / → | Seek 0.01 seconds on the slider. |
+| Shift + F10 | Open the menu for a focused word in the practice sentence. |
 | Home / End | Jump to the start / end of the focused slider. |
 | Esc | Stop playback, discard an active recording or close a dialog. |
 
@@ -332,14 +496,14 @@ corresponding data on the host and other linked devices when they sync.
 
 - **Clear history** restarts the selected script at sentence one. It removes
   its recordings, scores, reports and associated sound counts. The script,
-  imported media and other scripts' progress remain. Legacy counts without a
+  favorites, imported media and other scripts' progress remain. Legacy counts without a
   script ID stay in the overall profile.
-- **Edit** → **Remove import** deletes the imported media, transcript and
+- **Edit** → **Remove import** deletes the imported media, transcript, favorites and
   practice data for that lesson. The source file on your device is unchanged.
 
 <img src="docs/screenshots/clear-session.png" alt="Clear session below the library" width="156">
 
-**Clear session** removes all imports, custom scripts, recordings, history
+**Clear session** removes all imports including Daily Practice lessons, custom scripts, favorites, recordings, history
 and sound counts and restores the default settings. The two built-in scripts
 remain available.
 
@@ -355,7 +519,7 @@ The direct HTTP address and downloaded HTML client do not offer sync.
 2. Choose **Sync** → **Turn on sync** and keep the tab open until **Saved**
    appears. A first upload that includes videos can take several minutes.
 3. Open the same HTTPS address on the phone and turn on sync there. The app
-   restores scripts, sentence position, voice, speed, volume, word display,
+   restores scripts, favorites, sentence and video position, voice, speed, both volume settings, word display,
    scores, IPA, pitch, reports and saved sound counts. It fetches and caches
    a sentence's audio pair when you open that take. Imported audio and video
    can stream from the private host.
@@ -411,9 +575,9 @@ The browser and the computer running the coach may be different devices.
 
 | Where | What happens |
 | --- | --- |
-| Browser | `localStorage` holds scripts, transcript timings, progress, preferences, numeric summaries and optional sound counts. IndexedDB holds reports, score history, recordings and imported media or their synced references. |
+| Browser | `localStorage` holds scripts, favorites, transcript timings, progress, preferences, numeric summaries and optional sound counts. IndexedDB holds reports, score history, recordings and imported media or their synced references. |
 | Speech host | The browser requests the current and upcoming text references. For imports it sends individual audio segments and reviewed text for analysis. Local transcription sends short mono chunks to Whisper. Each take sends mono audio and, when pronunciation is enabled, the sentence, voice and speed. The speech endpoints process requests in memory. |
-| YouTube | The host requests the chosen video, audio and captions. The importer sends no practice recordings, scripts or browser cookies to YouTube and has no persistent media cache. |
+| YouTube | Daily Practice requests visible thumbnails through the host. Refresh requests the playlist index. Starting an import requests the selected video, audio and captions. The importer sends no practice recordings, scripts or browser cookies to YouTube and has no persistent media cache. |
 | Optional sync | The private host stores a copy of practice data, including saved recordings and imported media. See [storage and recovery](docs/private-access.md#storage-and-recovery) for file locations and backups. |
 
 Anyone using the same browser profile can replay saved takes. Use a private
