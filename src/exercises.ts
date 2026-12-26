@@ -151,11 +151,68 @@ function repeatedWords(words: Line[], start: number, end: number) {
   return [...groups.values()].filter((g) => g.matches.length >= 2)
 }
 
+// Repeat-after-me lessons include short replies that would be noisy as
+// arbitrary word matches. Require a complete utterance and a nearby repeat.
+// Also accept a repeat split at a punctuation break by the transcriber.
+function shadowingExamples(lines: Line[], words: Line[], start: number, end: number) {
+  const chunk = lines.filter((l) => l.start >= start && l.start < end && l.end - l.start >= 0.2)
+  const names = chunk.map((l) => key(l.text).replace(/\blotta\b/g, 'lot of'))
+  const groups = new Map<string, Group>()
+  for (const [i, name] of names.entries()) {
+    if (
+      !chunk[i].text.trim().includes(' ') ||
+      directive.test(name) ||
+      /^(thank you|all right|very good|good job|well done|great job|next up)$/.test(name)
+    )
+      continue
+    groups.set(name, { text: name, count: name.split(' ').length, matches: [] })
+  }
+  for (const [i, line] of chunk.entries()) {
+    const group = groups.get(names[i])
+    group?.matches.push({ ...line, quality: 1 })
+    const next = chunk[i + 1]
+    if (!next || next.start - line.end > 0.65 || next.end - line.start > 28) continue
+    const pair = groups.get(names[i] + ' ' + names[i + 1])
+    pair?.matches.push({
+      text: line.text + ' ' + next.text,
+      start: line.start,
+      end: next.end,
+      quality: 0.5,
+    })
+  }
+  const repeated: Group[] = []
+  for (const group of groups.values()) {
+    const close = group.matches.filter(
+      (m, i, all) =>
+        (i > 0 && m.start - all[i - 1].start <= 90) ||
+        (i + 1 < all.length && all[i + 1].start - m.start <= 90),
+    )
+    if (close.length >= 2 && close.some((m) => m.quality === 1))
+      repeated.push({ ...group, matches: close })
+  }
+  // A split short reply can also match part of a longer one. Prefer the
+  // whole line. Recover embedded examples from unpunctuated captions last.
+  const selected: Group[] = []
+  for (const group of [
+    ...repeated.sort((a, b) => b.count - a.count),
+    ...findExamples(words, start, end),
+  ]) {
+    const overlaps = group.matches.some((m) =>
+      selected.some((s) =>
+        s.matches.some((n) => Math.min(m.end, n.end) - Math.max(m.start, n.start) > 0.15),
+      ),
+    )
+    if (!overlaps) selected.push(group)
+  }
+  return selected
+}
+
 export function extractExercises(
   words: Line[],
   lines: Line[],
   chapters: Chapter[],
   duration: number,
+  strategy: 'demonstrations' | 'shadowing' = 'demonstrations',
 ) {
   const sections = chapters.filter((c) => c.start >= 0 && c.start < duration)
   if (!sections.length || sections[0].start > 0)
@@ -182,11 +239,13 @@ export function extractExercises(
         : c.title
     const chunk = words.filter((w) => w.start >= c.start && w.start < end)
     const sets =
-      /(?:tricky english words|pronouncing food|everyday vocabulary|brand names|state names)/i.test(
-        c.title,
-      )
-        ? repeatedWords(chunk, c.start, end)
-        : findExamples(chunk, c.start, end, base || undefined, extended)
+      strategy === 'shadowing' && !base
+        ? shadowingExamples(lines, chunk, c.start, end)
+        : /(?:tricky english words|pronouncing food|everyday vocabulary|brand names|state names)/i.test(
+              c.title,
+            )
+          ? repeatedWords(chunk, c.start, end)
+          : findExamples(chunk, c.start, end, base || undefined, extended)
     for (const set of sets) {
       const ranked = set.matches.sort((a, b) => b.quality - a.quality)
       const best = ranked[0]
@@ -231,8 +290,14 @@ export function prepareLesson(
   draft: { lines: Line[]; words?: Line[]; duration: number },
   chapters: Chapter[],
 ): { course: Course; lines: Line[] } {
-  if (mode.strategy === 'demonstrations') {
-    const { course, lines } = extractExercises(draft.words!, draft.lines, chapters, draft.duration)
+  if (mode.strategy !== 'sentences') {
+    const { course, lines } = extractExercises(
+      draft.words ?? [],
+      draft.lines,
+      chapters,
+      draft.duration,
+      mode.strategy,
+    )
     return { course: { ...course, moduleId: mode.id }, lines }
   }
   const sections = chapters.filter((c) => c.start >= 0 && c.start < draft.duration)

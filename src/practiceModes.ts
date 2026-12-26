@@ -13,7 +13,7 @@ export type PlaylistMode = BaseMode & {
   kind: 'playlist'
   playlists: { id: string; title: string }[]
   publisher: string
-  strategy: 'demonstrations' | 'sentences'
+  strategy: 'demonstrations' | 'shadowing' | 'sentences'
   firstLesson?: string
 }
 export type PracticeMode = PlaylistMode | (BaseMode & { kind: 'studio' | 'favorites' })

@@ -949,7 +949,7 @@ export function usePractice(settings: Settings, navigation: Navigation) {
     sessions,
     course,
     inPractice,
-    guided: !!course && module?.kind === 'playlist' && module.strategy === 'demonstrations',
+    guided: !!course && module?.kind === 'playlist' && module.strategy !== 'sentences',
     applySync,
     leave: prepareReference,
     studioSession: sessions[practice.activeScript],

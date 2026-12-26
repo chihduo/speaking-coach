@@ -67,7 +67,7 @@ def test_playlist_registry(monkeypatch):
         for source in mode["playlists"]:
             assert re.fullmatch(r"[A-Za-z0-9_-]+", source["id"])
             assert source["title"]
-        assert mode["strategy"] in {"demonstrations", "sentences"}
+        assert mode["strategy"] in {"demonstrations", "shadowing", "sentences"}
         if not mode.get("enabled", True):
             with pytest.raises(HTTPException) as exc:
                 youtube.playlist(key)

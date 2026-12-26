@@ -17,6 +17,36 @@ test('sentence courses retain the full Studio transcript and chapter boundaries'
   expect(result.course.exercises.every((e) => e.examples.length === 0)).toBe(true)
 })
 
+test('shadowing recognizes short replies, punctuation splits and longer repetitions in lesson order', () => {
+  const lines = [
+    'Repeat after me.',
+    'Repeat after me.',
+    'No way!',
+    'No way.',
+    'Wait, what happened?',
+    'Wait.',
+    'What happened?',
+    'I have got to go.',
+    'I have gotta go.',
+    'Just a reminder.',
+  ].map((text, i) => ({ text, start: i * 2, end: i * 2 + 1.8 }))
+  const result = prepareLesson({ id: 'claire', strategy: 'shadowing' }, { lines, duration: 21 }, [])
+  expect(result.lines.map((l) => l.text)).toEqual([
+    'No way!',
+    'Wait, what happened?',
+    'I have got to go.',
+  ])
+  expect(result.course.exercises.map((e) => e.examples.length)).toEqual([2, 2, 2])
+  expect(result.course.exercises[1].examples[1]).toEqual([10, 13.8])
+  expect(result.course.moduleId).toBe('claire')
+  const talk = prepareLesson(
+    { id: 'claire', strategy: 'shadowing' },
+    { lines: lines.slice(-2), duration: 21 },
+    [],
+  )
+  expect(talk.lines).toEqual(lines.slice(-2))
+})
+
 test('legacy courses, other courses and studio copies of a video have separate resume points', () => {
   function session(course, opened) {
     return { script: { original: { course, youtube: { id: '123456789AB' } } }, daily: { opened } }
