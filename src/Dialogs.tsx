@@ -223,11 +223,12 @@ export function Dialog(props: DialogProps) {
             <p>
               In <b>My recording</b>, drag the orange slider or jump five seconds to find a word.
               Press <b>Pause</b> and <b>Resume</b> to keep your place. The circular arrow replays
-              your recording from the start. Use <b>Retry</b> to the right of the play button to
-              record again. You can switch to the video and back without losing your place in either
-              clip. Playback skips silence at both ends and keeps pauses within the sentence. Use{' '}
-              <b>My volume</b> to boost your voice during replay and comparisons. Choose 100% for
-              the original volume. Your recording, AI voice and scores stay unchanged.
+              your recording from the start. Press <b>Together</b> to hear your recording and the
+              reference at the same time. Press <b>Retry</b> to record again. You can switch to the
+              video and back without losing your place in either clip. Playback skips silence at
+              both ends and keeps pauses within the sentence. Use <b>My volume</b> to boost your
+              voice during replay and comparisons. Choose 100% for the original volume. Your
+              recording, AI voice and scores stay unchanged.
             </p>
             <p>
               <b>3. Compare.</b> The lines show how each voice rises and falls relative to its usual

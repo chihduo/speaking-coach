@@ -32,16 +32,17 @@ or a tap outside the popup, then press **Resume** to keep listening.
 
 After a take, **My recording** appears below the sentence. Drag the orange
 slider or jump five seconds in either direction to find a word. **Play**,
-**Pause** and **Resume** share one button. **Retry** sits immediately to its
-right and starts a new take. The circular arrow replays your recording from
-the beginning, even during playback.
+**Pause** and **Resume** share one button. Press **Together** to hear the
+reference and your recording at the same time, just like **Play together** in
+**Pitch comparison**. Press **Stop** to end both tracks or **Retry** to record
+a new take. The circular arrow replays your recording from the beginning.
 
 You can switch to the video or compare a word and then resume your recording
 where you left off. The recording position resets when you change sentences,
 replace the take or reload the page. The slider follows the trimmed audio,
 including a small margin for consonants and pauses inside the sentence.
 
-![My recording paused at 0.9 seconds with Retry right of Resume, five-second jumps, a circular replay arrow and volume at 150%](docs/screenshots/recording-controls.png)
+![My recording paused at 0.9 seconds with Together between Resume and Retry, five-second jumps, a circular replay arrow and volume at 150%](docs/screenshots/recording-controls.png)
 
 - Set the example speed from **0.7× to 1.2×**. For imported audio, the app
   preserves pitch and recalculates the word timings.

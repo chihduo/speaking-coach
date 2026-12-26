@@ -3,6 +3,7 @@ import { clock } from './original'
 import {
   ChevronDown,
   FastForward,
+  Layers,
   LoaderCircle,
   Pause,
   Play,
@@ -212,6 +213,7 @@ export function PhraseControls(props: PhraseProps) {
   const { p } = props
   const { player } = p
   const recording = 'retry' in props
+  const together = player.playing && player.mode === 'together'
   const comment = !recording && !!p.comments.clip
   const track = recording ? player.take : comment ? p.comments : player.reference
   const { playing, duration: length } = track
@@ -283,7 +285,21 @@ export function PhraseControls(props: PhraseProps) {
             )}
             {action}
           </button>
-          {recording && props.retry}
+          {recording && (
+            <>
+              <button
+                type="button"
+                className="solid compare"
+                disabled={disabled || !p.clip}
+                onClick={() => player.play('together')}
+                title={together ? 'Stop playback (T)' : 'Hear both voices at the same time (T)'}
+              >
+                {together ? <Square size={15} fill="currentColor" /> : <Layers size={16} />}
+                {together ? 'Stop' : 'Together'}
+              </button>
+              {props.retry}
+            </>
+          )}
           <button
             type="button"
             disabled={disabled || time >= duration}
@@ -295,6 +311,7 @@ export function PhraseControls(props: PhraseProps) {
           </button>
           <button
             type="button"
+            className="restart"
             disabled={disabled}
             onClick={() =>
               comment ? p.comments.seek(0, 'play') : player.replay(recording ? 'take' : 'reference')

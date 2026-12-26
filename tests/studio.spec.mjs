@@ -337,18 +337,23 @@ test('recording controls seek, pause, resume and replay just the current take', 
   await expect(controls).toHaveCount(0)
   const input = page.locator('input[type=file]')
   await input.setInputFiles(file)
-  async function checkRetryPosition(state) {
+  async function checkRecordingActions(state) {
     const toggle = button(controls, state + ' recording')
     await expect(toggle).toBeEnabled()
-    await expect(controls.locator('.sentenceTransport .solid + .record')).toHaveAccessibleName(
+    await expect(controls.locator('.sentenceTransport .solid')).toHaveText([
+      state,
+      'Together',
       'Retry',
-    )
+    ])
     const playBox = await toggle.boundingBox()
+    const togetherBox = await button(controls, 'Together').boundingBox()
     const retryBox = await button(controls, 'Retry').boundingBox()
+    expect(togetherBox.y).toBe(playBox.y)
+    expect(togetherBox.x).toBeGreaterThan(playBox.x + playBox.width)
     expect(retryBox.y).toBe(playBox.y)
-    expect(retryBox.x).toBeGreaterThan(playBox.x + playBox.width)
+    expect(retryBox.x).toBeGreaterThan(togetherBox.x + togetherBox.width)
   }
-  await checkRetryPosition('Play')
+  await checkRecordingActions('Play')
   await expect(button(controls, 'Recording back 5 seconds')).toBeDisabled()
   await slider.fill('0.4')
   await slider.press('ArrowRight')
@@ -361,9 +366,9 @@ test('recording controls seek, pause, resume and replay just the current take', 
 
   await button(controls, 'Resume recording').click()
   await expect.poll(time).toBeGreaterThan(0.6)
-  await checkRetryPosition('Pause')
+  await checkRecordingActions('Pause')
   await button(controls, 'Pause recording').click()
-  await checkRetryPosition('Resume')
+  await checkRecordingActions('Resume')
   const paused = await time()
   await expect(page.locator('.cursor.take')).toBeVisible()
   await page.keyboard.press('Space')
@@ -455,11 +460,18 @@ test('Play together aligns speech starts, lets the longer clip finish and stops 
   await observePlayback(page)
   await page.goto('/')
   await expect(page.locator('.graph')).toBeVisible()
+  const recording = page.getByRole('group', { name: 'Recording playback' })
+  const together = button(recording, 'Together')
+  await expect(together).toHaveCount(0)
   await expect(button(page, 'Play together')).toHaveCount(0)
   await page
     .locator('input[type=file]')
     .setInputFiles({ name: 'short.wav', mimeType: 'audio/wav', buffer: take })
-  await button(page, 'Play together').click()
+  await expect(together).toBeEnabled()
+  const icon = (control) => control.locator('svg').evaluate((svg) => svg.innerHTML)
+  expect(await icon(together)).toBe(await icon(button(page, 'Play together')))
+  await together.click()
+  await expect(button(page, 'Stop together')).toBeVisible()
   await expect(page.locator('.cursor')).toHaveCount(2)
   const [ref, own] = await page.evaluate(() => window.starts)
   expect(ref.when).toBe(own.when)
@@ -502,6 +514,14 @@ test('Play together aligns speech starts, lets the longer clip finish and stops 
   expect(remaining.offset).toBeCloseTo(ref.offset + own.duration + 0.05, 4)
   await expect(button(page, 'Play')).toBeVisible()
   expect(Number(await slider.inputValue())).toBeCloseTo(ref.duration, 4)
+
+  await page.getByLabel('Recording position').fill('0.3')
+  await button(page, 'Play together').click()
+  await button(recording, 'Stop').click()
+  await expect(button(page, 'Play together')).toBeEnabled()
+  await expect(together).toBeEnabled()
+  await expect(page.locator('.cursor')).toHaveCount(0)
+  await expect(page.getByLabel('Recording position')).toHaveValue('0.3')
 })
 
 test('seek before listening, pause precisely, resume and replay the reference', async ({
@@ -705,10 +725,13 @@ test('word grade selects a practice word, compares both clips and tracks a retry
   )
   await page.setViewportSize({ width: 320, height: 740 })
   const playBox = await button(page, 'Play recording').boundingBox()
+  const togetherBox = await button(page, 'Together').boundingBox()
   const retryBox = await button(page, 'Retry').boundingBox()
   const replay = await button(page, 'Replay my recording').boundingBox()
+  expect(togetherBox.y).toBe(playBox.y)
+  expect(togetherBox.x).toBeGreaterThan(playBox.x + playBox.width)
   expect(retryBox.y).toBe(playBox.y)
-  expect(retryBox.x).toBeGreaterThan(playBox.x + playBox.width)
+  expect(retryBox.x).toBeGreaterThan(togetherBox.x + togetherBox.width)
   expect(replay.y).toBe(retryBox.y)
   expect(replay.x).toBeGreaterThan(retryBox.x + retryBox.width)
   expect(replay.x + replay.width).toBeLessThanOrEqual(320)
