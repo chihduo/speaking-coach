@@ -151,6 +151,10 @@ export async function readScript(id: string) {
   return read<Phrase[]>(reports, (store) => store.getAll(scriptRange(id)))
 }
 
+export async function readPhrase(id: string, index: number) {
+  return read<Phrase | undefined>(reports, (store) => store.get([id, index]))
+}
+
 export type RemotePair = { archiveId: string; remote: true }
 
 export async function readTake(phrase: Phrase): Promise<Take> {
@@ -180,6 +184,13 @@ export async function readTake(phrase: Phrase): Promise<Take> {
 export function saveMedia(id: string, media: Media) {
   return write((_, clips) => {
     clips.put(media, id)
+  })
+}
+
+export function eraseExercise(id: string, index: number) {
+  return write((info, clips) => {
+    info.delete([id, index])
+    clips.delete([id, index])
   })
 }
 

@@ -1,13 +1,24 @@
 import { useEffect, useState } from 'react'
 import { library, maxLines, type Original, type PracticeScript } from './scripts'
 import type { Phrase } from './takeArchive'
-import type { Scores, Settings, Summary } from './session'
+import type { Scores, Settings, Summary, WordTarget } from './session'
 
 export const speeds = [0.7, 0.8, 0.9, 1, 1.1, 1.2]
-export const takeVolumes = [100, 125, 150, 200, 300, 400]
+export const volumeLevels = [100, 125, 150, 200, 300, 400]
 export const storageKey = 'speaking-coach.practice.v1'
 
+// Within a script, identify the occurrence, including repeated words.
+export type WordBookmark = WordTarget & { index: number; added: number }
+export const wordKey = (index: number, word: number) => index + ':' + word
+export function wordMap(entries: WordBookmark[] = []) {
+  return new Map(entries.map((entry) => [wordKey(entry.index, entry.word), entry]))
+}
+export function savedWords(words: Map<string, WordBookmark>) {
+  return [...words.values()].sort((a, b) => a.index - b.index || a.word - b.word)
+}
+
 export type LastAttempt = {
+  recordedAt?: number
   archiveId?: string
   attempt: number
   voice: string
@@ -22,12 +33,47 @@ export function newSession(script: PracticeScript, id: string = script.kind) {
     id,
     script,
     index: 0,
+    // Fraction of the selected video sentence, independent of playback speed.
+    videoProgress: 0,
+    daily: undefined as DailySettings | undefined,
+    // Keep the date a sentence was starred independently of its recordings.
+    favorites: new Map<number, number>(),
+    wordFavorites: wordMap(),
     history: new Map<number, LastAttempt>(),
     takes: new Map<number, Phrase>(),
     restored: true,
   }
 }
-type Session = ReturnType<typeof newSession>
+export type DailySettings = {
+  opened: number
+  speed: number
+  takeVolume: number
+  videoVolume: number
+  showWords: boolean
+}
+export type Session = ReturnType<typeof newSession>
+
+// After editing, follow each unchanged sentence to its new position.
+// Repeated lines are matched by their occurrence in the script.
+export function editedSession(previous: Session, script: PracticeScript) {
+  const next = newSession(script, previous.id)
+  const positions = new Map<string, number[]>()
+  script.lines.forEach((line, i) => {
+    if (!positions.has(line)) positions.set(line, [])
+    positions.get(line)!.push(i)
+  })
+  const moved = previous.script.lines.map((line, i) => {
+    const index = positions.get(line)?.shift()
+    const date = previous.favorites.get(i)
+    if (index !== undefined && date) next.favorites.set(index, date)
+    return index
+  })
+  for (const entry of previous.wordFavorites.values()) {
+    const index = moved[entry.index]
+    if (index !== undefined) next.wordFavorites.set(wordKey(index, entry.word), { ...entry, index })
+  }
+  return next
+}
 
 export function freshPractice({ voice, speed }: Settings) {
   return {
@@ -36,6 +82,7 @@ export function freshPractice({ voice, speed }: Settings) {
     voice,
     speed,
     takeVolume: 100,
+    videoVolume: 100,
     showWords: true,
   }
 }
@@ -89,17 +136,47 @@ function validOriginal(data: Original | undefined, count: number): data is Origi
         range[1] <= data.duration &&
         range[1] > range[0] &&
         range[1] - range[0] <= 45 &&
-        (!i || range[0] >= data.ranges[i - 1][1]),
-    )
+        (!!data.course || !i || range[0] >= data.ranges[i - 1][1]),
+    ) &&
+    (!data.course ||
+      (!!data.youtube &&
+        /^[\w-]{11}$/.test(data.youtube.id) &&
+        Array.isArray(data.course.chapters) &&
+        data.course.chapters.length > 0 &&
+        data.course.chapters.every(
+          (c) => typeof c?.title === 'string' && Number.isFinite(c.start),
+        ) &&
+        Array.isArray(data.course.exercises) &&
+        data.course.exercises.length === count &&
+        data.course.exercises.every(
+          (e) =>
+            typeof e?.group === 'string' &&
+            Number.isInteger(e.chapter) &&
+            !!data.course!.chapters[e.chapter] &&
+            Array.isArray(e.examples) &&
+            e.examples.every(
+              (r) =>
+                Array.isArray(r) &&
+                r.length === 2 &&
+                r.every(Number.isFinite) &&
+                r[0] >= 0 &&
+                r[1] > r[0] &&
+                r[1] <= data.duration,
+            ),
+        )))
   )
 }
 
 export type SavedSession = {
   id: string
   index: number
+  videoProgress?: number
+  daily?: DailySettings
   title?: string
   original?: Original
   lines?: string[]
+  favorites?: [number, number][]
+  wordFavorites?: WordBookmark[]
   history: [number, LastAttempt][]
 }
 
@@ -128,7 +205,54 @@ function restoreSession(sessions: Session[], saved: SavedSession) {
     sessions.push(session)
   }
   if (!session) return
-  if (validIndex(index, session.script.lines)) session.index = index
+  if (session.script.original?.course && saved.daily) {
+    const d = saved.daily
+    if (
+      Number.isSafeInteger(d.opened) &&
+      speeds.includes(d.speed) &&
+      volumeLevels.includes(d.videoVolume) &&
+      volumeLevels.includes(d.takeVolume) &&
+      typeof d.showWords === 'boolean'
+    )
+      session.daily = d
+  }
+  if (validIndex(index, session.script.lines)) {
+    session.index = index
+    const progress = saved.videoProgress
+    if (
+      session.script.original?.video &&
+      typeof progress === 'number' &&
+      progress > 0 &&
+      progress < 1
+    )
+      session.videoProgress = progress
+  }
+  if (Array.isArray(saved.favorites)) {
+    for (const pair of saved.favorites) {
+      if (!Array.isArray(pair)) continue
+      const [i, added] = pair
+      if (validIndex(i, session.script.lines) && Number.isSafeInteger(added) && added > 0)
+        session.favorites.set(i, added)
+    }
+  }
+  if (Array.isArray(saved.wordFavorites)) {
+    for (const entry of saved.wordFavorites) {
+      if (!entry || !validIndex(entry.index, session.script.lines)) continue
+      const { index, word, text, added } = entry
+      if (
+        Number.isSafeInteger(word) &&
+        word >= 0 &&
+        word < 512 &&
+        typeof text === 'string' &&
+        text.trim() &&
+        text.length <= 240 &&
+        Number.isSafeInteger(added) &&
+        added > 0
+      ) {
+        session.wordFavorites.set(wordKey(index, word), { index, word, text, added })
+      }
+    }
+  }
   if (!Array.isArray(history)) return
   for (const pair of history) {
     if (!Array.isArray(pair)) continue
@@ -148,11 +272,14 @@ function load(settings: Settings) {
     const data = JSON.parse(raw)
     if (!Array.isArray(data?.sessions)) return state
     for (const session of data.sessions) if (session) restoreSession(state.sessions, session)
-    const index = state.sessions.findIndex((s) => s.id === data.active)
+    const index = state.sessions.findIndex(
+      (s) => s.id === data.active && !s.script.original?.course,
+    )
     if (index >= 0) state.activeScript = index
     if (settings.voices.some((v) => v.id === data.voice)) state.voice = data.voice
     if (speeds.includes(data.speed)) state.speed = data.speed
-    if (takeVolumes.includes(data.takeVolume)) state.takeVolume = data.takeVolume
+    if (volumeLevels.includes(data.takeVolume)) state.takeVolume = data.takeVolume
+    if (volumeLevels.includes(data.videoVolume)) state.videoVolume = data.videoVolume
     if (typeof data.showWords === 'boolean') state.showWords = data.showWords
   } catch {
     // The browser can block site storage or contain an unreadable previous entry.
@@ -162,15 +289,22 @@ function load(settings: Settings) {
 }
 
 function save(state: PracticeState, settings: Settings) {
-  const { sessions, activeScript, voice, speed, takeVolume, showWords } = state
+  const { sessions, activeScript, voice, speed, takeVolume, videoVolume, showWords } = state
   if (
     activeScript === 0 &&
     voice === settings.voice &&
     speed === settings.speed &&
     takeVolume === 100 &&
+    videoVolume === 100 &&
     showWords &&
     sessions.every(
-      (s) => !s.script.original && s.script.kind !== 'custom' && !s.index && !s.history.size,
+      (s) =>
+        !s.script.original &&
+        s.script.kind !== 'custom' &&
+        !s.index &&
+        !s.history.size &&
+        !s.favorites.size &&
+        !s.wordFavorites.size,
     )
   ) {
     localStorage.removeItem(storageKey)
@@ -180,22 +314,29 @@ function save(state: PracticeState, settings: Settings) {
 }
 
 export function serialize(state: PracticeState) {
-  const { sessions, activeScript, voice, speed, takeVolume, showWords } = state
+  const { sessions, activeScript, voice, speed, takeVolume, videoVolume, showWords } = state
   // Never serialize live takes, reference clips, pitch curves or audio buffers.
-  const entries: SavedSession[] = sessions.map(({ id, index, history, script, takes }) => ({
-    id,
-    index,
-    // If a retry exceeded quota the previous durable recording is still in IndexedDB.
-    history: Array.from(history, ([i, last]) => [i, takes.get(i)?.temporary?.previous ?? last]),
-    ...(script.kind === 'custom' || script.original
-      ? { title: script.title, lines: script.lines, original: script.original }
-      : {}),
-  }))
+  const entries: SavedSession[] = sessions.map(
+    ({ id, index, history, script, takes, videoProgress, favorites, wordFavorites, daily }) => ({
+      id,
+      index,
+      // If a retry exceeded quota the previous durable recording is still in IndexedDB.
+      history: Array.from(history, ([i, last]) => [i, takes.get(i)?.temporary?.previous ?? last]),
+      ...(script.kind === 'custom' || script.original
+        ? { title: script.title, lines: script.lines, original: script.original }
+        : {}),
+      ...(videoProgress ? { videoProgress } : {}),
+      ...(daily ? { daily } : {}),
+      ...(favorites.size ? { favorites: Array.from(favorites).sort(([a], [b]) => a - b) } : {}),
+      ...(wordFavorites.size ? { wordFavorites: savedWords(wordFavorites) } : {}),
+    }),
+  )
   return {
     active: sessions[activeScript].id,
     voice,
     speed,
     takeVolume,
+    videoVolume,
     showWords,
     sessions: entries,
   }

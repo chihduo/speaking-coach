@@ -30,7 +30,7 @@ import { PitchOverview } from './PitchOverview'
 import { PracticeSentence, WordFeedback } from './Pronunciation'
 import { usePractice, type Practice } from './usePractice'
 import { ScriptPanel } from './ScriptPanel'
-import { speeds, takeVolumes } from './practiceStorage'
+import { speeds, volumeLevels } from './practiceStorage'
 import { Report, ReportLinks } from './Report'
 import { api, logo, standalone, type Settings } from './session'
 import './studio.css'
@@ -326,7 +326,7 @@ function Studio({ settings, refresh }: { settings: Settings; refresh: () => void
                       value={p.takeVolume}
                       onChange={(event) => p.setTakeVolume(Number(event.target.value))}
                     >
-                      {takeVolumes.map((level) => (
+                      {volumeLevels.map((level) => (
                         <option key={level} value={level}>
                           {level}%
                         </option>

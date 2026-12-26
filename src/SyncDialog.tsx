@@ -68,8 +68,8 @@ export function SyncDialog({ sync, close }: { sync: Sync; close: () => void }) {
             </p>
             <p>
               This merges your existing practice with your private server. It saves scripts,
-              progress, settings, scores, reports, saved sound counts, the latest recording per
-              sentence, and imported audio and video.
+              favorites, progress, settings, scores, reports, saved sound counts, the latest
+              recording per sentence, and imported audio and video.
             </p>
             <p className="notice">
               Start on the device with your practice history. Keep it open until you see{' '}

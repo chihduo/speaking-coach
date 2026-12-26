@@ -1,4 +1,11 @@
-import { freshPractice, serialize, storageKey, type SavedSession } from './practiceStorage'
+import {
+  freshPractice,
+  serialize,
+  storageKey,
+  wordMap,
+  savedWords,
+  type SavedSession,
+} from './practiceStorage'
 import type { Settings } from './session'
 import {
   loadCounts,
@@ -43,6 +50,33 @@ export function installLibrary({ practice, counts }: Library) {
 
 function scripts(data: Library) {
   return new Map(data.practice.sessions.map((s) => [s.id, s]))
+}
+
+// Resolve bookmarks independently of practice. Unstarring on one device
+// survives a retry on another. For two new stars, keep the newer date.
+function mergeBookmarks<K, V>(
+  before: Map<K, V>,
+  left: Map<K, V>,
+  right: Map<K, V>,
+  date: (value: V) => number,
+) {
+  const merged = new Map<K, V>()
+  for (const index of new Set([...left.keys(), ...right.keys()])) {
+    const a = left.get(index),
+      b = right.get(index),
+      old = before.get(index)
+    const entry = same(a, old)
+      ? b
+      : same(b, old)
+        ? a
+        : a && b
+          ? date(a) > date(b)
+            ? a
+            : b
+          : (a ?? b)
+    if (entry) merged.set(index, entry)
+  }
+  return merged
 }
 
 // Compare each side with the last revision this browser actually installed.
@@ -92,7 +126,29 @@ export function merge(base: Library, local: Library, remote: Revision, choice?: 
     }
     if (!bothChanged && !same(l.history, b.history) && !same(r.history, b.history))
       independent.add(id)
-    sessions.push({ ...l, index: l.index === b.index ? r.index : l.index, history })
+    // Keep the offset together with the sentence it belongs to.
+    const position = l.index === b.index && l.videoProgress === b.videoProgress ? r : l
+    const favorites = mergeBookmarks(
+      new Map(b.favorites),
+      new Map(l.favorites),
+      new Map(r.favorites),
+      (date) => date,
+    )
+    const words = mergeBookmarks(
+      wordMap(b.wordFavorites),
+      wordMap(l.wordFavorites),
+      wordMap(r.wordFavorites),
+      (entry) => entry.added,
+    )
+    sessions.push({
+      ...l,
+      index: position.index,
+      videoProgress: position.videoProgress,
+      daily: same(l.daily, b.daily) ? r.daily : l.daily,
+      history,
+      favorites: favorites.size ? [...favorites].sort(([a], [b]) => a - b) : undefined,
+      wordFavorites: words.size ? savedWords(words) : undefined,
+    })
   }
   const practice = { ...local.practice, sessions }
   const update = <K extends Exclude<keyof typeof practice, 'sessions'>>(key: K) => {
@@ -102,6 +158,7 @@ export function merge(base: Library, local: Library, remote: Revision, choice?: 
   update('voice')
   update('speed')
   update('takeVolume')
+  update('videoVolume')
   update('showWords')
   if (!sessions.some((s) => s.id === practice.active)) practice.active = sessions[0].id
 

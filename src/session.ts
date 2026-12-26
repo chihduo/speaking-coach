@@ -51,6 +51,19 @@ export type Clip = { buffer: AudioBuffer; profile: Profile; words?: (WordSpan | 
 export type Cue = { title: string; text: string; focus: string; progress: string | null }
 export type Result = { profile: Profile; cue: Cue; pronunciation?: Pronunciation }
 export type WordPair = { reference: WordSpan; take: ScoredWord }
+export type WordTarget = { word: number; text: string }
+
+export function normalizeWord(text: string) {
+  return text.toLowerCase().replaceAll('’', "'")
+}
+
+export function splitWords(line: string) {
+  return line.split(/([\p{L}\p{M}\d]+(?:['’][\p{L}\p{M}\d]+)*)/gu)
+}
+
+export function matchesTarget(target: WordTarget, word?: { text: string } | null) {
+  return !!word && normalizeWord(target.text) === normalizeWord(word.text)
+}
 export type Take = Result & {
   buffer: AudioBuffer
   reference: Clip

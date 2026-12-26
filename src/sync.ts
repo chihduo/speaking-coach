@@ -67,7 +67,14 @@ async function uploadFile(name: string, local: ReturnType<typeof files>) {
     if (pair?.archiveId === id && !('remote' in pair)) return encodePair(pair)
   } else if (local.sources.has(id)) {
     const media = await readMedia(id)
-    if (kind === 'words') return new Blob([JSON.stringify(media.wordTimes)])
+    if (kind === 'words')
+      return new Blob([
+        JSON.stringify(
+          media.transcript
+            ? { wordTimes: media.wordTimes, transcript: media.transcript }
+            : media.wordTimes,
+        ),
+      ])
     const blob = kind === 'video' ? media.video : media.audio
     if (blob instanceof Blob) return blob
   }
@@ -138,12 +145,16 @@ async function prepare(
     reports = new Map<Key, Phrase>()
   for (const [id, video] of next.sources) {
     if (local.sources.has(id)) continue
-    const wordTimes = await (await request(fileURL('words-' + id), signal)).json()
+    const data = await (await request(fileURL('words-' + id), signal)).json()
+    const { wordTimes, transcript } = Array.isArray(data)
+      ? { wordTimes: data, transcript: undefined }
+      : data
     if (!Array.isArray(wordTimes)) throw new Error('Invalid word timings.')
     sources.set(id, {
       audio: fileURL('pcm-' + id),
       video: video ? fileURL('video-' + id) : undefined,
       wordTimes,
+      transcript,
     })
   }
   const incoming = [...next.takes].filter(([id]) => !local.takes.has(id))
