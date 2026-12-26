@@ -13,31 +13,50 @@
     "cover": "conversation",
     "description": "Follow guided video lessons from Interactive English. Repeat everyday phrases and listen to the teacher’s tips.",
     "publisher": "Interactive English",
-    "playlistId": "PL22PlEs4C28OQqfekW9KaLA454EI54JUZ",
     "strategy": "demonstrations",
-    "firstLesson": "YLQs4n1grAQ"
+    "firstLesson": "YLQs4n1grAQ",
+    "playlists": [
+      {
+        "id": "PL22PlEs4C28OQqfekW9KaLA454EI54JUZ",
+        "title": "Daily Practice"
+      }
+    ]
   },
   {
     "id": "claire",
-    "enabled": false,
     "kind": "playlist",
-    "title": "Shadowing Practice",
-    "cover": "conversation",
-    "description": "Practice everyday conversations with English Teacher Claire.",
+    "title": "Claire's Shadowing Practice",
+    "cover": "classroom",
+    "description": "Practice everyday expressions with English Teacher Claire. Loop a phrase and try different examples.",
     "publisher": "English Teacher Claire",
-    "playlistId": "PLadPPSeVr0LJ_feBf1Kr-R0bFrLbteDTT",
-    "strategy": "demonstrations"
+    "strategy": "demonstrations",
+    "firstLesson": "rWgzINPEq_0",
+    "playlists": [
+      {
+        "id": "PLadPPSeVr0LJ_feBf1Kr-R0bFrLbteDTT",
+        "title": "Shadowing Practice"
+      }
+    ]
   },
   {
     "id": "podcasts",
-    "enabled": false,
     "kind": "playlist",
-    "title": "How To…",
-    "cover": "studio",
-    "description": "Shadow a BeeLikeNative podcast sentence by sentence.",
+    "title": "English Podcast",
+    "cover": "podcast",
+    "description": "Shadow BeeLikeNative’s conversations and language tips, one sentence at a time.",
     "publisher": "BeeLikeNative",
-    "playlistId": "PLUAaYG4y3cyw",
-    "strategy": "sentences"
+    "strategy": "sentences",
+    "firstLesson": "797i57sGhEY",
+    "playlists": [
+      {
+        "id": "PLbBGtioDdd3U",
+        "title": "English Podcast"
+      },
+      {
+        "id": "PLUAaYG4y3cyw",
+        "title": "How To…"
+      }
+    ]
   },
   {
     "id": "favorites",

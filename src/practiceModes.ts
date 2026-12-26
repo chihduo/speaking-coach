@@ -3,20 +3,21 @@ import type { Session } from './practiceStorage'
 import type { Course } from './scripts'
 
 type BaseMode = {
+  enabled?: boolean
   id: string
   title: string
   description: string
-  cover: 'studio' | 'conversation' | 'favorites'
+  cover: 'studio' | 'conversation' | 'classroom' | 'podcast' | 'favorites'
 }
 export type PlaylistMode = BaseMode & {
   kind: 'playlist'
-  playlistId: string
+  playlists: { id: string; title: string }[]
   publisher: string
   strategy: 'demonstrations' | 'sentences'
   firstLesson?: string
 }
 export type PracticeMode = PlaylistMode | (BaseMode & { kind: 'studio' | 'favorites' })
-export const modes = registry.filter((mode) => mode.enabled !== false) as PracticeMode[]
+export const modes = (registry as PracticeMode[]).filter((mode) => mode.enabled !== false)
 export const modeById = (id: string) => modes.find((mode) => mode.id === id)
 
 // Saved lessons predating the registry all belong to Daily Practice.

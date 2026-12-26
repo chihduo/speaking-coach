@@ -52,25 +52,65 @@ def test_playlist_registry(monkeypatch):
         assert re.fullmatch(r"[a-z][a-z0-9-]*", key)
         assert mode["title"] and mode["description"]
         assert mode["kind"] in {"studio", "favorites", "playlist"}
-        assert mode["cover"] in {"studio", "conversation", "favorites"}
+        assert mode["cover"] in {
+            "studio",
+            "conversation",
+            "favorites",
+            "classroom",
+            "podcast",
+        }
         if mode["kind"] != "playlist":
             continue
         assert mode["publisher"]
-        assert re.fullmatch(r"[A-Za-z0-9_-]+", mode["playlistId"])
+        ids_in_order = [source["id"] for source in mode["playlists"]]
+        assert ids_in_order and len(ids_in_order) == len(set(ids_in_order))
+        for source in mode["playlists"]:
+            assert re.fullmatch(r"[A-Za-z0-9_-]+", source["id"])
+            assert source["title"]
         assert mode["strategy"] in {"demonstrations", "sentences"}
         if not mode.get("enabled", True):
             with pytest.raises(HTTPException) as exc:
                 youtube.playlist(key)
             assert exc.value.status_code == 404
-            monkeypatch.setitem(youtube.PLAYLISTS, key, mode["playlistId"])
+            continue
+        calls = []
 
-        def run(args, playlist_id=mode["playlistId"], **kwargs):
-            assert args[-1] == "https://www.youtube.com/playlist?list=" + playlist_id
+        def run(args, calls=calls, **kwargs):
+            calls.append(args[-1].split("list=")[-1])
             entry = {"id": "123456789AB", "duration": 321, "title": "Example"}
             return SimpleNamespace(stdout=json.dumps({"entries": [entry]}))
 
         monkeypatch.setattr(youtube.subprocess, "run", run)
         assert youtube.playlist(key)[0]["title"] == "Example"
+        assert calls == ids_in_order
+
+
+def test_podcasts_merge_in_source_order_without_duplicate_videos(monkeypatch):
+    def run(args, **kwargs):
+        first = args[-1].endswith("PLbBGtioDdd3U")
+        names = ["a", "b"] if first else ["b", "c"]
+        entries = [
+            {"id": name * 11, "duration": 100, "title": name if first else name.upper()}
+            for name in names
+        ]
+        return SimpleNamespace(stdout=json.dumps({"entries": entries}))
+
+    monkeypatch.setattr(youtube.subprocess, "run", run)
+    assert [e["title"] for e in youtube.playlist("podcasts")] == ["a", "b", "C"]
+
+
+def test_failed_refresh_cannot_replace_complete_podcast_list(monkeypatch):
+    def run(args, **kwargs):
+        if args[-1].endswith("PLUAaYG4y3cyw"):
+            raise OSError()
+        return SimpleNamespace(
+            stdout='{"entries":[{"id":"123456789AB","duration":100,"title":"A"}]}'
+        )
+
+    monkeypatch.setattr(youtube.subprocess, "run", run)
+    with pytest.raises(HTTPException) as exc:
+        youtube.playlist("podcasts")
+    assert exc.value.status_code == 502
 
 
 def test_daily_only_accepts_the_long_lesson_and_trims_chapters(monkeypatch):

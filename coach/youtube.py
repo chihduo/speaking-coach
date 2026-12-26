@@ -21,7 +21,7 @@ MAX_BYTES = 512 * 1024 * 1024
 MAX_CAPTIONS = 8 * 1024 * 1024
 MODES = json.loads((ROOT / "config/practice-modes.json").read_text(encoding="utf-8"))
 PLAYLISTS = {
-    mode["id"]: mode["playlistId"]
+    mode["id"]: tuple(source["id"] for source in mode["playlists"])
     for mode in MODES
     if mode["kind"] == "playlist" and mode.get("enabled", True)
 }
@@ -39,9 +39,19 @@ def available():
 
 def playlist(module: str = "daily"):
     """Refresh just the public index. Media imports remain single-video requests."""
-    playlist_id = PLAYLISTS.get(module)
-    if not playlist_id:
+    sources = PLAYLISTS.get(module)
+    if not sources:
         raise HTTPException(404, "Unknown practice course.")
+    # Preserve playlist order and the first occurrence of each video. If one
+    # source fails, leave the client's last complete catalog intact.
+    combined = {}
+    for source in sources:
+        for lesson in _playlist(source):
+            combined.setdefault(lesson["id"], lesson)
+    return list(combined.values())
+
+
+def _playlist(playlist_id: str):
     try:
         result = subprocess.run(
             [
@@ -78,9 +88,11 @@ def playlist(module: str = "daily"):
             title = entry.get("title")
             if (
                 re.fullmatch(r"[\w-]{11}", key or "", re.ASCII)
-                and title
+                and isinstance(title, str)
+                and title.strip()
                 and isinstance(duration, (float, int))
                 and 0 < duration < 86400
+                and key not in items
             ):
                 items[key] = {
                     "id": key,

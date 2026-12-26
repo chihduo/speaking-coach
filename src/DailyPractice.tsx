@@ -18,6 +18,7 @@ import { audioError } from './audio'
 import type { Practice } from './usePractice'
 import type { LastAttempt, Session } from './practiceStorage'
 import { catalog } from './dailyCatalog'
+import courses from './courseCatalogs.json'
 import { latestLesson, lessonsFor, type PlaylistMode } from './practiceModes'
 import { useViewSetting } from './useViewSetting'
 import { SectionHeading } from './SectionHelp'
@@ -25,7 +26,12 @@ import { clock, transcribe, youtubeMedia } from './original'
 import { prepareLesson } from './exercises'
 
 type Lesson = (typeof catalog)[number]
-const cacheKey = (mode: PlaylistMode) => 'speaking-coach.' + mode.id + '.catalog.v1'
+const catalogs: Record<string, Lesson[]> = { daily: catalog, ...courses }
+const cacheKey = (mode: PlaylistMode) =>
+  'speaking-coach.' +
+  mode.id +
+  '.catalog.' +
+  (mode.id === 'daily' ? 'v1' : mode.playlists.map((p) => p.id).join('.'))
 const label = (n: number) => String(n).padStart(2, '0')
 const time = (n: number) =>
   n < 3600 ? clock(n) : Math.floor(n / 3600) + ':' + clock(n % 3600).padStart(5, '0')
@@ -46,7 +52,7 @@ export function loadCatalog(mode: PlaylistMode): Lesson[] {
   } catch {
     /* The built-in list remains available without storage. */
   }
-  return mode.id === 'daily' ? catalog : []
+  return catalogs[mode.id] ?? []
 }
 
 function Cover({ lesson }: { lesson: Lesson }) {
@@ -317,20 +323,25 @@ export function PlaylistPractice({
       )}
       <div className="dailyIntro row">
         <div>
-          <a
-            href={'https://www.youtube.com/playlist?list=' + mode.playlistId}
-            target="_blank"
-            rel="noreferrer"
-          >
-            {mode.publisher} <ExternalLink size={15} />
-          </a>
+          {mode.playlists.length > 1 && <strong>{mode.publisher}</strong>}
+          {mode.playlists.map((source) => (
+            <a
+              key={source.id}
+              href={'https://www.youtube.com/playlist?list=' + source.id}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {mode.playlists.length === 1 ? mode.publisher : source.title}{' '}
+              <ExternalLink size={15} />
+            </a>
+          ))}
           <span>
             {rows.length} lessons · {rows.filter((r) => r.completed).length} completed
           </span>
         </div>
         <button className="link" onClick={refresh} disabled={disabled || !available}>
           <RefreshCw className={refreshing ? 'spin' : ''} size={15} />
-          Refresh playlist
+          {mode.playlists.length === 1 ? 'Refresh playlist' : 'Refresh playlists'}
         </button>
       </div>
       <div className="dailyFilters">
