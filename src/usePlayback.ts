@@ -24,7 +24,7 @@ type Active = {
 
 // Apply gain to each voice before mixing. Round the loudest peaks toward
 // full scale to avoid hard clipping. A null curve passes the samples through.
-function volumeCurve(percent: number) {
+export function volumeCurve(percent: number) {
   if (percent === 100) return null
   const gain = percent / 100
   const knee = 0.8
@@ -80,6 +80,7 @@ export function usePlayback(
   report: (message: string) => void,
   wordPair?: WordPair,
   bookmark?: { fraction: number; save: (fraction: number) => void },
+  preview?: { pause: () => void; close: () => void },
 ) {
   // Until the user operates the player, use the saved position. The clip can
   // arrive asynchronously or be regenerated at a different speaking speed.
@@ -133,6 +134,7 @@ export function usePlayback(
   }
 
   function release(savePosition = false) {
+    preview?.close()
     if (savePosition) active.current?.remember?.()
     active.current?.controller.abort()
     active.current = undefined
@@ -154,6 +156,7 @@ export function usePlayback(
   }
 
   function pause() {
+    preview?.pause()
     if (!active.current) return
     const time = active.current.time()
     release(true)

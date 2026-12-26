@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
-import { samples } from './samples.mjs'
+import { execFileSync } from 'node:child_process'
+import { samples, observePeaks } from './samples.mjs'
 import { extractExercises } from '../src/exercises.ts'
 
 test('Chapter matching groups reductions, keeps extended examples and falls back to the transcript', () => {
@@ -38,7 +39,7 @@ const first = 'Think about the last time you learned something new.'
 const second = 'How can we make this explanation easier to follow?'
 const lesson = 'YLQs4n1grAQ'
 
-async function fixture(page, request, options = {}) {
+async function fixture(page, request, options = {}, withComments = false) {
   const settings = await (await request.get('/api/settings')).json()
   await page.route('**/api/settings', (route) =>
     route.fulfill({ json: { ...settings, youtube: true, ...options } }),
@@ -47,9 +48,38 @@ async function fixture(page, request, options = {}) {
   const { movie, takes } = await samples(request)
   const clips = [takes[0], takes[0], takes[1]]
   const rate = takes[0].readUInt32LE(24)
-  let at = 0
+  // Position synthetic media at real Lesson 02 timestamps. This tests the
+  // bundled cues with no network access or copyrighted media in the fixture.
+  const offset = withComments ? 334 : 0
+  let at = offset
   const chapters = [],
     words = []
+  const intro = Buffer.alloc(offset * rate * 2)
+  let picture = movie
+  if (withComments) {
+    chapters.push({ start: 0, title: 'Intro' })
+    words.push({ text: 'Listen for the reduction.', start: 316, end: 318 })
+    takes[0].subarray(44).copy(intro, 316 * rate * 2)
+    picture = execFileSync('ffmpeg', [
+      '-loglevel',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=duration=360:size=160x90:rate=5',
+      '-c:v',
+      'libx264',
+      '-threads',
+      '2',
+      '-g',
+      '5',
+      '-movflags',
+      'frag_keyframe+empty_moov',
+      '-f',
+      'mp4',
+      'pipe:1',
+    ])
+  }
   for (const [i, take] of clips.entries()) {
     const sentence = i === 2 ? second : first
     if (i !== 1)
@@ -65,6 +95,7 @@ async function fixture(page, request, options = {}) {
   }
   const wav = Buffer.concat([
     takes[0].subarray(0, 44),
+    intro,
     ...clips.flatMap((t) => [Buffer.alloc(rate / 2), t.subarray(44), Buffer.alloc(rate / 2)]),
   ])
   wav.writeUInt32LE(wav.length - 8, 4)
@@ -73,7 +104,7 @@ async function fixture(page, request, options = {}) {
   await page.route('**/api/daily/lesson', async (route) => {
     sent.push(route.request().postDataJSON())
     const form = new FormData()
-    form.set('video', new Blob([movie], { type: 'video/mp4' }), 'clip.mp4')
+    form.set('video', new Blob([picture], { type: 'video/mp4' }), 'clip.mp4')
     form.set('audio', new Blob([wav], { type: 'audio/wav' }), 'talk.wav')
     form.set(
       'transcript',
@@ -87,6 +118,82 @@ async function fixture(page, request, options = {}) {
   })
   return { sent, takes }
 }
+
+test('Instructor comments follow the selected exercise, play in sequence and preserve a saved take', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(60000)
+  await observePeaks(page)
+  const { sent, takes } = await fixture(page, request, {}, true)
+  await page.goto('/#daily')
+  await button(page, 'Start lesson').click()
+  await expect(button(page, 'Play sentence')).toBeEnabled({ timeout: 15000 })
+  await page
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'take.wav', mimeType: 'audio/wav', buffer: takes[0] })
+  await expect(page.locator('.scorecard')).toBeVisible({ timeout: 15000 })
+  await page.getByLabel('Sentence position').fill('0.6')
+  await page.reload()
+  await button(page, 'Continue').click()
+  await expect(button(page, 'Resume sentence')).toBeEnabled()
+  const clips = page.locator('.commentClips button')
+  const position = page.getByLabel('Comment position')
+  const video = page.getByLabel('Muted practice video')
+  const count = await clips.count()
+  expect(count).toBeGreaterThan(1)
+  await button(page, 'Show transcript').click()
+  await expect(page.locator('.commentText')).toContainText('Listen for the reduction.')
+  await button(page, 'Play all comments').click()
+  await expect(button(page, 'Pause comment')).toBeVisible()
+  await expect(clips.first()).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(() => video.evaluate((v) => v.currentTime)).toBeLessThan(329)
+  await expect.poll(() => page.evaluate(() => window.peaks.at(-1) ?? 0)).toBeGreaterThan(0.01)
+  await button(page, 'Pause comment').click()
+  await position.fill('0.85')
+  await page.getByLabel('Comment speed').selectOption('0.8')
+  await page.getByLabel('Video volume').selectOption('150')
+  await expect.poll(() => video.evaluate((v) => v.playbackRate)).toBeCloseTo(0.8)
+  await expect(button(page, 'Resume comment')).toBeVisible()
+  await page.locator('.commentText').click()
+  await page.keyboard.press('Space')
+  await expect(button(page, 'Pause comment')).toBeVisible()
+  await button(page, 'Restart comment').click()
+  expect(Number(await position.inputValue())).toBeLessThan(0.8)
+  for (let i = 0; i < count; i++) {
+    await expect(clips.nth(i)).toHaveAttribute('aria-pressed', 'true')
+    await expect(button(page, 'Pause comment')).toBeVisible()
+    const end = Number(await position.getAttribute('max'))
+    await position.fill(String(end - 0.2))
+  }
+  await expect(button(page, 'Resume sentence')).toBeEnabled()
+  expect(Number(await page.getByLabel('Sentence position').inputValue())).toBeCloseTo(0.6, 2)
+  await expect(page.getByLabel('Speaking speed')).toHaveValue('1')
+  await expect(page.getByLabel('Video volume')).toHaveValue('150')
+  await expect(button(page, 'Replay my recording')).toBeEnabled()
+  await expect.poll(() => video.evaluate((v) => v.currentTime)).toBeGreaterThan(334)
+  await clips.last().click()
+  await expect(button(page, 'Pause comment')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(button(page, 'Resume sentence')).toBeEnabled()
+  await clips.first().click()
+  await button(page, 'Replay my recording').click()
+  await expect(position).toHaveCount(0)
+  await expect(button(page, 'Pause recording')).toBeVisible()
+  await clips.first().click()
+  await button(page, 'Next exercise').click()
+  await expect(position).toHaveCount(0)
+  await expect(page.locator('.sentence p')).toHaveText(second)
+  await page.setViewportSize({ width: 375, height: 780 })
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+    .toBeLessThanOrEqual(375)
+  await button(page, 'Collapse comments').click()
+  await expect(clips).toHaveCount(0)
+  await button(page, 'Expand comments').click()
+  await expect(clips.first()).toBeVisible()
+  expect(sent).toEqual([{ id: lesson }])
+})
 
 test('Lesson 02 stays open through sync after Continue and Resume', async ({ page, request }) => {
   const { sent } = await fixture(page, request, { sync: 'daily-test' })

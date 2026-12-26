@@ -33,6 +33,8 @@ import {
 } from './takeArchive'
 import type { Exercise, Media, Original, PracticeScript, Span } from './scripts'
 import { usePlayback } from './usePlayback'
+import { useCommentPlayer } from './useCommentPlayer'
+import type { CommentClip } from './instructorComments'
 import { useSoundProfile } from './useSoundProfile'
 
 type Mode = 'idle' | 'requesting' | 'recording' | 'analyzing'
@@ -187,7 +189,16 @@ export function usePractice(settings: Settings, initialLesson?: LessonView) {
       }
     : undefined
   const volumes = { take: takeVolume, reference: source?.metadata.video ? videoVolume : undefined }
-  const player = usePlayback(clip, take, volumes, busy, setError, wordPair, bookmark)
+  const comments = useCommentPlayer(videoVolume)
+  const player = usePlayback(clip, take, volumes, busy, setError, wordPair, bookmark, comments)
+
+  function listenToComments(clips: CommentClip[]) {
+    if (busy || !course || !source || !clips.length) return
+    // Save the reference position and cancel any pending word comparison.
+    wordRequest.current++
+    player.reset()
+    void comments.play(clips, source.load, comments.clip ? comments.speed : speed)
+  }
 
   async function compareWord(sentence: number, position: number) {
     const target = takes.get(sentence)
@@ -868,6 +879,8 @@ export function usePractice(settings: Settings, initialLesson?: LessonView) {
     storing: writing || !restored,
     meter,
     player,
+    comments,
+    listenToComments,
     wordIndex,
     word,
     hasContrast: contrastIndex >= 0,

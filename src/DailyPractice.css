@@ -632,3 +632,105 @@ nav .dailyNav {
     max-height: none;
   }
 }
+.instructor {
+  border-top: 1px solid var(--edge);
+  padding: 7px var(--pad) 10px;
+  background: #f6faf9;
+  font-size: 13px;
+}
+.instructor header,
+.instructor strong,
+.commentActions,
+.commentClips {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.instructor header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1px 8px;
+}
+.commentActions button {
+  min-height: 30px;
+  gap: 5px;
+  padding: 0 5px;
+  color: #21635c;
+  border-radius: 7px;
+  font-size: 12px;
+}
+.commentActions button:enabled:hover {
+  background: var(--soft);
+}
+.commentActions .commentExpand {
+  width: 30px;
+}
+.commentExpand[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.commentClips {
+  flex-wrap: wrap;
+  margin: 5px 0 2px;
+}
+.commentClips button {
+  padding: 7px 10px;
+  min-height: 34px;
+  color: #22554e;
+  background: white;
+  border: 1px solid #cfe2dc;
+  text-align: left;
+  border-radius: 10px;
+  gap: 7px;
+  font-size: 12.5px;
+}
+.commentClips button svg {
+  flex-shrink: 0;
+  color: var(--teal);
+}
+.commentClips small {
+  font-size: 11px;
+  font-weight: 520;
+  font-variant-numeric: tabular-nums;
+  color: #556d69;
+}
+.commentClips button:enabled:hover {
+  border-color: #70b5a8;
+}
+.commentClips button[aria-pressed='true'] {
+  background: #08776e;
+  border-color: #08776e;
+}
+.commentClips button[aria-pressed='true'],
+.commentClips button[aria-pressed='true'] :is(small, svg) {
+  color: white;
+}
+.commentText {
+  margin: 12px 0 4px;
+  border-left: 3px solid #87c7b9;
+  padding-left: 12px;
+  color: #3f5a54;
+  line-height: 1.65;
+}
+.commentText strong {
+  color: #19665e;
+}
+@container (max-width: 530px) {
+  .instructor {
+    padding-inline: 14px;
+  }
+  .instructor header {
+    position: relative;
+    padding-right: 30px;
+  }
+  .commentActions .commentExpand {
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
+  .commentClips {
+    gap: 5px;
+  }
+  .commentClips button {
+    padding-inline: 8px;
+  }
+}

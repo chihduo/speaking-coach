@@ -37,6 +37,7 @@ import { ScriptPanel } from './ScriptPanel'
 import type { Preview } from './FavoriteAudio'
 import { Favorites, FavoriteQueue, StarButton } from './Favorites'
 import { DailyPractice } from './DailyPractice'
+import { InstructorComments } from './InstructorComments'
 import { LessonTools, LessonSidebar, LessonDialog, type LessonPanel } from './Lesson'
 import { speeds } from './practiceStorage'
 import { Report, ReportLinks } from './Report'
@@ -92,7 +93,13 @@ function Studio({
   )
   const sync = useSync(
     settings,
-    p.busy || p.player.playing || !!preview || !!panel || dailyImport || !!lessonPanel,
+    p.busy ||
+      p.player.playing ||
+      !!p.comments.clip ||
+      !!preview ||
+      !!panel ||
+      dailyImport ||
+      !!lessonPanel,
     p.syncWarning || p.soundProfile.warning,
     () => refresh(p.lessonView),
   )
@@ -106,7 +113,8 @@ function Studio({
   const { index, lines, take, mode, loading, busy, voice, speed } = p
   const current = lines[index]
   const selected = settings.voices.find((v) => v.id === voice)!
-  const videoLesson = p.source?.metadata.video
+  const commenting = !!p.comments.clip
+  const videoLesson = p.source?.metadata.video || commenting
   const isPlaying = p.player.reference.playing
   const showRecording = take && !busy
   const canRecord =
@@ -143,7 +151,8 @@ function Studio({
         return
       const app = actions.current
       if (e.code === 'Escape') {
-        if (app.busy || app.error) app.cancel()
+        if (app.comments.clip) app.comments.close()
+        else if (app.busy || app.error) app.cancel()
         else app.player.stop()
         return
       }
@@ -162,7 +171,8 @@ function Studio({
       ) {
         e.preventDefault()
         // After a word or take finishes, Space returns to the paused video.
-        if (
+        if (app.comments.clip) app.comments.toggle()
+        else if (
           app.source?.metadata.video &&
           !app.player.playing &&
           !app.player.paused &&
@@ -214,7 +224,17 @@ function Studio({
       {canRecord ? (take ? 'Retry' : 'Record') : 'Upload'}
     </button>
   )
-  const sourcePicker = p.course ? (
+  const sourcePicker = commenting ? (
+    <button
+      className="picker sourceName"
+      aria-label="Back to exercise"
+      title="Back to exercise (Esc)"
+      onClick={p.comments.close}
+    >
+      <ArrowLeft size={18} />
+      <span>Exercise</span>
+    </button>
+  ) : p.course ? (
     <button
       className="picker sourceName"
       disabled={busy}
@@ -254,15 +274,20 @@ function Studio({
       </select>
     </label>
   )
+  const playbackSpeed = commenting ? p.comments.speed : speed
   const speedPicker = (
     <label className="picker speed">
       <Gauge size={18} />
-      {speed.toFixed(2).replace(/0$/, '')}×<ChevronDown size={14} />
+      {playbackSpeed.toFixed(2).replace(/0$/, '')}×<ChevronDown size={14} />
       <select
         disabled={busy}
-        value={speed}
-        aria-label="Speaking speed"
-        onChange={(e) => choose({ speed: Number(e.target.value) })}
+        value={playbackSpeed}
+        aria-label={commenting ? 'Comment speed' : 'Speaking speed'}
+        onChange={(e) =>
+          commenting
+            ? p.comments.changeSpeed(Number(e.target.value))
+            : choose({ speed: Number(e.target.value) })
+        }
       >
         {speeds.map((n) => (
           <option key={n} value={n}>
@@ -406,9 +431,10 @@ function Studio({
                     key={index}
                     p={p}
                     show={lessonDialog}
-                    dialogOpen={!!lessonPanel || !!panel}
+                    dialogOpen={!!lessonPanel || !!panel || commenting}
                   />
                 )}
+                {p.course && <InstructorComments p={p} />}
                 <div className="scene">
                   <div className="art">
                     <Landscape />

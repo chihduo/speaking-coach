@@ -7,6 +7,11 @@ const sections = {
       'Choose a lesson from Interactive English. Start imports only that video. After the first recording, each exercise counts once toward progress. Resume returns to the exercise you last opened.',
     tip: 'Use Review to find lessons with an overall grade below 8 or a word below 7. Your studio script and playback settings stay where you left them.',
   },
+  "Instructor's comments": {
+    description:
+      'These clips come from the instructor’s original lesson. Pick a topic to hear it or play all the comments in order. A tip may apply to several exercises. Show transcript uses the saved captions, which can contain errors.',
+    tip: 'Use the video controls to slow down or replay a comment. Press Esc or choose Exercise to return early. Your sentence position, practice speed and recording are saved.',
+  },
   Exercises: {
     description:
       'Each exercise uses one demonstration. Repeated examples are grouped when possible. Explanation plays the surrounding part of the lesson. Loop repeats the selected reference.',

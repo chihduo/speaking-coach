@@ -212,14 +212,15 @@ export function PhraseControls(props: PhraseProps) {
   const { p } = props
   const { player } = p
   const recording = 'retry' in props
-  const track = recording ? player.take : player.reference
+  const comment = !recording && !!p.comments.clip
+  const track = recording ? player.take : comment ? p.comments : player.reference
   const { playing, duration: length } = track
-  const [start, end] = recording ? [0, length] : p.source!.metadata.ranges[p.index]
+  const [start, end] = recording || comment ? [0, length] : p.source!.metadata.ranges[p.index]
   const duration = end - start
   const time = length ? (track.time / length) * duration : 0
   const action = playing ? 'Pause' : time > 0 && time < duration ? 'Resume' : 'Play'
-  const label = action + (recording ? ' recording' : ' sentence')
-  const disabled = p.busy || !length
+  const label = action + (recording ? ' recording' : comment ? ' comment' : ' sentence')
+  const disabled = p.busy || !length || (comment && p.comments.loading)
   const Icon = playing ? Pause : Play
   function seek(value: number, action?: SeekAction) {
     if (duration) track.seek((value / duration) * length, action)
@@ -229,7 +230,9 @@ export function PhraseControls(props: PhraseProps) {
     <div
       className={'phraseControls ' + (recording ? 'takeControls' : 'videoControls')}
       role="group"
-      aria-label={recording ? 'Recording playback' : 'Video playback'}
+      aria-label={
+        recording ? 'Recording playback' : comment ? 'Comment playback' : 'Video playback'
+      }
     >
       <div className="seek">
         <span>{elapsed(time)}</span>
@@ -240,7 +243,9 @@ export function PhraseControls(props: PhraseProps) {
             </div>
           </div>
           <SeekInput
-            label={recording ? 'Recording position' : 'Sentence position'}
+            label={
+              recording ? 'Recording position' : comment ? 'Comment position' : 'Sentence position'
+            }
             time={time}
             duration={duration}
             disabled={disabled}
@@ -271,7 +276,7 @@ export function PhraseControls(props: PhraseProps) {
             aria-label={label}
             title={label + ' (Space)'}
           >
-            {p.loading ? (
+            {(comment ? p.comments.loading : p.loading) ? (
               <LoaderCircle className="spin" size={16} />
             ) : (
               <Icon size={16} fill="currentColor" />
@@ -291,9 +296,19 @@ export function PhraseControls(props: PhraseProps) {
           <button
             type="button"
             disabled={disabled}
-            onClick={() => player.replay(recording ? 'take' : 'reference')}
-            aria-label={recording ? 'Replay my recording' : 'Restart sentence'}
-            title={recording ? 'Replay my recording from the start' : 'Restart sentence'}
+            onClick={() =>
+              comment ? p.comments.seek(0, 'play') : player.replay(recording ? 'take' : 'reference')
+            }
+            aria-label={
+              recording ? 'Replay my recording' : comment ? 'Restart comment' : 'Restart sentence'
+            }
+            title={
+              recording
+                ? 'Replay my recording from the start'
+                : comment
+                  ? 'Restart comment'
+                  : 'Restart sentence'
+            }
           >
             <RotateCcw size={18} />
           </button>

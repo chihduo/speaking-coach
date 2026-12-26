@@ -49,8 +49,16 @@ export function SyncedVideo({ p, file }: { p: Practice; file: Blob | string }) {
   const ref = useRef<HTMLVideoElement>(null)
   const [ready, setReady] = useState(false)
   const [error, setError] = useState(false)
-  const [start, end] = p.script.original!.ranges[p.index]
-  const { position, speed, run } = frame(p, start, end)
+  const [start, limit] = p.script.original!.ranges[p.index]
+  const { comments } = p
+  const end = comments.clip?.end ?? limit
+  const { position, speed, run } = comments.clip
+    ? {
+        position: comments.clip.start + comments.time,
+        speed: comments.speed,
+        run: comments.playing,
+      }
+    : frame(p, start, end)
 
   useEffect(() => {
     const video = ref.current!
