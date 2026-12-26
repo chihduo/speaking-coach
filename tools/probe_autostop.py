@@ -5,16 +5,14 @@ Only generated speech enters the models. No HTTP, browser state, or saved takes.
 
 import argparse
 import json
-import re
 from collections import Counter
-from difflib import SequenceMatcher
 from time import perf_counter
 
 import numpy as np
 from faster_whisper.vad import get_vad_model
-from scipy.ndimage import median_filter
 from scipy.signal import resample_poly
 
+from coach.ending import last_sound, matches, tokens
 from coach.providers import KokoroVoice, Pronunciada, Whisper
 
 RATE = 16000
@@ -48,19 +46,6 @@ LINES = [
 ]
 
 
-def tokens(text):
-    return re.findall(r"[a-z0-9]+", text.lower().replace("’", "").replace("'", ""))
-
-
-def matches(reference, heard):
-    expected, actual = tokens(reference), tokens(heard)
-    blocks = SequenceMatcher(
-        None, expected, actual, autojunk=False
-    ).get_matching_blocks()
-    coverage = sum(block.size for block in blocks) / len(expected)
-    return actual[-2:] == expected[-2:] and coverage >= 0.8
-
-
 def pauses(vad, signal):
     """Return last speech, check time and the next speech frame (for cancellation)."""
     state, cell = np.zeros((2, 1, 1, 128), dtype="f")
@@ -82,22 +67,6 @@ def pauses(vad, signal):
             pending = last, end
     if pending:
         yield *pending, None
-
-
-def last_sound(samples):
-    """Estimate the end of audible material in 10 ms frames."""
-    frames = samples[: len(samples) // 160 * 160].reshape(-1, 160)
-    rms = np.sqrt(np.mean(frames**2, axis=1))
-    threshold = max(0.002, np.percentile(rms, 98) * 0.045, 2.5 * np.median(rms[-16:]))
-    active = np.flatnonzero(median_filter(rms, size=5) > threshold)
-    return (int(active[-1]) + 1) / 100 if len(active) else 0
-
-
-def supported(scorer, samples, text):
-    word = scorer.score((samples, RATE), text).words[-1]
-    if word.omitted or not word.phones or word.phones[-1].end is None:
-        return False
-    return word.phones[-1].end <= last_sound(samples) + 0.06
 
 
 def examples(engine, model, index, variant):
@@ -136,19 +105,10 @@ def examples(engine, model, index, variant):
 def evaluate(model, scorer, text, snapshot):
     # No reference prompt and no audio after the check time enters recognition.
     begin = perf_counter()
-    segments, _ = model.transcribe(
-        snapshot,
-        language="en",
-        beam_size=1,
-        temperature=0.0,
-        word_timestamps=False,
-        vad_filter=False,
-        condition_on_previous_text=False,
-    )
-    heard = " ".join(s.text for s in segments).strip()
+    heard = model.recognize(snapshot)
     after_asr = perf_counter()
     match = matches(text, heard)
-    acoustic = bool(supported(scorer, snapshot, text))
+    acoustic = bool(scorer.supports_ending(snapshot, text))
     return {
         "heard": heard,
         "tail": tokens(heard)[-1:] == tokens(text)[-1:],
@@ -222,9 +182,7 @@ def run(details):
                 end = last_sound(clip)
                 if kind == "noisy":
                     clip += random.normal(0, 0.007, len(clip)).astype("f")
-                row = simulate(
-                    vad, recognizer.model, assessment.scorer, text, clip, end
-                )
+                row = simulate(vad, recognizer, assessment, text, clip, end)
                 row.update(kind=kind, line=index, variant=variant)
                 rows.append(row)
                 if details:

@@ -7,10 +7,15 @@ export async function audio() {
   return context
 }
 export const maxTime = 45
-export type Recording = { finish: () => Promise<AudioBuffer>; cancel: () => void }
+export type Recording = {
+  snapshot: () => Promise<AudioBuffer>
+  finish: () => Promise<AudioBuffer>
+  cancel: () => void
+}
 export async function record(
   signal: AbortSignal,
   meter: (rms: number, time: number) => void,
+  snapshots = false,
 ): Promise<Recording> {
   const ctx = await audio()
   if (!navigator.mediaDevices?.getUserMedia)
@@ -48,7 +53,10 @@ export async function record(
       const samples = new Float32Array(analyser.fftSize)
       const chunks: Blob[] = []
       recorder.ondataavailable = (e) => chunks.push(e.data)
-      recorder.start()
+      // With smart stopping, make partial audio available without finalizing the take.
+      if (snapshots) recorder.start(120)
+      else recorder.start()
+      const snapshot = async () => ctx.decodeAudioData(await new Blob(chunks).arrayBuffer())
       const started = ctx.currentTime
       const interval = window.setInterval(() => {
         analyser.getFloatTimeDomainData(samples)
@@ -67,6 +75,7 @@ export async function record(
       signal.addEventListener('abort', cancelNative)
       return {
         cancel: cancelNative,
+        snapshot,
         async finish() {
           if (recorder.state !== 'inactive') {
             await new Promise<void>((resolve) => {
@@ -74,8 +83,7 @@ export async function record(
               cancelNative()
             })
           } else cancelNative()
-          const buffer = await ctx.decodeAudioData(await new Blob(chunks).arrayBuffer())
-          return buffer
+          return snapshot()
         },
       }
     }
@@ -105,8 +113,21 @@ export async function record(
       signal.removeEventListener('abort', cancel)
     }
     signal.addEventListener('abort', cancel)
+    async function snapshot() {
+      if (length < ctx.sampleRate * 0.2)
+        throw new Error('Record a little more of the sentence and try again.')
+      const buffer = ctx.createBuffer(1, length, ctx.sampleRate)
+      const pcm = buffer.getChannelData(0)
+      let pos = 0
+      for (const samples of chunks) {
+        pcm.set(samples, pos)
+        pos += samples.length
+      }
+      return buffer
+    }
     return {
       cancel,
+      snapshot,
       async finish() {
         await new Promise<void>((resolve) => {
           flush = resolve
@@ -114,16 +135,7 @@ export async function record(
           setTimeout(resolve, 180)
         })
         cancel()
-        if (length < ctx.sampleRate * 0.2)
-          throw new Error('Record a little more of the sentence and try again.')
-        const buffer = ctx.createBuffer(1, length, ctx.sampleRate)
-        const pcm = buffer.getChannelData(0)
-        let pos = 0
-        for (const samples of chunks) {
-          pcm.set(samples, pos)
-          pos += samples.length
-        }
-        return buffer
+        return snapshot()
       },
     }
   } catch (error) {

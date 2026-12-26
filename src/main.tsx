@@ -15,6 +15,7 @@ import {
   Play,
   Plus,
   RotateCcw,
+  Settings as SettingsIcon,
   Speech,
   Square,
   Star,
@@ -47,6 +48,7 @@ import './original.css'
 import './Favorites.css'
 import './WordFavorites.css'
 import './DailyPractice.css'
+import './preferences.css'
 
 function Studio({
   settings,
@@ -338,6 +340,17 @@ function Studio({
                 Shortcuts
               </button>
             )}
+            <button
+              className="settingsNav"
+              disabled={busy || dailyImport}
+              onClick={() => show('settings')}
+              aria-label="Settings"
+              title="Settings"
+              aria-haspopup="dialog"
+            >
+              <SettingsIcon />
+              <span>Settings</span>
+            </button>
             <button disabled={busy} onClick={() => show('help')} aria-label="How to practice">
               <CircleHelp />
               <span>How to practice</span>
@@ -551,6 +564,21 @@ function Studio({
                     {!videoLesson && speedPicker}
                   </div>
                 )}
+                {mode === 'recording' && p.stopHint && (
+                  <div className="autoStatus">
+                    <span>
+                      {p.recordingPrefs.method === 'smart' ? 'Smart auto-stop' : 'Auto-stop'} ·{' '}
+                      {p.stopHint}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={p.keepRecording}
+                      title="Turn off auto-stop for this take"
+                    >
+                      Keep recording
+                    </button>
+                  </div>
+                )}
                 {showRecording && <PhraseControls p={p} retry={recordButton} />}
                 {!p.error && !p.busy && (
                   <>
@@ -635,6 +663,7 @@ function Studio({
       ) : (
         panel && (
           <Dialog
+            practice={p}
             panel={panel}
             linked={sync.linked}
             script={p.script}

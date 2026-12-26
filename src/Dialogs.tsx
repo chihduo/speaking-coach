@@ -1,10 +1,13 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { Preferences } from './Preferences'
+import type { Practice } from './usePractice'
 import { X, Scissors } from 'lucide-react'
 import { SectionHelp, type HelpTopic } from './SectionHelp'
 import { splitScript } from './session'
 import { maxLines, type PracticeScript } from './scripts'
 
 const titles = {
+  settings: 'Settings',
   new: 'New script',
   edit: 'Edit script',
   help: 'How to practice',
@@ -17,6 +20,7 @@ const titles = {
 
 export type Panel = keyof typeof titles | { help: HelpTopic }
 type DialogProps = {
+  practice: Practice
   panel: Panel
   script: PracticeScript
   close: () => void
@@ -173,6 +177,8 @@ export function Dialog(props: DialogProps) {
         </header>
         {typeof panel === 'object' ? (
           <SectionHelp topic={panel.help} />
+        ) : panel === 'settings' ? (
+          <Preferences p={props.practice} close={close} />
         ) : panel === 'new' || panel === 'edit' ? (
           <Editor {...props} />
         ) : panel === 'help' ? (
@@ -209,9 +215,10 @@ export function Dialog(props: DialogProps) {
               from 100% to 400%. You can adjust it while listening.
             </p>
             <p>
-              <b>2. Repeat.</b> Press Record, speak the line, then press Stop. If you see Upload,
-              choose an audio file or open the downloadable microphone version. Each take can be up
-              to 45 seconds.
+              <b>2. Repeat.</b> Press Record, speak the line, then press Stop. You can turn on
+              <b> auto-stop</b> in Settings. Stop and R always work. Choose Keep recording to
+              disable auto-stop for just this take. If you see Upload, choose an audio file or open
+              the downloadable microphone version. Each take can be up to 45 seconds.
             </p>
             <p>
               In <b>My recording</b>, drag the orange slider or jump five seconds to find a word.

@@ -6,8 +6,17 @@ support completion. Keep **Stop**, **Discard**, and the 45-second recording
 limit. A learner can finish with a mistake, so a perfect reading should never
 be required to stop.
 
-This is a feasibility study from December 26, 2026. The study leaves the live
-recorder unchanged. All trials used generated speech on the local host.
+The [recording settings](../README.md#recording-settings) now offer this
+approach as **Smart**, alongside **Silence** and manual stopping. In the app,
+the browser looks for about 400 ms of quiet using the microphone level.
+The private host runs Silero on a snapshot, then checks the words and last
+sound if speech and a quiet tail are present. Speaking again cancels that
+pause’s decision. The browser never waits past the three-second quiet limit
+for the server to reply.
+
+The December 26, 2026 study below used generated speech on the local host.
+It simulated continuous Silero detection. Its timings are estimates for that
+experiment and may differ from microphone recordings over a network.
 
 ## How long would a learner wait?
 

@@ -1,0 +1,211 @@
+/* Keep Save and Cancel visible on short screens while the options scroll. */
+.dialogInner:has(.preferences) {
+  display: flex;
+  flex-direction: column;
+  max-height: 90dvh;
+}
+.preferences {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.preferenceFields {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0 -6px;
+  padding: 0 6px 5px;
+}
+.preferences h3 {
+  margin: 20px 0 5px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--teal);
+  font: 760 15px var(--title);
+}
+.preferences h3:not(:first-child) {
+  border-top: 1px solid var(--edge);
+  padding-top: 17px;
+  margin-top: 17px;
+}
+.preferences small {
+  margin-left: auto;
+  font:
+    500 12px Inter,
+    sans-serif;
+  color: var(--muted);
+}
+.preferences .preferenceRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 45px;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 560;
+}
+.dialogInner .preferences p {
+  font-size: 13px;
+  margin: 0;
+  line-height: 1.55;
+}
+.preferences kbd {
+  padding: 1px 5px;
+  font-size: 12px;
+}
+.preferences input,
+.preferences select {
+  accent-color: var(--teal);
+  cursor: pointer;
+}
+.preferences select {
+  border: 1px solid #cddad7;
+  border-radius: 8px;
+  padding: 6px 9px;
+  font-size: 13px;
+  color: var(--ink);
+  background: white;
+}
+.preferences input:focus-visible,
+.preferences select:focus-visible {
+  outline: 3px solid #1aaca994;
+  outline-offset: 2px;
+}
+.preferences input[role='switch'] {
+  appearance: none;
+  margin: 0;
+  width: 41px;
+  height: 24px;
+  border-radius: 20px;
+  flex: none;
+  background: #728583;
+  padding: 3px;
+}
+.preferences input[role='switch']:checked {
+  background: var(--teal);
+}
+.preferences input[role='switch']::before {
+  content: '';
+  display: block;
+  border-radius: 50%;
+  background: white;
+  width: 18px;
+  height: 18px;
+}
+.preferences input[role='switch']:checked::before {
+  transform: translateX(17px);
+}
+.preferences fieldset {
+  border: 0;
+  padding: 0;
+  margin: 14px 0 0;
+  min-width: 0;
+}
+.preferences legend {
+  padding: 0;
+  font-size: 13px;
+  font-weight: 610;
+}
+.preferences .method {
+  cursor: pointer;
+  margin: 7px 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  padding: 10px 12px;
+  border: 1px solid var(--edge);
+  color: #475e5b;
+  border-radius: 11px;
+}
+.method input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+}
+.method strong {
+  display: block;
+  color: var(--ink);
+  font-size: 14px;
+}
+.preferences .method:has(:checked) {
+  background: #f0f9f6;
+  border-color: #72bab0;
+}
+.preferences .method:has(:disabled) {
+  cursor: default;
+  color: var(--muted);
+}
+.dialogInner .preferences p.snapshotNotice {
+  margin-top: 9px;
+  font-size: 12.5px;
+}
+.preferences footer {
+  margin-top: 3px;
+  border-top: 1px solid var(--edge);
+  padding-top: 14px;
+}
+.autoStatus {
+  margin: -3px var(--pad) 16px;
+  font-size: 13px;
+  color: #405c59;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px 13px;
+  font-variant-numeric: tabular-nums;
+}
+.autoStatus button {
+  min-height: 30px;
+  color: var(--teal);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 1120px) {
+  .top nav .settingsNav span {
+    display: none;
+  }
+  .top nav .settingsNav {
+    width: 34px;
+  }
+}
+@media (max-width: 1000px) {
+  .top nav .dailyNav span {
+    display: none;
+  }
+}
+@media (max-width: 740px) {
+  .top nav button[aria-label='How to practice'] span {
+    display: none;
+  }
+}
+@media (max-width: 470px) {
+  .top nav .syncButton span {
+    display: none;
+  }
+  .top nav .syncButton svg {
+    display: block;
+  }
+  .top nav .syncButton {
+    width: 30px;
+  }
+}
+@media (max-width: 390px) {
+  .top .wrap .brand img {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  .top .wrap .brand {
+    font-size: 14px;
+  }
+  .top nav .favoritesNav b {
+    display: none;
+  }
+  .top nav .favoritesNav {
+    min-width: 28px;
+  }
+}

@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import sync, youtube
+from . import ending, sync, youtube
 from .analysis import BadTake, Summary
 from .desktop import portable_html
 from .models import ROOT
@@ -30,10 +30,8 @@ from .providers import Providers, build_providers
 ORIGINAL = "original"
 
 
-class Sentence(BaseModel):
+class ScriptText(BaseModel):
     text: str = Field(min_length=1, max_length=240)
-    voice: str = Field(max_length=60)
-    speed: float = Field(ge=0.65, le=1.25, allow_inf_nan=False)
 
     @field_validator("text")
     @classmethod
@@ -41,6 +39,11 @@ class Sentence(BaseModel):
         if not any(c.isascii() and c.isalnum() for c in value):
             raise ValueError("Use an English sentence")
         return " ".join(value.split())
+
+
+class Sentence(ScriptText):
+    voice: str = Field(max_length=60)
+    speed: float = Field(ge=0.65, le=1.25, allow_inf_nan=False)
 
 
 class Audio(BaseModel):
@@ -52,6 +55,10 @@ class Audio(BaseModel):
             return np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768
         except (binascii.Error, ValueError):
             raise HTTPException(422, "Invalid audio. Try another recording.") from None
+
+
+class Completion(Audio, ScriptText):
+    pass
 
 
 class Original(Audio, Sentence):
@@ -85,7 +92,7 @@ def create_app(providers: Providers | None = None):
     # Only a client downloaded from this running instance can call the API
     # from a local file. Ordinary web requests remain same-origin.
     desktop_key = secrets.token_urlsafe(32)
-    audio_paths = {"/api/take", "/api/transcribe", "/api/original"}
+    audio_paths = {"/api/completion", "/api/take", "/api/transcribe", "/api/original"}
     paths = {"/api/settings", "/api/reference", "/api/youtube", *audio_paths}
     paths.update({"/api/daily", "/api/daily/lesson", "/api/daily/thumbnail"})
 
@@ -173,6 +180,10 @@ def create_app(providers: Providers | None = None):
             "voices": services.voice.voices,
             "voice": services.default_voice,
             "transcription": services.transcription is not None,
+            "smartStop": (
+                services.transcription is not None
+                and services.pronunciation is not None
+            ),
             "youtube": youtube.available(),
             "speed": services.speed,
             "pronunciation": bool(
@@ -255,6 +266,27 @@ def create_app(providers: Providers | None = None):
                     "Word timing unavailable for this reference."
                 )
         return response
+
+    @app.post("/api/completion")
+    def completion(part: Completion):
+        # A pause is provisional. Never run the grading pipeline or return the
+        # transcript, and keep recordings and scripts out of error logs.
+        services = app.state.providers
+        reader, scorer = services.transcription, services.pronunciation
+        if reader is None or scorer is None:
+            raise HTTPException(503, "Smart auto-stop is unavailable.")
+        samples = part.samples()
+        try:
+            speech, quiet = ending.speech_state(samples)
+            complete = (
+                speech
+                and quiet
+                and ending.matches(part.text, reader.recognize(samples))
+                and scorer.supports_ending(samples, part.text)
+            )
+        except Exception:  # noqa: BLE001 - never log private speech model inputs
+            raise HTTPException(503, "Couldn’t check this pause.") from None
+        return {"speech": speech, "complete": complete}
 
     @app.post("/api/take")
     def assess(attempt: Attempt):

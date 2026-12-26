@@ -5,6 +5,7 @@ import os
 from dataclasses import dataclass, field
 from threading import Lock
 
+from .ending import supported
 from .models import WORD_MODEL, WORD_SHA256, verified
 
 # Near the conservative 200-suggestion cutoff in the local SpeechOcean study.
@@ -367,6 +368,10 @@ class Pronunciada:
                 (samples, rate), text, check=False, short_word=0, padding=0.045
             )
         return [span_for(w, times.duration) for w in times.words]
+
+    def supports_ending(self, samples, text):
+        with self.lock:
+            return supported(self.scorer, samples, text)
 
     def assess(self, samples, rate, text):
         with self.lock:

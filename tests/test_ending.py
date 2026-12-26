@@ -1,0 +1,103 @@
+import asyncio
+import base64
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import httpx
+import numpy as np
+import pytest
+
+from coach import ending
+from coach.analysis import LocalCoach, Praat
+from coach.providers import Providers
+from coach.server import create_app
+from tests.test_api import ToneVoice
+
+
+@pytest.mark.parametrize(
+    "reference, heard, expected",
+    [
+        ("Let’s go home.", "LET'S go, home!", True),
+        ("Let’s go home.", "Let's go", False),
+        ("We can leave right now.", "We leave right now", True),
+        ("We can leave right now.", "We leave now", False),
+        ("We can leave right now.", "We can leave later now", False),
+        ("Very, very good.", "Very good", False),
+        ("Sure!", "Sure.", True),
+        ("Sure!", "", False),
+        ("...", "...", False),
+    ],
+)
+def test_match_requires_coverage_and_ending(reference, heard, expected):
+    assert ending.matches(reference, heard) is expected
+
+
+def test_final_sound_must_be_supported_by_audio():
+    samples = np.zeros(ending.RATE, dtype=np.float32)
+    samples[:8000] = 0.5
+    phone = SimpleNamespace(end=0.54)
+    word = SimpleNamespace(omitted=False, phones=[phone])
+    scorer = Mock()
+    scorer.score.return_value.words = [word]
+    assert ending.supported(scorer, samples, "Home.")
+    phone.end = 0.7  # The aligner placed this sound well into silence.
+    assert not ending.supported(scorer, samples, "Home.")
+    phone.end = None
+    assert not ending.supported(scorer, samples, "Home.")
+    word.omitted = True
+    phone.end = 0.5
+    assert not ending.supported(scorer, samples, "Home.")
+
+
+def test_completion_only_checks_pauses_and_returns_flags(monkeypatch, caplog):
+    async def check():
+        services = Providers(ToneVoice(), Praat(), LocalCoach(), "test", 1.0)
+        app = create_app(services)
+        phrase = "Private phrase."
+        part = {"text": phrase, "pcm": base64.b64encode(bytes(32000)).decode()}
+        async with (
+            app.router.lifespan_context(app),
+            httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app),
+                base_url="http://127.0.0.1:8765",
+            ) as client,
+        ):
+            url = "/api/completion"
+            assert not (await client.get("/api/settings")).json()["smartStop"]
+            assert (await client.post(url, json=part)).status_code == 503
+            services.transcription = reader = Mock()
+            services.pronunciation = scorer = Mock()
+            assert (await client.get("/api/settings")).json()["smartStop"]
+            for origin in ("null", "https://elsewhere.example"):
+                blocked = await client.post(url, json=part, headers={"origin": origin})
+                assert blocked.status_code == 403
+            for invalid in ({"pcm": "bad!"}, {"text": " "}, {"text": "x" * 241}):
+                result = await client.post(url, json=part | invalid)
+                assert result.status_code == 422
+                assert phrase not in result.text
+
+            state = Mock(return_value=(False, True))
+            monkeypatch.setattr(ending, "speech_state", state)
+            quiet = await client.post(url, json=part)
+            assert quiet.json() == {"speech": False, "complete": False}
+            state.return_value = (True, False)
+            ongoing = await client.post(url, json=part)
+            assert ongoing.json() == {"speech": True, "complete": False}
+            reader.recognize.assert_not_called()
+            state.return_value = (True, True)
+            reader.recognize.return_value = "Private"
+            assert not (await client.post(url, json=part)).json()["complete"]
+            scorer.supports_ending.assert_not_called()
+            reader.recognize.return_value = phrase
+            for supported in (False, True):
+                scorer.supports_ending.return_value = supported
+                result = await client.post(url, json=part)
+                assert result.json() == {"speech": True, "complete": supported}
+                assert result.headers["cache-control"] == "no-store"
+            scorer.assess.assert_not_called()
+            reader.recognize.side_effect = RuntimeError(phrase)
+            failure = await client.post(url, json=part)
+            assert failure.status_code == 503
+            assert phrase not in failure.text and phrase not in caplog.text
+
+    asyncio.run(check())

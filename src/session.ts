@@ -9,6 +9,7 @@ export type Settings = {
   speed: number
   pronunciation?: boolean
   transcription?: boolean
+  smartStop?: boolean
   youtube?: boolean
   sync?: string
 }

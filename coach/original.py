@@ -24,23 +24,41 @@ class Whisper:
         self.lock = Lock()
         self.model = None
 
+    def _load(self):
+        if self.model is None:
+            if not all(
+                verified(WHISPER_DIR / name, digest)
+                for name, digest in WHISPER_HASHES.items()
+            ):
+                raise RuntimeError("Install the local Whisper model.")
+            from faster_whisper import WhisperModel
+
+            self.model = WhisperModel(
+                str(WHISPER_DIR),
+                device="cpu",
+                compute_type="int8",
+                cpu_threads=6,
+                local_files_only=True,
+            )
+
+    def recognize(self, samples: np.ndarray) -> str:
+        """Read the take without prompting the model with the expected words."""
+        with self.lock:
+            self._load()
+            segments, _ = self.model.transcribe(
+                samples,
+                language="en",
+                beam_size=1,
+                temperature=0.0,
+                word_timestamps=False,
+                vad_filter=False,
+                condition_on_previous_text=False,
+            )
+            return " ".join(s.text for s in segments).strip()
+
     def transcribe(self, samples: np.ndarray) -> list[TimedWord]:
         with self.lock:
-            if self.model is None:
-                if not all(
-                    verified(WHISPER_DIR / name, digest)
-                    for name, digest in WHISPER_HASHES.items()
-                ):
-                    raise RuntimeError("Install the local Whisper model.")
-                from faster_whisper import WhisperModel
-
-                self.model = WhisperModel(
-                    str(WHISPER_DIR),
-                    device="cpu",
-                    compute_type="int8",
-                    cpu_threads=6,
-                    local_files_only=True,
-                )
+            self._load()
             segments, _ = self.model.transcribe(
                 samples,
                 language="en",

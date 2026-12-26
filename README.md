@@ -21,7 +21,8 @@ or a tap outside the popup, then press **Resume** to keep listening.
 2. Press **Listen**, or **Play** below a video. Notice which syllable the
    speaker holds or stresses.
 3. Press **Record**, allow microphone access, repeat the line and press **Stop**.
-   Recording stops automatically after 45 seconds.
+   For hands-free stopping, turn on [auto-stop in Settings](#recording-settings).
+   Each take has a 45-second limit.
 4. Press **Play** in **My recording** to hear yourself. Use **Play both** to hear the example
    first or **Play together** to listen for a difference in timing.
 5. Choose one suggestion under **Report**, then press **Retry**. Use the arrows
@@ -48,6 +49,32 @@ including a small margin for consonants and pauses inside the sentence.
   400%**. For video lessons, **Video volume** beside the speed selector
   adjusts the original speaker independently. Both controls work during
   playback and comparisons. Saved audio and scores stay unchanged.
+
+### Recording settings
+
+Open **Settings** in the navigation bar (the gear on small screens). Turn on
+**Auto-stop recording**, choose a mode and press **Save settings**. It starts
+off. This choice stays in the current browser for all practice, including
+Daily Practice. Each device and site address has its own recording preference.
+
+<img src="docs/screenshots/recording-settings.png" alt="Settings with Smart auto-stop selected, the Silence option and playback and pitch controls" width="420">
+
+- **Smart** listens for a pause, then checks the spoken words and final sound
+  against the English sentence. A clear ending can stop the take after about a
+  second. An uncertain ending or unavailable check allows three seconds of
+  quiet. Recognition can miss a word or guess an ending, especially in noise.
+- **Silence** waits for a pause of 0.8, 1.2, 2, 3 or 4 seconds after it hears
+  activity. It uses the microphone level in your browser. Background sounds
+  can start or reset the timer.
+
+You can always press **Stop** or **R** to finish immediately. To think through
+a long pause, choose **Keep recording**. This turns off auto-stop for that take
+only. **Discard** or **Esc** drops the take. The usual 45-second limit applies
+in every mode. Uploaded files are unaffected.
+
+The same dialog lets you adjust recording and video playback volume and show
+or hide words on the pitch chart. These preferences follow the studio or the
+current Daily Practice lesson and participate in optional device sync.
 
 ### Microphone and file upload
 
@@ -504,8 +531,8 @@ corresponding data on the host and other linked devices when they sync.
 <img src="docs/screenshots/clear-session.png" alt="Clear session below the library" width="156">
 
 **Clear session** removes all imports including Daily Practice lessons, custom scripts, favorites, recordings, history
-and sound counts and restores the default settings. The two built-in scripts
-remain available.
+and sound counts. It restores studio defaults for voice, speed, playback and
+pitch display. The two built-in scripts and this browser’s auto-stop preference remain.
 
 ## Continue on a phone
 
@@ -577,6 +604,7 @@ The browser and the computer running the coach may be different devices.
 | --- | --- |
 | Browser | `localStorage` holds scripts, favorites, transcript timings, progress, preferences, numeric summaries and optional sound counts. IndexedDB holds reports, score history, recordings and imported media or their synced references. |
 | Speech host | The browser requests the current and upcoming text references. For imports it sends individual audio segments and reviewed text for analysis. Local transcription sends short mono chunks to Whisper. Each take sends mono audio and, when pronunciation is enabled, the sentence, voice and speed. The speech endpoints process requests in memory. |
+| Smart auto-stop | During a pause, the browser sends the script line and audio so far to the private speech host. These checks run in memory, even if you later discard the take. They create no saved take, grade or sync entry. Manual and Silence modes only send the completed take. |
 | YouTube | Daily Practice requests visible thumbnails through the host. Refresh requests the playlist index. Starting an import requests the selected video, audio and captions. The importer sends no practice recordings, scripts or browser cookies to YouTube and has no persistent media cache. |
 | Optional sync | The private host stores a copy of practice data, including saved recordings and imported media. See [storage and recovery](docs/private-access.md#storage-and-recovery) for file locations and backups. |
 
@@ -613,7 +641,9 @@ Reductions, accents, noise and timing can influence the result. See the
 - Under `[providers]`, set `pronunciation = "pronunciada"` for word feedback
   or `"off"` for pitch and timing only. Set `transcription = "whisper"` for
   original audio and YouTube imports. Setting it to `"off"` disables new
-  imports and leaves existing lessons playable.
+  imports and leaves existing lessons playable. Smart auto-stop uses both
+  providers. Silence and manual stopping work with either provider off.
+  See the [auto-stop study](docs/auto-stop-feasibility.md) for the trade-offs.
 
 [Model setup](coach/models.py) verifies the
 [Kokoro v1.0 model and voices](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0),

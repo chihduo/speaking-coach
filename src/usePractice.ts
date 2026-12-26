@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
+import {
+  AutoStop,
+  readRecordingPreferences,
+  saveRecordingPreferences,
+  type RecordingPreferences,
+} from './autoStop'
 import { audio, audioError, encode, maxTime, record, type Recording } from './audio'
 import {
   api,
@@ -52,6 +58,11 @@ type Queue = {
 export function usePractice(settings: Settings, initialLesson?: LessonView) {
   const { practice, setPractice, storageWarning } = useSavedPractice(settings)
   const { sessions } = practice
+  const [recordingPrefs, setRecordingPrefs] = useState(() =>
+    readRecordingPreferences(!!settings.smartStop),
+  )
+  const [stopHint, setStopHint] = useState('')
+  const monitor = useRef<AutoStop | undefined>(undefined)
   // A lesson overlays the studio selection. Leave its script, favorites queue
   // and playback preferences exactly where the learner left them.
   const [courseId, setCourseId] = useState(initialLesson?.id)
@@ -229,6 +240,7 @@ export function usePractice(settings: Settings, initialLesson?: LessonView) {
     wordRequest.current++
     player.reset()
     window.clearTimeout(timeout.current)
+    keepRecording()
     active.current.abort()
     active.current = new AbortController()
     mic.current = undefined
@@ -338,6 +350,7 @@ export function usePractice(settings: Settings, initialLesson?: LessonView) {
   useEffect(
     () => () => {
       window.clearTimeout(timeout.current)
+      monitor.current?.cancel()
       active.current.abort()
     },
     [],
@@ -364,6 +377,20 @@ export function usePractice(settings: Settings, initialLesson?: LessonView) {
   ) {
     if (daily) updateCurrent({ daily: { ...daily, ...next } })
     else setPractice((current) => ({ ...current, ...next }))
+  }
+
+  function saveSettings(
+    recording: RecordingPreferences,
+    playback: Pick<typeof practice, 'videoVolume' | 'takeVolume' | 'showWords'>,
+  ) {
+    saveRecordingPreferences(recording)
+    setRecordingPrefs(recording)
+    if (
+      playback.videoVolume !== videoVolume ||
+      playback.takeVolume !== takeVolume ||
+      playback.showWords !== showWords
+    )
+      preferences(playback)
   }
 
   function openCourse(id?: string, reviewIndex?: number) {
@@ -768,8 +795,19 @@ export function usePractice(settings: Settings, initialLesson?: LessonView) {
     }
   }
 
+  function keepRecording() {
+    monitor.current?.cancel()
+    monitor.current = undefined
+    setStopHint('')
+  }
+
   function finish() {
-    if (mic.current) void analyze(mic.current.finish())
+    const recording = mic.current
+    if (!recording) return
+    // Claim the take once, before the worklet flush or any asynchronous checks.
+    mic.current = undefined
+    keepRecording()
+    void analyze(recording.finish())
   }
 
   async function toggleRecording() {
@@ -782,17 +820,26 @@ export function usePractice(settings: Settings, initialLesson?: LessonView) {
     const signal = active.current.signal
     setMode('requesting')
     try {
-      const recording = await record(signal, (rms, time) => {
-        if (!signal.aborted) {
+      const recording = await record(
+        signal,
+        (rms, time) => {
+          if (signal.aborted || !mic.current) return
           setMeter({ rms, time })
-          if (time >= maxTime) finish()
-        }
-      })
+          const hint = monitor.current?.observe(rms, time, mic.current)
+          if (time >= maxTime || hint === 'stop') finish()
+          else if (hint) setStopHint(hint)
+        },
+        recordingPrefs.enabled && recordingPrefs.method === 'smart',
+      )
       if (signal.aborted) {
         recording.cancel()
         return
       }
       mic.current = recording
+      if (recordingPrefs.enabled) {
+        monitor.current = new AutoStop(recordingPrefs, lines[index], !!settings.smartStop)
+        setStopHint('Waiting for speech')
+      }
       timeout.current = window.setTimeout(finish, maxTime * 1000)
       setMode('recording')
     } catch (e) {
@@ -893,6 +940,11 @@ export function usePractice(settings: Settings, initialLesson?: LessonView) {
     cancel,
     upload,
     toggleRecording,
+    recordingPrefs,
+    smartAvailable: !!settings.smartStop,
+    saveSettings,
+    stopHint,
+    keepRecording,
   }
 }
 
