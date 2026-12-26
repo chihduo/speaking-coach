@@ -95,6 +95,7 @@ def create_app(providers: Providers | None = None):
     audio_paths = {"/api/completion", "/api/take", "/api/transcribe", "/api/original"}
     paths = {"/api/settings", "/api/reference", "/api/youtube", *audio_paths}
     paths.update({"/api/daily", "/api/daily/lesson", "/api/daily/thumbnail"})
+    paths.update({"/api/playlists", "/api/playlists/lesson", "/api/playlists/thumbnail"})
 
     @app.get("/microphone.html")
     def download(request: Request):
@@ -199,12 +200,18 @@ def create_app(providers: Providers | None = None):
     def daily_playlist():
         return youtube.playlist()
 
+    @app.get("/api/playlists")
+    def playlist(module: str):
+        return youtube.playlist(module)
+
+    @app.post("/api/playlists/thumbnail")
     @app.post("/api/daily/thumbnail")
-    def daily_thumbnail(video: youtube.Video):
+    def playlist_thumbnail(video: youtube.Video):
         return Response(youtube.thumbnail(video), media_type="image/jpeg")
 
+    @app.post("/api/playlists/lesson")
     @app.post("/api/daily/lesson")
-    def daily_lesson(video: youtube.Video):
+    def playlist_lesson(video: youtube.Video):
         return youtube.load(video, daily=True)
 
     @app.post("/api/transcribe")

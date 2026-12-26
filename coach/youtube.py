@@ -14,10 +14,17 @@ from fastapi import HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from .models import ROOT
+
 DEFAULT_HEIGHT = 720
 MAX_BYTES = 512 * 1024 * 1024
 MAX_CAPTIONS = 8 * 1024 * 1024
-DAILY_PLAYLIST = "PL22PlEs4C28OQqfekW9KaLA454EI54JUZ"
+MODES = json.loads((ROOT / "config/practice-modes.json").read_text(encoding="utf-8"))
+PLAYLISTS = {
+    mode["id"]: mode["playlistId"]
+    for mode in MODES
+    if mode["kind"] == "playlist" and mode.get("enabled", True)
+}
 DAILY_SECONDS = 65 * 60
 
 
@@ -30,8 +37,11 @@ def available():
     return shutil.which("yt-dlp") is not None
 
 
-def playlist():
+def playlist(module: str = "daily"):
     """Refresh just the public index. Media imports remain single-video requests."""
+    playlist_id = PLAYLISTS.get(module)
+    if not playlist_id:
+        raise HTTPException(404, "Unknown practice course.")
     try:
         result = subprocess.run(
             [
@@ -41,7 +51,7 @@ def playlist():
                 "--no-cache-dir",
                 "--flat-playlist",
                 "--playlist-end",
-                "100",
+                "500",
                 "--socket-timeout",
                 "12",
                 "--retries",
@@ -51,7 +61,7 @@ def playlist():
                 "--skip-download",
                 "--dump-single-json",
                 "--",
-                "https://www.youtube.com/playlist?list=" + DAILY_PLAYLIST,
+                "https://www.youtube.com/playlist?list=" + playlist_id,
             ],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
@@ -61,6 +71,8 @@ def playlist():
         )
         items = {}
         for entry in json.loads(result.stdout)["entries"]:
+            if not isinstance(entry, dict):
+                continue
             key = entry.get("id")
             duration = entry.get("duration")
             title = entry.get("title")

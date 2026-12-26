@@ -1,0 +1,49 @@
+[
+  {
+    "id": "studio",
+    "kind": "studio",
+    "title": "Shadowing Studio",
+    "cover": "studio",
+    "description": "Practice with your own script, audio or video. Compare your pronunciation and pitch one sentence at a time."
+  },
+  {
+    "id": "daily",
+    "kind": "playlist",
+    "title": "Daily Practice",
+    "cover": "conversation",
+    "description": "Follow guided video lessons from Interactive English. Repeat everyday phrases and listen to the teacher’s tips.",
+    "publisher": "Interactive English",
+    "playlistId": "PL22PlEs4C28OQqfekW9KaLA454EI54JUZ",
+    "strategy": "demonstrations",
+    "firstLesson": "YLQs4n1grAQ"
+  },
+  {
+    "id": "claire",
+    "enabled": false,
+    "kind": "playlist",
+    "title": "Shadowing Practice",
+    "cover": "conversation",
+    "description": "Practice everyday conversations with English Teacher Claire.",
+    "publisher": "English Teacher Claire",
+    "playlistId": "PLadPPSeVr0LJ_feBf1Kr-R0bFrLbteDTT",
+    "strategy": "demonstrations"
+  },
+  {
+    "id": "podcasts",
+    "enabled": false,
+    "kind": "playlist",
+    "title": "How To…",
+    "cover": "studio",
+    "description": "Shadow a BeeLikeNative podcast sentence by sentence.",
+    "publisher": "BeeLikeNative",
+    "playlistId": "PLUAaYG4y3cyw",
+    "strategy": "sentences"
+  },
+  {
+    "id": "favorites",
+    "kind": "favorites",
+    "title": "My favorites",
+    "cover": "favorites",
+    "description": "Review words and phrases you’ve saved across all practice modes."
+  }
+]

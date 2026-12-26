@@ -13,7 +13,7 @@ def test_daily_index_has_only_public_lesson_metadata(monkeypatch):
     def run(args, **kwargs):
         assert (
             args[-1]
-            == "https://www.youtube.com/playlist?list=" + youtube.DAILY_PLAYLIST
+            == "https://www.youtube.com/playlist?list=PL22PlEs4C28OQqfekW9KaLA454EI54JUZ"
         )
         assert "--flat-playlist" in args and "--skip-download" in args
         assert "--ignore-config" in args and "--no-plugin-dirs" in args
@@ -22,6 +22,7 @@ def test_daily_index_has_only_public_lesson_metadata(monkeypatch):
             {"id": "bad?url", "duration": 55, "title": "Bad"},
             {"id": "abc123_DEF2", "title": "Unavailable"},
             {"id": "abc123_DEF3", "duration": 0, "title": "Live"},
+            None,
         ]
         return SimpleNamespace(stdout=json.dumps({"entries": entries}))
 
@@ -29,6 +30,40 @@ def test_daily_index_has_only_public_lesson_metadata(monkeypatch):
     assert youtube.playlist() == [
         {"id": "abc123_DEF-", "duration": 120, "title": "Test"}
     ]
+
+
+@pytest.mark.parametrize(
+    "module", ["studio", "favorites", "https://example.org", "unknown"]
+)
+def test_only_configured_courses_can_be_refreshed(module, monkeypatch):
+    monkeypatch.setattr(youtube.subprocess, "run", lambda *a, **kw: pytest.fail())
+    with pytest.raises(HTTPException) as exc:
+        youtube.playlist(module)
+    assert exc.value.status_code == 404
+
+
+def test_playlist_registry(monkeypatch):
+    ids = set()
+    for mode in youtube.MODES:
+        key = mode["id"]
+        assert key not in ids and key not in {"home", "youtube"}
+        ids.add(key)
+        if mode["kind"] != "playlist":
+            continue
+        assert mode["strategy"] in {"demonstrations", "sentences"}
+        if not mode.get("enabled", True):
+            with pytest.raises(HTTPException) as exc:
+                youtube.playlist(key)
+            assert exc.value.status_code == 404
+            monkeypatch.setitem(youtube.PLAYLISTS, key, mode["playlistId"])
+
+        def run(args, playlist_id=mode["playlistId"], **kwargs):
+            assert args[-1] == "https://www.youtube.com/playlist?list=" + playlist_id
+            entry = {"id": "123456789AB", "duration": 321, "title": "Example"}
+            return SimpleNamespace(stdout=json.dumps({"entries": [entry]}))
+
+        monkeypatch.setattr(youtube.subprocess, "run", run)
+        assert youtube.playlist(key)[0]["title"] == "Example"
 
 
 def test_daily_only_accepts_the_long_lesson_and_trims_chapters(monkeypatch):
