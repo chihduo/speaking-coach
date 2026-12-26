@@ -113,6 +113,9 @@
   width: 106px;
   font-size: 14px;
 }
+.takeControls .solid[aria-pressed='true'] {
+  background: #00584f;
+}
 .sentenceTransport button:not(.solid):enabled:hover {
   background: var(--soft);
 }
@@ -167,7 +170,7 @@
     width: 94px;
   }
 }
-@container (max-width: 695px) {
+@container (max-width: 710px) {
   .takeControls .phraseActions {
     grid-template-columns: 1fr auto;
     row-gap: 3px;
@@ -201,41 +204,29 @@
     justify-content: space-evenly;
   }
 }
-@container (max-width: 450px) {
-  /* Keep the primary actions and replay together. The five-second jumps
-     share the row with the recording label and volume. */
-  .takeControls .phraseActions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 0 4px;
-  }
+@container (max-width: 480px) {
   .takeControls .sentenceTransport {
-    display: contents;
-  }
-  .takeControls .phraseActions::before {
-    content: '';
-    order: -1;
-    flex-basis: 100%;
-    height: 3px;
+    gap: 4px;
   }
   .takeControls .sentenceTransport button {
     min-width: 36px;
     padding-inline: 0;
     gap: 3px;
   }
-  .takeControls .sentenceTransport .solid,
-  .takeControls .sentenceTransport .restart {
-    order: -2;
-  }
   .takeControls .sentenceTransport .solid {
-    flex: 1 0 72px;
+    width: auto;
+    flex: 1 1 auto;
   }
-  .takeControls .sentenceTransport .compare {
-    flex-basis: 82px;
+}
+@container (max-width: 400px) {
+  .takeControls .sentenceTransport button {
+    flex-direction: column;
+    height: 50px;
+    font-size: 12px;
   }
-  .takeControls .sentenceTransport .record {
-    flex-basis: 60px;
+  .takeControls .solid svg {
+    width: 16px;
+    height: 16px;
   }
 }
 @container (max-width: 350px) {

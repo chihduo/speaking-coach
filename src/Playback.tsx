@@ -203,8 +203,31 @@ function VolumePicker({ p, track }: { p: Practice; track: 'video' | 'take' }) {
   )
 }
 
-// The video bar shows original seconds at any speaking speed. The recording
-// bar measures the trimmed audio. Each one controls only its own clip.
+function playbackAction(playing: boolean, time: number, duration: number) {
+  return playing ? 'Pause' : time > 0 && time < duration ? 'Resume' : 'Play'
+}
+
+function VoiceButton({ p, part }: { p: Practice; part: 'take' | 'reference' }) {
+  const { playing, time, duration, toggle } = p.player[part]
+  const Icon = playing ? Pause : Play
+  const action = playbackAction(playing, time, duration)
+  return (
+    <button
+      type="button"
+      className="solid"
+      disabled={p.busy || !duration}
+      onClick={toggle}
+      aria-pressed={playing}
+      title={action + (part === 'take' ? ' my recording' : ' reference')}
+    >
+      <Icon size={16} fill="currentColor" />
+      {part === 'take' ? 'Recorded' : 'Reference'}
+    </button>
+  )
+}
+
+// The video slider shows original seconds at any speaking speed. The recording
+// slider stays on the trimmed take even while listening to the reference.
 type PhraseProps = { p: Practice } & (
   { source: ReactNode; speed: ReactNode } | { retry: ReactNode }
 )
@@ -220,8 +243,8 @@ export function PhraseControls(props: PhraseProps) {
   const [start, end] = recording || comment ? [0, length] : p.source!.metadata.ranges[p.index]
   const duration = end - start
   const time = length ? (track.time / length) * duration : 0
-  const action = playing ? 'Pause' : time > 0 && time < duration ? 'Resume' : 'Play'
-  const label = action + (recording ? ' recording' : comment ? ' comment' : ' sentence')
+  const action = playbackAction(playing, time, duration)
+  const label = action + (comment ? ' comment' : ' sentence')
   const disabled = p.busy || !length || (comment && p.comments.loading)
   const Icon = playing ? Pause : Play
   function seek(value: number, action?: SeekAction) {
@@ -261,54 +284,60 @@ export function PhraseControls(props: PhraseProps) {
       <div className="phraseActions">
         {recording ? <strong>My recording</strong> : props.source}
         <div className="sentenceTransport">
-          <button
-            type="button"
-            disabled={disabled || time === 0}
-            onClick={() => seek(time - 5)}
-            aria-label={recording ? 'Recording back 5 seconds' : 'Back 5 seconds'}
-            title="Back 5 seconds"
-          >
-            <Rewind size={16} /> 5s
-          </button>
-          <button
-            type="button"
-            className="solid"
-            disabled={disabled}
-            onClick={track.toggle}
-            aria-label={label}
-            title={label + ' (Space)'}
-          >
-            {(comment ? p.comments.loading : p.loading) ? (
-              <LoaderCircle className="spin" size={16} />
-            ) : (
-              <Icon size={16} fill="currentColor" />
-            )}
-            {action}
-          </button>
-          {recording && (
+          {recording ? (
             <>
+              <VoiceButton p={p} part="take" />
+              <VoiceButton p={p} part="reference" />
               <button
                 type="button"
-                className="solid compare"
+                className="solid"
                 disabled={disabled || !p.clip}
                 onClick={() => player.play('together')}
+                aria-pressed={together}
                 title={together ? 'Stop playback (T)' : 'Hear both voices at the same time (T)'}
               >
                 {together ? <Square size={15} fill="currentColor" /> : <Layers size={16} />}
-                {together ? 'Stop' : 'Together'}
+                Together
               </button>
               {props.retry}
             </>
+          ) : (
+            <>
+              <button
+                type="button"
+                disabled={disabled || time === 0}
+                onClick={() => seek(time - 5)}
+                aria-label="Back 5 seconds"
+                title="Back 5 seconds"
+              >
+                <Rewind size={16} /> 5s
+              </button>
+              <button
+                type="button"
+                className="solid"
+                disabled={disabled}
+                onClick={track.toggle}
+                aria-label={label}
+                title={label + ' (Space)'}
+              >
+                {(comment ? p.comments.loading : p.loading) ? (
+                  <LoaderCircle className="spin" size={16} />
+                ) : (
+                  <Icon size={16} fill="currentColor" />
+                )}
+                {action}
+              </button>
+              <button
+                type="button"
+                disabled={disabled || time >= duration}
+                onClick={() => seek(time + 5)}
+                aria-label="Forward 5 seconds"
+                title="Forward 5 seconds"
+              >
+                5s <FastForward size={16} />
+              </button>
+            </>
           )}
-          <button
-            type="button"
-            disabled={disabled || time >= duration}
-            onClick={() => seek(time + 5)}
-            aria-label={recording ? 'Recording forward 5 seconds' : 'Forward 5 seconds'}
-            title="Forward 5 seconds"
-          >
-            5s <FastForward size={16} />
-          </button>
           <button
             type="button"
             className="restart"

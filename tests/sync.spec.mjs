@@ -104,7 +104,7 @@ test('private sync migrates an existing movie, transfers a take, and reconciles 
     const selected = (await word.inputValue()) === '1' ? '0' : '1'
     await word.selectOption(selected)
     await recording.fill('0.35')
-    await expect(button(phone, 'Resume recording')).toBeEnabled()
+    await expect(button(phone, 'Recorded')).toHaveAttribute('title', 'Resume my recording')
     await phone.evaluate(() => (window.movie = document.querySelector('video')))
     const fileCount = () => files.filter((r) => r.url().includes('/pair-')).length
     const before = fileCount()
@@ -114,7 +114,7 @@ test('private sync migrates an existing movie, transfers a take, and reconciles 
     await expect(phone.getByLabel('Video volume')).toHaveValue('200')
     await saved(phone)
     await expect(word).toHaveValue(selected)
-    await expect(button(phone, 'Resume recording')).toBeEnabled()
+    await expect(button(phone, 'Recorded')).toHaveAttribute('title', 'Resume my recording')
     expect(Number(await recording.inputValue())).toBeCloseTo(0.35, 2)
     expect(await phone.evaluate(() => window.movie === document.querySelector('video'))).toBe(true)
     expect(fileCount()).toBe(before)

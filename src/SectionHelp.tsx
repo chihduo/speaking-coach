@@ -50,7 +50,7 @@ const sections = {
   'Shadowing studio': {
     description:
       'Shadowing means repeating what you hear, matching the speaker’s rhythm and pitch. Choose a practice script, paste your own text or use Original audio when available.',
-    tip: 'Record the whole sentence, then drag the orange slider to hear a tricky word again. The circular arrow replays your recording from the start. Press Together to hear both voices at once or Retry to record a new take.',
+    tip: 'Press Recorded to hear your recording, Reference to hear the speaker or Together to hear both at once. Drag the orange slider to find a tricky word in your recording. Press Retry to record a new take.',
   },
   'Practice scripts': {
     description:

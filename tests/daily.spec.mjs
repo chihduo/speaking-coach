@@ -178,7 +178,7 @@ test('Instructor comments follow the selected exercise, play in sequence and pre
   await clips.first().click()
   await button(page, 'Replay my recording').click()
   await expect(position).toHaveCount(0)
-  await expect(button(page, 'Pause recording')).toBeVisible()
+  await expect(button(page, 'Recorded')).toHaveAttribute('aria-pressed', 'true')
   await clips.first().click()
   await button(page, 'Next exercise').click()
   await expect(position).toHaveCount(0)
