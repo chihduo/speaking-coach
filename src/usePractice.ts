@@ -24,15 +24,16 @@ import {
 } from './session'
 import {
   editedSession,
+  editLessonSettings,
   freshPractice,
   lessonSettings,
   newSession,
   resolveReview,
   type PracticeState,
   type ReviewQueue,
-  useSavedPractice,
   wordKey,
 } from './practiceStorage'
+import { useSavedPractice } from './useSavedPractice'
 import {
   describeTake,
   eraseExercise,
@@ -462,7 +463,13 @@ export function usePractice(settings: Settings, navigation: Navigation) {
     next: Partial<Pick<typeof practice, 'videoVolume' | 'takeVolume' | 'showWords' | 'speed'>>,
   ) {
     if (queue) updateReview(next)
-    else if (daily) updateCurrent({ daily: { ...daily, ...next } })
+    else if (daily)
+      setPractice((current) => ({
+        ...current,
+        sessions: current.sessions.map((s) =>
+          s.id === id && s.daily ? { ...s, daily: editLessonSettings(s.daily, next) } : s,
+        ),
+      }))
     else setPractice((current) => ({ ...current, ...next }))
   }
 

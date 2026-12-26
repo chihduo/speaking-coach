@@ -105,10 +105,17 @@ function Platform({ settings }: { settings: Settings }) {
   useEffect(() => {
     if (linkedVideo) setPanel('import')
   }, [linkedVideo])
+  // A linked browser may still be downloading the lesson in the URL. Don't
+  // redirect or offer another import until the initial sync has settled.
+  const restoringLesson =
+    module?.kind === 'playlist' &&
+    !!navigation.detail &&
+    !p.inPractice &&
+    sync.enabled &&
+    sync.status.label === 'Syncing'
   useEffect(() => {
-    // Missing or removed lessons and expired reviews fall back to their lists.
-    if (module && navigation.detail && !p.inPractice) navigate(module.id, true)
-  }, [module, navigation.detail, p.inPractice])
+    if (module && navigation.detail && !p.inPractice && !restoringLesson) navigate(module.id, true)
+  }, [module, navigation.detail, p.inPractice, restoringLesson])
   const [pending, setPending] = useState<{ voice: string } | { speed: number }>()
   const file = useRef<HTMLInputElement>(null)
   const { index, lines, take, mode, loading, busy, voice, speed } = p
@@ -350,6 +357,12 @@ function Platform({ settings }: { settings: Settings }) {
       </header>
       {!module ? (
         <Home p={p} visit={visit} />
+      ) : restoringLesson ? (
+        <main className="wrap">
+          <p className="notice" role="status">
+            Checking your private server for this lesson…
+          </p>
+        </main>
       ) : module.kind === 'playlist' && !p.course ? (
         <PlaylistPractice
           key={module.id}

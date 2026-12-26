@@ -1,5 +1,3 @@
-import { useEffect, useRef, useState } from 'react'
-import { same } from './same'
 import { library, maxLines, type Original, type PracticeScript } from './scripts'
 import { maxTranscriptChars } from './sentenceCuts'
 import type { Phrase } from './takeArchive'
@@ -57,7 +55,56 @@ export type LessonSettings = {
   speed: number
   takeVolume: number
   videoVolume: number
+  takeVolumeRevision?: number
+  videoVolumeRevision?: number
   showWords: boolean
+}
+
+const lessonVolumes = ['takeVolume', 'videoVolume'] as const
+
+// Only a change to a volume control advances its revision. Reopening a
+// lesson, making a recording and rebuilding defaults do not count as edits.
+export function editLessonSettings(current: LessonSettings, changes: Partial<LessonSettings>) {
+  const next = { ...current, ...changes }
+  for (const key of lessonVolumes) {
+    const revision = `${key}Revision` as const
+    if (next[key] !== current[key]) next[revision] = (current[revision] ?? 0) + 1
+  }
+  return next
+}
+
+// A legacy writer can omit the entire block or replace it with fresh
+// defaults. Keep newer choices, including an intentional return to 100%.
+export function mergeLessonSettings(
+  base?: LessonSettings,
+  local?: LessonSettings,
+  incoming?: LessonSettings,
+) {
+  if (!local && !incoming) return base
+  const before = base ?? lessonSettings(0)
+  const next = { ...before, ...incoming }
+  if (local)
+    for (const key of Object.keys(local) as (keyof LessonSettings)[]) {
+      if (incoming?.[key] === undefined || local[key] !== before[key])
+        Object.assign(next, { [key]: local[key] })
+    }
+  for (const key of lessonVolumes) {
+    const revision = `${key}Revision` as const
+    const newest = Math.max(
+      before[revision] ?? 0,
+      local?.[revision] ?? 0,
+      incoming?.[revision] ?? 0,
+    )
+    if (!newest) continue
+    if (local?.[revision] === newest && local[key] !== before[key]) next[key] = local[key]
+    else if (incoming?.[revision] === newest && incoming[key] !== undefined)
+      next[key] = incoming[key]
+    else if (local?.[revision] === newest) next[key] = local[key]
+    else next[key] = before[key]
+    next[revision] = newest
+  }
+  next.opened = Math.max(before.opened, local?.opened ?? 0, incoming?.opened ?? 0)
+  return next
 }
 export type Session = ReturnType<typeof newSession>
 
@@ -167,6 +214,19 @@ export function freshPractice({ voice, speed }: Settings) {
   }
 }
 export type PracticeState = ReturnType<typeof freshPractice>
+
+type Volumes = Pick<LessonSettings, 'takeVolume' | 'videoVolume'>
+
+// A missing volume is not a request to reset it. Compare the two controls
+// separately so a change to one doesn't replace a newer value for the other.
+export function mergeVolumes(base?: Volumes, local?: Volumes, incoming?: Volumes): Volumes {
+  function level(key: keyof Volumes) {
+    const before = base?.[key] ?? 100
+    const here = local?.[key] ?? before
+    return here !== before ? here : (incoming?.[key] ?? before)
+  }
+  return { takeVolume: level('takeVolume'), videoVolume: level('videoVolume') }
+}
 
 function validIndex(value: number, lines: string[]) {
   return Number.isInteger(value) && value >= 0 && value < lines.length
@@ -291,8 +351,8 @@ function restoreSession(sessions: Session[], saved: SavedSession) {
     sessions.push(session)
   }
   if (!session) return
-  if (session.script.original?.course && saved.daily) {
-    const d = saved.daily
+  if (session.daily && saved.daily) {
+    const d = { ...session.daily, ...saved.daily }
     if (
       Number.isSafeInteger(d.opened) &&
       speeds.includes(d.speed) &&
@@ -350,10 +410,10 @@ function restoreSession(sessions: Session[], saved: SavedSession) {
   }
 }
 
-function load(settings: Settings) {
+export function load(settings: Settings, saved?: string | null) {
   const state = freshPractice(settings)
   try {
-    const raw = localStorage.getItem(storageKey)
+    const raw = saved === undefined ? localStorage.getItem(storageKey) : saved
     if (!raw) return state
     const data = JSON.parse(raw)
     if (!Array.isArray(data?.sessions)) return state
@@ -376,7 +436,7 @@ function load(settings: Settings) {
   return state
 }
 
-function snapshot(state: PracticeState, settings: Settings) {
+export function snapshot(state: PracticeState, settings: Settings) {
   const { sessions, activeScript, voice, speed, takeVolume, videoVolume, showWords } = state
   if (
     activeScript === 0 &&
@@ -428,59 +488,4 @@ export function serialize(state: PracticeState) {
     ...(review ? { review } : {}),
     sessions: entries,
   }
-}
-
-// Keep decoded audio, loaded reports, and video URLs alive when an unrelated
-// bookmark, progress or playback preference changes on another device.
-function retainMedia(previous: Session[], incoming: Session[]) {
-  const byId = new Map(previous.map((s) => [s.id, s]))
-  for (const s of incoming) {
-    const old = byId.get(s.id)
-    if (!old) continue
-    if (!same(old.script, s.script)) continue
-    s.script = old.script
-    if (same([...old.history], [...s.history])) {
-      s.history = old.history
-      s.takes = old.takes
-      s.restored = old.restored
-    } else {
-      for (const [index, phrase] of old.takes)
-        if (phrase.archiveId === s.history.get(index)?.archiveId) s.takes.set(index, phrase)
-    }
-  }
-}
-
-export function useSavedPractice(settings: Settings) {
-  const [practice, setPractice] = useState(() => load(settings))
-  const [storageWarning, setStorageWarning] = useState('')
-  const persisted = useRef<string | null | undefined>(undefined)
-
-  function applyStoredPractice() {
-    const next = load(settings)
-    retainMedia(practice.sessions, next.sessions)
-    const value = snapshot(next, settings)
-    if (value === persisted.current) return practice
-    // The sync transaction already saved this revision. Applying it or
-    // restoring reports must not publish it back to the server or other tabs.
-    persisted.current = value
-    setPractice(next)
-    return next
-  }
-
-  useEffect(() => {
-    try {
-      const value = snapshot(practice, settings)
-      if (value === persisted.current && !storageWarning) return
-      if (value !== localStorage.getItem(storageKey)) {
-        if (value === null) localStorage.removeItem(storageKey)
-        else localStorage.setItem(storageKey, value)
-        window.dispatchEvent(new Event('coach-change'))
-      }
-      persisted.current = value
-      setStorageWarning('')
-    } catch {
-      setStorageWarning('Couldn’t update your saved practice. Check this browser’s site storage.')
-    }
-  }, [practice, settings])
-  return { practice, setPractice, storageWarning, applyStoredPractice }
 }

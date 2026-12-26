@@ -42,6 +42,14 @@ def required(data: dict) -> set[str]:
                 raise ValueError
             names.add(key)
             if key.startswith("original-"):
+                settings = row.get("daily")
+                if settings is not None:
+                    if not isinstance(settings, dict):
+                        raise TypeError
+                    for name in ("takeVolumeRevision", "videoVolumeRevision"):
+                        revision = settings.get(name, 0)
+                        if type(revision) is not int or not 0 <= revision < 2**53:
+                            raise ValueError
                 files.update(("pcm-" + key, "words-" + key))
                 if row["original"]["video"]:
                     files.add("video-" + key)
@@ -68,6 +76,33 @@ def required(data: dict) -> set[str]:
         return files
     except (TypeError, KeyError, ValueError) as exc:
         raise HTTPException(422, "Invalid practice library.") from exc
+
+
+def restore_lesson_settings(data: dict, previous: dict) -> dict:
+    """Keep volume choices when a client saves progress from an older copy."""
+    known = {
+        row["id"]: row["daily"]
+        for row in previous["practice"]["sessions"]
+        if isinstance(row.get("daily"), dict)
+    }
+    restored = {}
+    for row in data["practice"]["sessions"]:
+        old = known.get(row["id"])
+        if not old or not row["id"].startswith("original-"):
+            continue
+        incoming = row.get("daily") or {}
+        settings = {**old, **incoming}
+        for key in ("takeVolume", "videoVolume"):
+            revision = key + "Revision"
+            prior = old.get(revision, 0)
+            current = incoming.get(revision, 0)
+            if type(prior) is int and prior > current and key in old:
+                settings[key] = old[key]
+                settings[revision] = prior
+        if settings != incoming:
+            row["daily"] = settings
+            restored[row["id"]] = settings
+    return restored
 
 
 class Store:
@@ -120,14 +155,11 @@ class Store:
 
     def commit(self, version: int, data: dict):
         files = required(data)
-        content = json.dumps(
-            data, ensure_ascii=True, separators=(",", ":"), allow_nan=False
-        )
         with self.lock, closing(self.connect()) as db:
             with db:
                 db.execute("BEGIN IMMEDIATE")
                 current = db.execute(
-                    "SELECT version FROM library WHERE id=1"
+                    "SELECT version, content FROM library WHERE id=1"
                 ).fetchone()
                 if version != (current[0] if current else 0):
                     raise HTTPException(409, "The library changed on another device.")
@@ -139,6 +171,14 @@ class Store:
                         missing[key] = part.stat().st_size if part.exists() else 0
                 if missing:
                     return {"missing": missing}
+                restored = (
+                    restore_lesson_settings(data, json.loads(current[1]))
+                    if current
+                    else {}
+                )
+                content = json.dumps(
+                    data, ensure_ascii=True, separators=(",", ":"), allow_nan=False
+                )
                 db.execute(
                     "INSERT OR REPLACE INTO library VALUES (1, ?, ?)",
                     (version + 1, content),
@@ -161,7 +201,10 @@ class Store:
                     and f.stat().st_mtime < cutoff
                 ):
                     f.unlink(missing_ok=True)
-            return {"version": version + 1}
+            result = {"version": version + 1}
+            if restored:
+                result["restored"] = restored
+            return result
 
     def append(self, key: str, size: int, offset: int, block: bytes):
         match = KEY.fullmatch(key)

@@ -397,4 +397,66 @@ test('incoming sync and changes from another tab update bookmarks without restar
   await expect(button(page, 'My favorites (1)')).toBeVisible()
   await stillPracticing()
   expect(writes).toBe(3)
+
+  // An open dialog defers sync. Saving one slider from an older tab must
+  // not undo the volume picked in the meantime in the other tab.
+  await button(other, 'Settings').click()
+  await button(page, 'Settings').click()
+  await page.getByLabel('My recording volume').selectOption('300')
+  await button(page, 'Save settings').click()
+  await expect.poll(() => data.practice.takeVolume).toBe(300)
+  await other.getByLabel('Video volume').selectOption('200')
+  await button(other, 'Save settings').click()
+  await expect.poll(() => data.practice.videoVolume).toBe(200)
+  expect(data.practice.takeVolume).toBe(300)
+  await stillPracticing()
+})
+
+test('sync repairs a stale take reference without losing a newer recording or pending edits', async ({
+  page,
+  request,
+}) => {
+  const { takes } = await samples(request)
+  await page.setExtraHTTPHeaders(owner)
+  await page.goto('/#studio')
+  await expect(button(page, 'Listen')).toBeEnabled()
+  await button(page, 'Add to favorites').click()
+  await take(page, takes[0])
+  await enable(page)
+  const key = 'speaking-coach.practice.v1'
+  const old = await page.evaluate(
+    (key) => JSON.parse(localStorage.getItem(key)).sessions[0].history,
+    key,
+  )
+  await take(page, takes[1])
+  await saved(page)
+  const latest = await currentTake(page)
+  expect(latest).not.toBe(old[0][1].archiveId)
+
+  // The shared index went back one attempt, but IndexedDB and the server
+  // have already replaced that recording with its retry.
+  await page.evaluate(
+    ({ key, old }) => {
+      const practice = JSON.parse(localStorage.getItem(key))
+      practice.sessions[0].history = old
+      practice.sessions[0].favorites.push([1, Date.now()])
+      localStorage.setItem(key, JSON.stringify(practice))
+    },
+    { key, old },
+  )
+  await page.reload()
+  await expect.poll(() => currentTake(page)).toBe(latest)
+  await saved(page)
+  await expect(button(page, 'Replay my recording')).toBeEnabled()
+  const getLibrary = async () =>
+    (await (await request.get('/api/sync', { headers: owner })).json()).data
+  const updated = (await getLibrary()).practice.sessions[0]
+  expect(updated.history[0][1].archiveId).toBe(latest)
+  expect(updated.favorites).toHaveLength(2)
+  await page.reload()
+  await saved(page)
+  await expect(button(page, 'Replay my recording')).toBeEnabled()
+  await button(page, 'Clear session').click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Clear session' }).click()
+  await saved(page)
 })

@@ -1,11 +1,12 @@
 import {
   freshPractice,
+  mergeLessonSettings,
+  mergeVolumes,
   serialize,
   storageKey,
   wordMap,
   savedWords,
   type SavedSession,
-  type LessonSettings,
 } from './practiceStorage'
 import type { Settings } from './session'
 import { same } from './same'
@@ -77,28 +78,11 @@ function mergeBookmarks<K, V>(
   return merged
 }
 
-// A new last-opened time or review filter on one device can coincide with
-// a playback change on another. Merge each setting independently.
-function mergeLessonSettings(
-  base?: LessonSettings,
-  local?: LessonSettings,
-  remote?: LessonSettings,
-) {
-  if (!base || !local || !remote) return same(local, base) ? remote : local
-  const result = { ...remote }
-  for (const key of Object.keys(local) as (keyof LessonSettings)[]) {
-    if (local[key] !== base[key]) Object.assign(result, { [key]: local[key] })
-  }
-  result.opened = Math.max(local.opened, remote.opened)
-  return result
-}
-
 // Compare each side with the last revision this browser actually installed.
 // Changing a transcript invalidates all of its previous sentence numbers.
 export function merge(base: Library, local: Library, remote: Revision, choice?: Choice): Library {
   const { data: server, version } = remote
-  if (same(local, base) || same(server, local)) return server
-  if (same(server, base)) return local
+  if (same(server, local)) return server
 
   function resolve<T>(before: T, here: T, there: T, problem: string): T {
     if (same(here, before) || same(here, there)) return there
@@ -164,17 +148,25 @@ export function merge(base: Library, local: Library, remote: Revision, choice?: 
       wordFavorites: words.size ? savedWords(words) : undefined,
     })
   }
-  const practice = { ...local.practice, sessions }
+  const practice = {
+    ...local.practice,
+    ...mergeVolumes(base.practice, local.practice, server.practice),
+    sessions,
+  }
   const update = <K extends Exclude<keyof typeof practice, 'sessions'>>(key: K) => {
     if (local.practice[key] === base.practice[key]) practice[key] = server.practice[key]
   }
   update('active')
   update('voice')
   update('speed')
-  update('takeVolume')
-  update('videoVolume')
   update('showWords')
   if (same(local.practice.review, base.practice.review)) practice.review = server.practice.review
+  if (practice.review && local.practice.review && server.practice.review) {
+    practice.review = {
+      ...practice.review,
+      ...mergeVolumes(base.practice.review, local.practice.review, server.practice.review),
+    }
+  }
   if (!sessions.some((s) => s.id === practice.active)) practice.active = sessions[0].id
 
   let counts: Profiles | null

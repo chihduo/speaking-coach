@@ -194,23 +194,297 @@ test('Instructor comments follow the selected exercise, play in sequence and pre
   expect(sent).toEqual([{ id: lesson }])
 })
 
-test('Lesson 02 stays open through sync after Continue and Resume', async ({ page, request }) => {
-  const { sent } = await fixture(page, request, { sync: 'daily-test' })
-  // Keep this library private to the test. Publish a change from a second
-  // device after the local browser saves the new last-opened time.
+async function lessonSync(page, onSave) {
   let version = 0
   let data
   await page.route('**/api/sync**', (route) => {
     const req = route.request()
     if (req.method() === 'POST') {
       data = req.postDataJSON().data
-      return route.fulfill({ json: { version: ++version } })
+      const restored = onSave?.(data.practice)
+      return route.fulfill({ json: { version: ++version, restored } })
     }
     const since = Number(new URL(req.url()).searchParams.get('since'))
     return since === version
       ? route.fulfill({ status: 204 })
       : route.fulfill({ json: { version, data } })
   })
+  return {
+    get version() {
+      return version
+    },
+    get data() {
+      return data
+    },
+    async refresh(trigger = () => page.evaluate(() => window.dispatchEvent(new Event('focus')))) {
+      version++
+      await trigger()
+    },
+  }
+}
+
+test('a background update without lesson preferences keeps the chosen volumes', async ({
+  page,
+  request,
+}) => {
+  await page.clock.install()
+  const { takes } = await fixture(page, request, { sync: 'volume-test' })
+  const server = await lessonSync(page)
+  await page.goto('/#daily')
+  await button(page, 'Start lesson').click()
+  await expect(button(page, 'Play sentence')).toBeEnabled()
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'take.wav',
+    mimeType: 'audio/wav',
+    buffer: takes[0],
+  })
+  const mine = page.getByLabel('My volume')
+  const video = page.getByLabel('Video volume')
+  await mine.selectOption('300')
+  await video.selectOption('200')
+  await page.locator('.syncButton').click()
+  await button(page, 'Turn on sync').click()
+  await expect(page.locator('.syncButton')).toHaveText('Saved')
+  const lesson = () => server.data.practice.sessions.find((s) => s.original?.course)
+  expect(lesson().daily).toMatchObject({ takeVolume: 300, videoVolume: 200 })
+
+  // A device with no per-lesson preferences saves an unrelated bookmark.
+  delete lesson().daily
+  server.data.practice.sessions[0].favorites = [[0, Date.now()]]
+  const poll = () => page.clock.fastForward(15000)
+  await server.refresh(poll)
+  await expect(button(page, 'My favorites (1)')).toBeVisible()
+  await expect(mine).toHaveValue('300')
+  await expect(video).toHaveValue('200')
+  expect(lesson().daily).toMatchObject({ takeVolume: 300, videoVolume: 200 })
+  const repaired = server.version
+  for (let i = 0; i < 2; i++) {
+    const checked = page.waitForResponse(
+      (r) => r.url().includes('/api/sync?') && r.status() === 204,
+    )
+    await poll()
+    await checked
+  }
+  expect(server.version).toBe(repaired)
+  await page.reload()
+  await expect(mine).toHaveValue('300')
+  await expect(video).toHaveValue('200')
+
+  // Explicit volume choices, including going back to 100%, still sync.
+  delete lesson().daily.videoVolume
+  lesson().daily.takeVolume = 100
+  await server.refresh()
+  await expect(mine).toHaveValue('100')
+  await expect(video).toHaveValue('200')
+})
+
+test('Daily Practice keeps explicit volume choices through incomplete and default browser saves', async ({
+  page,
+  request,
+}) => {
+  const { takes } = await fixture(page, request, { sync: 'shared-lesson' })
+  let restoreVideo = false
+  const server = await lessonSync(page, (practice) => {
+    if (!restoreVideo) return
+    const row = practice.sessions.find((s) => s.original?.course)
+    row.daily.videoVolume = 200
+    row.daily.videoVolumeRevision++
+    return { [row.id]: row.daily }
+  })
+  await page.goto('/#daily')
+  await button(page, 'Start lesson').click()
+  await expect(button(page, 'Play sentence')).toBeEnabled()
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'take.wav',
+    mimeType: 'audio/wav',
+    buffer: takes[0],
+  })
+  const mine = page.getByLabel('My volume')
+  const video = page.getByLabel('Video volume')
+  await expect(mine).toBeEnabled()
+  const sync = page.locator('.syncButton')
+  await sync.click()
+  await button(page, 'Turn on sync').click()
+  await expect(sync).toHaveText('Saved')
+  await mine.selectOption('300')
+  await video.selectOption('400')
+  await expect(sync).toHaveText('Saved')
+  const current = () => server.data.practice.sessions.find((s) => s.original?.course)
+  expect(current().daily).toMatchObject({ takeVolume: 300, videoVolume: 400 })
+
+  // Another tab can update both shared storage and the host before this
+  // one wakes up. A later save can recreate the missing block with defaults.
+  const other = await page.context().newPage()
+  await other.goto('/mark.svg')
+  for (const defaults of [false, true]) {
+    const previous = server.version
+    if (defaults)
+      current().daily = {
+        opened: Date.now(),
+        speed: 1,
+        takeVolume: 100,
+        videoVolume: 100,
+        showWords: true,
+      }
+    else delete current().daily
+    const index = defaults ? 0 : 1
+    server.data.practice.sessions[0].index = index
+    await server.refresh(() =>
+      other.evaluate((data) => {
+        localStorage.setItem('speaking-coach.practice.v1', JSON.stringify(data))
+      }, server.data.practice),
+    )
+    await expect.poll(() => server.version).toBeGreaterThan(previous + 1)
+    expect(current().daily).toMatchObject({ takeVolume: 300, videoVolume: 400 })
+    expect(server.data.practice.sessions[0].index).toBe(index)
+    await expect(mine).toHaveValue('300')
+    await expect(video).toHaveValue('400')
+    await page.reload()
+    await expect(mine).toHaveValue('300')
+    await expect(video).toHaveValue('400')
+  }
+  await mine.selectOption('100')
+  await expect(sync).toHaveText('Saved')
+  expect(current().daily).toMatchObject({ takeVolume: 100, videoVolume: 400 })
+  await other.close()
+
+  // A progress-only upload can be the first time a browser learns about
+  // a newer volume that the host retained for it.
+  restoreVideo = true
+  await page.getByLabel('Sentence position').fill('0.6')
+  await expect(video).toHaveValue('200')
+  restoreVideo = false
+  await expect(sync).toHaveText('Saved')
+  await page.reload()
+  await expect(mine).toHaveValue('100')
+  await expect(video).toHaveValue('200')
+})
+
+test('an older tab saving settings keeps a new podcast open and the latest retry intact', async ({
+  page,
+  request,
+}) => {
+  const { takes } = await fixture(page, request, { sync: 'podcast-tabs' })
+  const server = await lessonSync(page)
+  await page.goto('/#daily')
+  await button(page, 'Start lesson').click()
+  await expect(button(page, 'Play sentence')).toBeEnabled()
+  const record = async () => {
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'take.wav',
+      mimeType: 'audio/wav',
+      buffer: takes[0],
+    })
+    await expect(page.getByLabel('My volume')).toBeEnabled()
+  }
+  await record()
+  await page.locator('.syncButton').click()
+  await button(page, 'Turn on sync').click()
+  await expect(page.locator('.syncButton')).toHaveText('Saved')
+  const other = await page.context().newPage()
+  await other.goto('/#studio')
+  await button(other, 'Settings').click()
+  await other.getByLabel('My recording volume').selectOption('200')
+  await record()
+  const attempt = (practice) =>
+    practice.sessions.find((s) => s.original?.youtube?.id === lesson).history[0][1]
+  await expect.poll(() => attempt(server.data.practice).attempt).toBe(2)
+  const latest = attempt(server.data.practice).archiveId
+  await page.goto('/#podcasts')
+  await page.getByLabel('Find a lesson').fill('busy')
+  await button(page, 'Start').click()
+  await expect(page).toHaveURL(/#podcasts\/kMith574X74$/)
+  await expect(button(page, 'Play sentence')).toBeEnabled()
+  await button(other, 'Save settings').click()
+  await expect.poll(() => server.data.practice.takeVolume).toBe(200)
+  await expect(page).toHaveURL(/#podcasts\/kMith574X74$/)
+  expect(attempt(server.data.practice).archiveId).toBe(latest)
+  await page.reload()
+  await expect(button(page, 'Play sentence')).toBeEnabled()
+  await expect(page).toHaveURL(/#podcasts\/kMith574X74$/)
+  await other.close()
+})
+
+test('a podcast link waits for the server before falling back to the list', async ({
+  page,
+  request,
+}) => {
+  await fixture(page, request, { sync: 'restoring' })
+  const server = await lessonSync(page)
+  await page.goto('/#podcasts')
+  await page.locator('.syncButton').click()
+  await button(page, 'Turn on sync').click()
+  await expect(page.locator('.syncButton')).toHaveText('Saved')
+  await page.goto('/mark.svg')
+  const id = 'kMith574X74'
+  const practice = server.data.practice
+  practice.sessions.push({
+    id: 'original-restored',
+    index: 0,
+    history: [],
+    title: 'Restored podcast',
+    lines: [first],
+    original: {
+      youtube: { id, source: 'Whisper' },
+      duration: 4,
+      video: true,
+      ranges: [[0, 4]],
+      course: {
+        moduleId: 'podcasts',
+        chapters: [{ title: 'Intro', start: 0 }],
+        exercises: [{ chapter: 0, group: 'Intro', examples: [] }],
+      },
+    },
+  })
+  await page.route('**/api/sync/files/words-original-restored', (r) => r.fulfill({ json: [] }))
+  await server.refresh(() => page.goto('/#podcasts/' + id))
+  await expect(page.locator('.sentence p')).toHaveText(first)
+  await expect(page).toHaveURL(/#podcasts\/kMith574X74$/)
+  await page.goto('/mark.svg')
+  await page.goto('/#podcasts/never-saved')
+  await expect(page).toHaveURL(/#podcasts$/)
+})
+
+test('a Favorites review keeps incoming volume changes when advancing offline', async ({
+  page,
+  request,
+}) => {
+  await fixture(page, request, { sync: 'review-test' })
+  const server = await lessonSync(page)
+  await page.goto('/#daily')
+  await button(page, 'Start lesson').click()
+  await button(page, 'Add to favorites').click()
+  await button(page, 'Next exercise').click()
+  await button(page, 'Add to favorites').click()
+  await page.locator('.favoritesNav').click()
+  await button(page, 'Practice all').click()
+  const sync = page.locator('.syncButton')
+  await sync.click()
+  await button(page, 'Turn on sync').click()
+  await expect(sync).toHaveText('Saved')
+  await sync.click()
+  await button(page, 'Pause sync').click()
+  await button(page, 'Next favorite').click()
+  await page.getByLabel('Video volume').selectOption('200')
+  server.data.practice.review.takeVolume = 300
+  await server.refresh()
+  await sync.click()
+  await button(page, 'Resume sync').click()
+  await expect(sync).toHaveText('Saved')
+  expect(server.data.practice.review).toMatchObject({
+    cursor: 1,
+    videoVolume: 200,
+    takeVolume: 300,
+  })
+  await button(page, 'Settings').click()
+  await expect(page.getByLabel('My recording volume')).toHaveValue('300')
+  await button(page, 'Cancel').click()
+  await expect(page.getByLabel('Video volume')).toHaveValue('200')
+})
+
+test('Lesson 02 stays open through sync after Continue and Resume', async ({ page, request }) => {
+  const { sent } = await fixture(page, request, { sync: 'daily-test' })
+  const server = await lessonSync(page)
   await page.goto('/#daily')
   await button(page, 'Start lesson').click()
   await button(page, 'Next exercise').click()
@@ -223,15 +497,12 @@ test('Lesson 02 stays open through sync after Continue and Resume', async ({ pag
   expect(await page.locator('.syncButton').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
     true,
   )
-  const refresh = async () => {
-    version++
-    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  }
+  const { refresh } = server
   async function reopen(action, volume) {
-    const previous = version
+    const previous = server.version
     await button(page, action).click()
     await expect(page.locator('.sentence p')).toHaveText(second)
-    await expect.poll(() => version).toBeGreaterThan(previous)
+    await expect.poll(() => server.version).toBeGreaterThan(previous)
     await expect(page.locator('.syncButton')).toHaveText('Saved')
     await button(page, 'Review mistakes').click()
     const search = page.getByLabel('Find an exercise')
@@ -241,7 +512,7 @@ test('Lesson 02 stays open through sync after Continue and Resume', async ({ pag
       window.lessonVideo = document.querySelector('video')
       window.lessonInput = document.activeElement
     })
-    data.practice.sessions.find((s) => s.original?.course).daily.videoVolume = volume
+    server.data.practice.sessions.find((s) => s.original?.course).daily.videoVolume = volume
     await refresh()
     await expect(page.getByLabel('Video volume')).toHaveValue(String(volume))
     expect(await page.evaluate(() => window.lessonVideo === document.querySelector('video'))).toBe(
@@ -262,6 +533,7 @@ test('Lesson 02 stays open through sync after Continue and Resume', async ({ pag
   // The other device opens a different lesson. Applying its revision must
   // leave this tab open without writing back a competing last-opened time.
   await page.route('**/api/sync/files/words-original-other', (r) => r.fulfill({ json: [] }))
+  const { data } = server
   const here = data.practice.sessions.find((s) => s.original?.course)
   const other = structuredClone(here)
   other.id = 'original-other'
@@ -274,14 +546,14 @@ test('Lesson 02 stays open through sync after Continue and Resume', async ({ pag
   await expect(page.locator('.sentence p')).toHaveText(second)
   const saved = (await state(page)).sessions.find((s) => s.id === here.id)
   expect(saved.daily.opened).toBe(here.daily.opened)
-  const beforePractice = version
+  const beforePractice = server.version
   await button(page, 'Previous exercise').click()
-  await expect.poll(() => version).toBeGreaterThan(beforePractice)
+  await expect.poll(() => server.version).toBeGreaterThan(beforePractice)
   await expect(page.locator('.syncButton')).toHaveText('Saved')
   expect((await state(page)).sessions.find((s) => s.id === here.id).daily.opened).toBeGreaterThan(
     other.daily.opened,
   )
-  data.practice.sessions = data.practice.sessions.filter((s) => !s.original?.course)
+  server.data.practice.sessions = server.data.practice.sessions.filter((s) => !s.original?.course)
   await refresh()
   await expect(button(page, 'Start lesson')).toBeVisible()
   expect(sent).toEqual([{ id: lesson }])

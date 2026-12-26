@@ -167,3 +167,64 @@ def test_revision_upload_resume_range_and_deletion(tmp_path, monkeypatch):
             assert all(not (app.state.sync.root / name).exists() for name in keys)
 
     asyncio.run(check())
+
+
+def test_preserve_lesson_volumes_when_another_client_saves_progress(tmp_path):
+    store = Store(tmp_path, OWNER, ORIGIN)
+    data = library()
+    settings = {
+        "opened": 1,
+        "speed": 1,
+        "showWords": True,
+        "takeVolume": 300,
+        "takeVolumeRevision": 2,
+        "videoVolume": 400,
+        "videoVolumeRevision": 1,
+    }
+    lesson = {
+        "id": "original-lesson",
+        "original": {"course": {"exercises": []}, "video": False},
+        "index": 0,
+        "history": [],
+        "daily": settings,
+    }
+    data["practice"]["sessions"].append(lesson)
+    for prefix in ["pcm", "words"]:
+        store.append(prefix + "-original-lesson", 1, 0, b"x")
+    assert store.commit(0, data) == {"version": 1}
+
+    # The older client saves a new sentence, then recreates the preferences
+    # with both controls at their defaults.
+    del lesson["daily"]
+    lesson["index"] = 1
+    assert store.commit(1, data) == {
+        "version": 2,
+        "restored": {lesson["id"]: settings},
+    }
+    row = store.read(1)["data"]["practice"]["sessions"][-1]
+    assert row["index"] == 1 and row["daily"] == settings
+    lesson["daily"] = {"opened": 5, "takeVolume": 100, "videoVolume": 100}
+    store.commit(2, data)
+    row = store.read(2)["data"]["practice"]["sessions"][-1]
+    assert row["daily"] == {**settings, "opened": 5}
+
+    # A deliberate reset of one control wins independently of a stale
+    # value for the other control in the same update.
+    lesson["daily"] = {
+        **settings,
+        "opened": 6,
+        "takeVolume": 125,
+        "takeVolumeRevision": 1,
+        "videoVolume": 100,
+        "videoVolumeRevision": 2,
+    }
+    store.commit(3, data)
+    row = store.read(3)["data"]["practice"]["sessions"][-1]
+    assert row["daily"] == {
+        **settings,
+        "opened": 6,
+        "videoVolume": 100,
+        "videoVolumeRevision": 2,
+    }
+    assert store.commit(4, library()) == {"version": 5}
+    assert store.read(4)["data"] == library()
