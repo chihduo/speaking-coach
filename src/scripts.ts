@@ -1,12 +1,22 @@
 // Only the spoken lines go to the voice and pronunciation providers.
 export type Section = { title: string; start: number; role?: 'Host' | 'Presenter' }
+export type Chapter = { title: string; start: number }
+export type Span = [number, number]
+export type Exercise = { chapter: number; group: string; examples: Span[] }
+export type Course = { chapters: Chapter[]; exercises: Exercise[] }
 export type Original = {
   youtube?: { id: string; source: string }
+  course?: Course
   duration: number
   video: boolean
   ranges: [number, number][]
 }
-export type Media = { audio: Blob | string; video?: Blob | string; wordTimes: [number, number][] }
+export type Media = {
+  audio: Blob | string
+  video?: Blob | string
+  wordTimes: Span[]
+  transcript?: { text: string; start: number; end: number }[]
+}
 
 export type PracticeScript = {
   kind: 'lecture' | 'paper' | 'custom' | 'original'

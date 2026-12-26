@@ -18,7 +18,7 @@ from starlette.concurrency import run_in_threadpool
 MIB = 1024 * 1024
 CHUNK = 4 * MIB
 MAX_JSON = 12 * MIB
-LIMITS = {"report": 8, "pair": 64, "words": 8, "pcm": 112, "video": 512}
+LIMITS = {"report": 8, "pair": 64, "words": 8, "pcm": 120, "video": 512}
 KEY = re.compile(r"(report|pair|words|pcm|video)-[A-Za-z0-9_-]{1,128}")
 IDENTIFIER = re.compile(r"[A-Za-z0-9_-]{1,120}")
 

@@ -87,6 +87,7 @@ def create_app(providers: Providers | None = None):
     desktop_key = secrets.token_urlsafe(32)
     audio_paths = {"/api/take", "/api/transcribe", "/api/original"}
     paths = {"/api/settings", "/api/reference", "/api/youtube", *audio_paths}
+    paths.update({"/api/daily", "/api/daily/lesson", "/api/daily/thumbnail"})
 
     @app.get("/microphone.html")
     def download(request: Request):
@@ -182,6 +183,18 @@ def create_app(providers: Providers | None = None):
     @app.post("/api/youtube")
     def import_youtube(video: youtube.Video):
         return youtube.load(video)
+
+    @app.get("/api/daily")
+    def daily_playlist():
+        return youtube.playlist()
+
+    @app.post("/api/daily/thumbnail")
+    def daily_thumbnail(video: youtube.Video):
+        return Response(youtube.thumbnail(video), media_type="image/jpeg")
+
+    @app.post("/api/daily/lesson")
+    def daily_lesson(video: youtube.Video):
+        return youtube.load(video, daily=True)
 
     @app.post("/api/transcribe")
     def transcribe(audio: Audio):

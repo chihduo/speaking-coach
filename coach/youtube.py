@@ -17,6 +17,8 @@ from pydantic import BaseModel, ConfigDict, Field
 DEFAULT_HEIGHT = 720
 MAX_BYTES = 512 * 1024 * 1024
 MAX_CAPTIONS = 8 * 1024 * 1024
+DAILY_PLAYLIST = "PL22PlEs4C28OQqfekW9KaLA454EI54JUZ"
+DAILY_SECONDS = 65 * 60
 
 
 class Video(BaseModel):
@@ -28,8 +30,97 @@ def available():
     return shutil.which("yt-dlp") is not None
 
 
-def metadata(video_id: str):
+def playlist():
+    """Refresh just the public index. Media imports remain single-video requests."""
+    try:
+        result = subprocess.run(
+            [
+                "yt-dlp",
+                "--ignore-config",
+                "--no-plugin-dirs",
+                "--no-cache-dir",
+                "--flat-playlist",
+                "--playlist-end",
+                "100",
+                "--socket-timeout",
+                "12",
+                "--retries",
+                "1",
+                "--extractor-retries",
+                "1",
+                "--skip-download",
+                "--dump-single-json",
+                "--",
+                "https://www.youtube.com/playlist?list=" + DAILY_PLAYLIST,
+            ],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            timeout=45,
+            check=True,
+        )
+        items = {}
+        for entry in json.loads(result.stdout)["entries"]:
+            key = entry.get("id")
+            duration = entry.get("duration")
+            title = entry.get("title")
+            if (
+                re.fullmatch(r"[\w-]{11}", key or "", re.ASCII)
+                and title
+                and isinstance(duration, (float, int))
+                and 0 < duration < 86400
+            ):
+                items[key] = {
+                    "id": key,
+                    "title": title.strip()[:160],
+                    "duration": round(duration),
+                }
+        if items:
+            return list(items.values())
+    except (
+        OSError,
+        subprocess.SubprocessError,
+        ValueError,
+        TypeError,
+        KeyError,
+        AttributeError,
+    ):
+        pass
+    raise HTTPException(
+        502, "Couldn’t refresh the course. Your saved lessons are still available."
+    )
+
+
+def thumbnail(video: Video):
+    # Keep the browser private and the same-origin image policy intact.
+    try:
+        with httpx.stream(
+            "GET",
+            f"https://i.ytimg.com/vi/{video.id}/mqdefault.jpg",
+            timeout=6,
+            follow_redirects=False,
+        ) as response:
+            response.raise_for_status()
+            data = bytearray()
+            for block in response.iter_bytes():
+                if len(data) + len(block) > 512 * 1024:
+                    break
+                data.extend(block)
+            else:
+                if data.startswith(b"\xff\xd8"):
+                    return bytes(data)
+    except httpx.HTTPError:
+        pass
+    raise HTTPException(404, "Thumbnail unavailable.")
+
+
+def metadata(video_id: str, limit: int = 3600):
     # Accept an ID, never a URL, playlist, user options or local configuration.
+    # Have yt-dlp resolve and verify the actual MP4 streams we will use.
+    # Its default selection can be a different protocol or codec.
+    picture = "bestvideo[protocol=https][ext=mp4][vcodec^=avc][height<=720]"
+    audio = "bestaudio[protocol=https][ext=m4a][language^=?en]"
+    combined = "best[protocol=https][ext=mp4][vcodec^=avc][height<=720]"
     result = subprocess.run(
         [
             "yt-dlp",
@@ -46,6 +137,11 @@ def metadata(video_id: str):
             "--extractor-retries",
             "1",
             "--skip-download",
+            *(
+                ["--check-formats", "-f", f"{picture}+{audio}/{combined}"]
+                if limit == DAILY_SECONDS
+                else []
+            ),
             "--dump-single-json",
             "--",
             "https://www.youtube.com/watch?v=" + video_id,
@@ -65,8 +161,13 @@ def metadata(video_id: str):
         or info.get("age_limit", 0) >= 18
     ):
         raise HTTPException(422, "Choose a public, unrestricted recording.")
-    if not 0 < (info.get("duration") or 0) <= 3600:
-        raise HTTPException(422, "Choose a video of one hour or less.")
+    if not 0 < (info.get("duration") or 0) <= limit:
+        raise HTTPException(
+            422,
+            "Choose a video of one hour or less."
+            if limit == 3600
+            else "This lesson exceeds 65 minutes.",
+        )
     return info
 
 
@@ -216,11 +317,28 @@ def subtitles(client, info):
     return "Whisper", []
 
 
-def load(video: Video):
+def chapters(info):
+    result = []
+    for chapter in (info.get("chapters") or [])[:250]:
+        if not isinstance(chapter, dict):
+            continue
+        at, title = chapter.get("start_time"), chapter.get("title")
+        if (
+            isinstance(title, str)
+            and title.strip()
+            and isinstance(at, (int, float))
+            and 0 <= at < info["duration"]
+            and (not result or at > result[-1]["start"])
+        ):
+            result.append({"start": at, "title": title.strip()[:160]})
+    return result
+
+
+def load(video: Video, *, daily=False):
     if not available():
         raise HTTPException(503, "YouTube import needs yt-dlp on the host.")
     try:
-        info = metadata(video.id)
+        info = metadata(video.id, DAILY_SECONDS) if daily else metadata(video.id)
         streams = tracks(info)
         with httpx.Client(timeout=15, follow_redirects=False) as client:
             source, words = subtitles(client, info)
@@ -237,7 +355,12 @@ def load(video: Video):
             "Couldn’t open this YouTube video. Check the link or import a local file.",
         ) from None
     summary = json.dumps(
-        {"title": info["title"].strip()[:80], "source": source, "words": words}
+        {
+            "title": info["title"].strip()[:80],
+            "source": source,
+            "words": words,
+            **({"chapters": chapters(info)} if daily else {}),
+        }
     )
     boundary = secrets.token_hex(24)
 

@@ -1,10 +1,16 @@
 import { pcm64 } from './audio'
 import { api, request } from './session'
-import type { Media, Original } from './scripts'
+import type { Chapter, Media, Original } from './scripts'
 
 type Word = { text: string; start: number; end: number }
 export type Line = Word
-export type Draft = { media: Media; duration: number; lines: Line[]; youtube?: Original['youtube'] }
+export type Draft = {
+  media: Media
+  duration: number
+  lines: Line[]
+  words?: Word[]
+  youtube?: Original['youtube']
+}
 export const rate = 16000
 export const seconds = (n: number) => Math.round(n * 1000) / 1000
 
@@ -133,12 +139,15 @@ async function hasPicture(file: File) {
   }
 }
 
-async function decode(file: File) {
+async function decode(file: File, daily: boolean) {
   const ctx = new OfflineAudioContext(1, 1, rate)
   const buffer = await ctx.decodeAudioData(await file.arrayBuffer()).catch(() => {
     throw new Error('No readable audio track. Choose a WAV, MP3, M4A, MP4 or WebM with speech.')
   })
-  if (buffer.duration > 3600) throw new Error('Choose a recording of one hour or less.')
+  if (buffer.duration > (daily ? 3900 : 3600))
+    throw new Error(
+      daily ? 'This lesson exceeds 65 minutes.' : 'Choose a recording of one hour or less.',
+    )
   const channels = Array.from({ length: buffer.numberOfChannels }, (_, i) =>
     buffer.getChannelData(i),
   )
@@ -178,8 +187,9 @@ export async function youtubeMedia(
   id: string,
   signal: AbortSignal,
   progress: (bytes: number, total: number) => void,
+  daily = false,
 ) {
-  const response = await request('youtube', { id }, signal)
+  const response = await request(daily ? 'daily/lesson' : 'youtube', { id }, signal)
   const total = Number(response.headers.get('X-Media-Bytes'))
   let bytes = 0
   const body = response.body!.pipeThrough(
@@ -200,10 +210,16 @@ export async function youtubeMedia(
   const audio = form?.get('audio')
   if (typeof metadata !== 'string' || !(video instanceof File) || !video.size)
     throw new Error('The video transfer didn’t finish. Please retry or choose a local file.')
-  const { title, source, words } = JSON.parse(metadata) as {
+  const {
+    title,
+    source,
+    words,
+    chapters = [],
+  } = JSON.parse(metadata) as {
     title: string
     source: string
     words: Word[]
+    chapters?: Chapter[]
   }
   return {
     file: audio instanceof File ? audio : video,
@@ -211,6 +227,7 @@ export async function youtubeMedia(
     title,
     source,
     words,
+    chapters,
   }
 }
 
@@ -220,6 +237,7 @@ export async function transcribe(
   signal: AbortSignal,
   progress: (done: number, total: number) => void,
   captions: Word[] = [],
+  daily = false,
 ): Promise<Draft> {
   if (file.size > 512 * 1024 * 1024)
     throw new Error(
@@ -230,7 +248,7 @@ export async function transcribe(
   if (companion && !video)
     throw new Error('The attached video could not be played. Try MP4 or WebM.')
   signal.throwIfAborted()
-  const pcm = await decode(file)
+  const pcm = await decode(file, daily)
   signal.throwIfAborted()
   const duration = pcm.length / rate
   const words = captions.filter((w) => w.start >= 0 && w.start < duration && w.end > w.start)
@@ -252,6 +270,7 @@ export async function transcribe(
     )
   return {
     media: { audio: new Blob([pcm.buffer]), video, wordTimes: words.map((w) => [w.start, w.end]) },
+    words: daily ? words : undefined,
     duration,
     lines,
   }
