@@ -40,7 +40,10 @@ import {
   type Phrase,
 } from './takeArchive'
 import type { Exercise, Media, Original, PracticeScript, Span } from './scripts'
+import { courseModule, latestLesson, lessonsFor } from './practiceModes'
+import { lessonRoute, rememberView, type Navigation } from './navigation'
 import { usePlayback } from './usePlayback'
+import { clearViewSettings } from './useViewSetting'
 import { useCommentPlayer } from './useCommentPlayer'
 import type { CommentClip } from './instructorComments'
 import { useSoundProfile } from './useSoundProfile'
@@ -48,8 +51,8 @@ import { useSoundProfile } from './useSoundProfile'
 type Mode = 'idle' | 'requesting' | 'recording' | 'analyzing'
 
 export type Favorite = { scriptIndex: number; index: number; target?: WordTarget }
-export type LessonView = { id: string; review: boolean }
-export function usePractice(settings: Settings, initialLesson?: LessonView) {
+export function usePractice(settings: Settings, navigation: Navigation) {
+  const { module, detail, navigate } = navigation
   const { practice, setPractice, storageWarning } = useSavedPractice(settings)
   const { sessions } = practice
   const [recordingPrefs, setRecordingPrefs] = useState(() =>
@@ -59,11 +62,15 @@ export function usePractice(settings: Settings, initialLesson?: LessonView) {
   const monitor = useRef<AutoStop | undefined>(undefined)
   // A lesson overlays the studio selection. Leave its script, favorites queue
   // and playback preferences exactly where the learner left them.
-  const [courseId, setCourseId] = useState(initialLesson?.id)
-  const [reviewCourse, setReviewCourse] = useState(initialLesson?.review ?? false)
-  const courseIndex = sessions.findIndex((s) => s.id === courseId && s.script.original?.course)
+  const courseIndex =
+    module?.kind === 'playlist' && detail
+      ? sessions.findIndex(
+          (s) =>
+            courseModule(s.script.original?.course) === module.id &&
+            s.script.original?.youtube?.id === detail,
+        )
+      : -1
   const daily = courseIndex >= 0 ? sessions[courseIndex].daily : undefined
-  const [reviewing, setReviewing] = useState(false)
   const savedReview = useMemo(() => {
     const review = resolveReview(practice.review, sessions)
     if (!review) return
@@ -77,7 +84,8 @@ export function usePractice(settings: Settings, initialLesson?: LessonView) {
       })),
     }
   }, [practice.review, sessions])
-  const queue = courseIndex < 0 && reviewing ? savedReview : undefined
+  const queue = module?.kind === 'favorites' && detail === 'review' ? savedReview : undefined
+  const inPractice = module?.kind === 'studio' || courseIndex >= 0 || !!queue
   const { takeVolume, videoVolume, showWords } = daily ?? queue ?? practice
   function updateReview(next: Partial<ReviewQueue>) {
     setPractice((current) => {
@@ -120,7 +128,7 @@ export function usePractice(settings: Settings, initialLesson?: LessonView) {
   useEffect(() => {
     let active = true
     setPicture(undefined)
-    if (source?.metadata.video)
+    if (inPractice && source?.metadata.video)
       void source
         .load()
         .then(({ video }) => {
@@ -132,7 +140,7 @@ export function usePractice(settings: Settings, initialLesson?: LessonView) {
     return () => {
       active = false
     }
-  }, [id, source])
+  }, [id, source, inPractice])
   const [archiveWarning, setArchiveWarning] = useState('')
   // A missing remote clip may be a deletion waiting to sync. Block a
   // library replacement only if unsaved local work would be lost.
@@ -175,7 +183,8 @@ export function usePractice(settings: Settings, initialLesson?: LessonView) {
   const mic = useRef<Recording | undefined>(undefined)
   const timeout = useRef<number | undefined>(undefined)
   const [writing, setWriting] = useState(false)
-  const busy = mode !== 'idle' || !restored || writing
+  const storing = writing || (inPractice && !restored)
+  const busy = mode !== 'idle' || storing
 
   const [selectedWord, setSelectedWord] = useState<number>()
   const review = take?.pronunciation
@@ -260,7 +269,7 @@ export function usePractice(settings: Settings, initialLesson?: LessonView) {
   // Restore reports for Passage IPA once per script. Fetch only the selected
   // recording and reference, never every audio buffer in the library.
   useEffect(() => {
-    if (restored) return
+    if (!inPractice || restored) return
     let valid = true
     readScript(id)
       .then((rows) => {
@@ -291,10 +300,10 @@ export function usePractice(settings: Settings, initialLesson?: LessonView) {
     return () => {
       valid = false
     }
-  }, [restored, id, lines, history])
+  }, [inPractice, restored, id, lines, history])
 
   useEffect(() => {
-    if (!restored) return
+    if (!inPractice || !restored) return
     function prepareNext() {
       if (!item && index + 1 < lines.length && !takes.has(index + 1))
         void refs.get(index + 1).catch(() => {})
@@ -335,7 +344,7 @@ export function usePractice(settings: Settings, initialLesson?: LessonView) {
     return () => {
       valid = false
     }
-  }, [refs, index, reload, lines, takes, take, phrase, restored, item])
+  }, [inPractice, refs, index, reload, lines, takes, take, phrase, restored, item])
 
   useEffect(() => {
     const leave = () => {
@@ -400,16 +409,14 @@ export function usePractice(settings: Settings, initialLesson?: LessonView) {
       preferences(playback)
   }
 
-  function openCourse(id?: string, reviewIndex?: number) {
-    if (busy || courseId === id) return
+  function openCourse(sessionId: string, reviewIndex?: number) {
+    const lesson = sessions.find((s) => s.id === sessionId)
+    if (!lesson?.script.original?.course || busy) return
     prepareReference()
-    setCourseId(id)
-    setReviewCourse(reviewIndex !== undefined)
-    if (!id) return
     setPractice((current) => ({
       ...current,
       sessions: current.sessions.map((s) =>
-        s.id === id
+        s.id === sessionId
           ? {
               ...s,
               ...(reviewIndex !== undefined && reviewIndex !== s.index
@@ -421,13 +428,23 @@ export function usePractice(settings: Settings, initialLesson?: LessonView) {
                 takeVolume: 100,
                 showWords: true,
                 ...s.daily,
+                ...(reviewIndex !== undefined ? { review: true } : {}),
                 opened: Date.now(),
               },
             }
           : s,
       ),
     }))
+    navigate(lessonRoute(lesson))
   }
+
+  // A bookmark or browser Back may open an older lesson directly. Only advance
+  // that course's checkpoint on entry, never on an idle sync of the same lesson.
+  useEffect(() => {
+    if (module?.kind !== 'playlist' || !daily || !course) return
+    if (latestLesson(lessonsFor(sessions, module.id))?.id !== id)
+      updateCurrent({ daily: { ...daily, opened: Date.now() } })
+  }, [navigation.route])
 
   // A correction affects only this exercise. Other indices must stay stable
   // so bookmarks and recordings still refer to the same demonstration.
@@ -522,19 +539,20 @@ export function usePractice(settings: Settings, initialLesson?: LessonView) {
       videoProgress: reviewingSameList && cursor === queue.cursor ? queue.videoProgress : 0,
     }
     setPractice((current) => ({ ...current, review }))
-    setReviewing(true)
+    navigate('favorites/review')
   }
 
   function resumeFavorites() {
     if (!savedReview || busy) return
     prepareReference()
-    setReviewing(true)
+    navigate('favorites/review')
   }
 
   function exitFavorites() {
     if (!queue || busy) return
     prepareReference()
-    setReviewing(false)
+    rememberView('favorites', 'favorites')
+    navigate('studio')
   }
 
   function toggleFavorite(scriptIndex = activeScript, sentence = index) {
@@ -660,8 +678,7 @@ export function usePractice(settings: Settings, initialLesson?: LessonView) {
           takeVolume: 100,
           showWords: true,
         }
-        setCourseId(newId)
-        setReviewCourse(false)
+        navigate(lessonRoute(session))
       }
       setPractice((current) => ({
         ...current,
@@ -685,7 +702,7 @@ export function usePractice(settings: Settings, initialLesson?: LessonView) {
     if (!source || !(await clearArchive(id, true))) return false
     prepareReference()
     soundProfile.clearScript()
-    if (course) setCourseId(undefined)
+    if (course) navigate(courseModule(course)!, true)
     setPractice((current) => ({
       ...current,
       sessions: current.sessions.filter((s) => s.id !== id),
@@ -705,6 +722,7 @@ export function usePractice(settings: Settings, initialLesson?: LessonView) {
     if (!(await clearArchive())) return
     prepareReference()
     soundProfile.clear()
+    clearViewSettings()
     setPractice(freshPractice(settings))
   }
 
@@ -868,10 +886,13 @@ export function usePractice(settings: Settings, initialLesson?: LessonView) {
   return {
     sessions,
     course,
-    lessonView: course ? { id, review: reviewCourse } : undefined,
+    inPractice,
+    guided: !!course && module?.kind === 'playlist' && module.strategy === 'demonstrations',
+    leave: prepareReference,
+    studioSession: sessions[practice.activeScript],
     openCourse,
-    reviewCourse,
-    setReviewCourse,
+    reviewCourse: daily?.review === true,
+    setReviewCourse: (review: boolean) => daily && updateCurrent({ daily: { ...daily, review } }),
     saveExercise,
     queue,
     step,
@@ -930,7 +951,7 @@ export function usePractice(settings: Settings, initialLesson?: LessonView) {
     takes,
     mode,
     busy,
-    storing: writing || !restored,
+    storing,
     meter,
     player,
     comments,

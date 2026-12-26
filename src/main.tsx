@@ -3,7 +3,6 @@ import { createRoot } from 'react-dom/client'
 import {
   AudioLines,
   ArrowLeft,
-  CalendarDays,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -18,7 +17,6 @@ import {
   Settings as SettingsIcon,
   Speech,
   Square,
-  Star,
   Upload,
   X,
 } from 'lucide-react'
@@ -33,12 +31,13 @@ import { Pitch } from './Pitch'
 import { PhraseControls } from './Playback'
 import { PitchOverview } from './PitchOverview'
 import { PracticeSentence, WordFeedback } from './Pronunciation'
-import { usePractice, type LessonView, type Practice } from './usePractice'
+import { usePractice } from './usePractice'
 import { ScriptPanel } from './ScriptPanel'
 import type { Preview } from './FavoriteAudio'
 import { Favorites, FavoriteQueue, StarButton } from './Favorites'
 import { PlaylistPractice } from './DailyPractice'
-import { modeById, type PlaylistMode } from './practiceModes'
+import { rememberView, useNavigation } from './navigation'
+import { Home, ModuleTabs } from './Home'
 import { InstructorComments } from './InstructorComments'
 import { LessonTools, LessonSidebar, LessonDialog, type LessonPanel } from './Lesson'
 import { speeds } from './practiceStorage'
@@ -50,47 +49,20 @@ import './Favorites.css'
 import './WordFavorites.css'
 import './DailyPractice.css'
 import './preferences.css'
+import './Home.css'
 
-function Studio({
-  settings,
-  initialLesson,
-  refresh,
-}: {
-  settings: Settings
-  initialLesson?: LessonView
-  refresh: (lesson?: LessonView) => void
-}) {
-  const p = usePractice(settings, initialLesson)
-  const [favoritesOpen, setFavoritesOpen] = useState(false)
-  const [dailyOpen, setDailyOpen] = useState(() => location.hash === '#daily')
+function Platform({ settings, refresh }: { settings: Settings; refresh: () => void }) {
+  const navigation = useNavigation()
+  const { module, navigate, route } = navigation
+  const p = usePractice(settings, navigation)
   const [dailyImport, setDailyImport] = useState(false)
   const [lessonPanel, setLessonPanel] = useState<LessonPanel>()
-  const dashboard = dailyOpen && !p.course
-  function daily(open: boolean) {
-    setPreview(undefined)
-    p.player.pause()
-    p.openCourse()
-    setDailyOpen(open)
-    history.replaceState(null, '', location.pathname + location.search + (open ? '#daily' : ''))
-    window.scrollTo(0, 0)
-  }
   function lessonDialog(panel: LessonPanel) {
     p.player.pause()
     setLessonPanel(panel)
   }
-  const [initialWords, setInitialWords] = useState(false)
   const [preview, setPreview] = useState<Preview>()
-  function switchPage(open: boolean) {
-    setPreview(undefined)
-    p.player.pause()
-    p.exitFavorites()
-    if (open) setInitialWords(!!p.target || (!p.phraseCount && p.wordCount > 0))
-    setFavoritesOpen(open)
-    window.scrollTo(0, 0)
-  }
-  const [linkedVideo, setLinkedVideo] = useState(() =>
-    settings.youtube ? /^#youtube=([\w-]{11})$/.exec(location.hash)?.[1] : undefined,
-  )
+  const linkedVideo = settings.youtube ? navigation.linkedVideo : undefined
   const [panel, setPanel] = useState<Panel | 'import' | 'transcript' | 'sync' | undefined>(
     linkedVideo ? 'import' : undefined,
   )
@@ -104,13 +76,38 @@ function Studio({
       dailyImport ||
       !!lessonPanel,
     p.syncWarning || p.soundProfile.warning,
-    () => refresh(p.lessonView),
+    refresh,
   )
   function closeImport() {
-    if (linkedVideo) history.replaceState(null, '', location.pathname + location.search)
-    setLinkedVideo(undefined)
+    if (linkedVideo) navigate('studio', true)
     setPanel(undefined)
   }
+  const blocked = p.busy || dailyImport
+  function visit(to: string) {
+    if (blocked || to === route) return
+    setPreview(undefined)
+    p.leave()
+    navigate(to)
+  }
+  useEffect(() => {
+    function followHistory() {
+      const to = location.hash.slice(1)
+      if (blocked || panel || lessonPanel) {
+        navigate(route, true)
+        return
+      }
+      visit(to)
+    }
+    window.addEventListener('hashchange', followHistory)
+    return () => window.removeEventListener('hashchange', followHistory)
+  })
+  useEffect(() => {
+    if (linkedVideo) setPanel('import')
+  }, [linkedVideo])
+  useEffect(() => {
+    // Missing or removed lessons and expired reviews fall back to their lists.
+    if (module && navigation.detail && !p.inPractice) navigate(module.id, true)
+  }, [module, navigation.detail, p.inPractice])
   const [pending, setPending] = useState<{ voice: string } | { speed: number }>()
   const file = useRef<HTMLInputElement>(null)
   const { index, lines, take, mode, loading, busy, voice, speed } = p
@@ -145,7 +142,7 @@ function Studio({
         e.altKey ||
         e.repeat ||
         panel ||
-        (dailyOpen ? dashboard : favoritesOpen) ||
+        !p.inPractice ||
         lessonPanel ||
         dailyImport ||
         (e.target instanceof HTMLInputElement && e.target.type === 'search') ||
@@ -193,7 +190,7 @@ function Studio({
       window.removeEventListener('focusin', focusChanged)
       window.removeEventListener('keydown', shortcuts)
     }
-  }, [panel, canRecord, favoritesOpen, dailyOpen, dashboard, lessonPanel, dailyImport])
+  }, [panel, canRecord, p.inPractice, lessonPanel, dailyImport])
   function show(which: Panel | 'import' | 'transcript' | 'sync') {
     setPreview(undefined)
     p.player.pause()
@@ -237,7 +234,7 @@ function Studio({
       <ArrowLeft size={18} />
       <span>Exercise</span>
     </button>
-  ) : p.course ? (
+  ) : p.guided ? (
     <button
       className="picker sourceName"
       disabled={busy}
@@ -251,7 +248,7 @@ function Studio({
   ) : p.source ? (
     <button
       className="picker sourceName"
-      onClick={() => show('transcript')}
+      onClick={() => (p.course ? lessonDialog('transcript') : show('transcript'))}
       disabled={busy || !!p.queue}
       title={p.queue ? p.script.title : 'Review transcript'}
       aria-label="Original"
@@ -302,43 +299,31 @@ function Studio({
   )
   return (
     <SectionHelpContext value={busy ? null : (topic) => show({ help: topic })}>
-      <div className="top">
-        <div className="wrap row">
-          <div className="brand">
+      <header className="appBar">
+        <nav className="wrap" aria-label="Main">
+          <button
+            className="brand"
+            disabled={blocked}
+            onClick={() => visit('')}
+            aria-label="Speaking Coach home"
+          >
             <img src={logo} alt="" width="37" height="37" />
             Speaking Coach
-          </div>
-          <nav>
-            <button
-              className="dailyNav"
-              aria-pressed={dailyOpen}
-              aria-label="Daily Practice"
-              title="Daily Practice"
-              disabled={busy || dailyImport}
-              onClick={() => daily(!dailyOpen)}
-            >
-              <CalendarDays />
-              <span>Daily Practice</span>
-            </button>
-            {!dailyOpen && (
-              <button
-                className="favoritesNav"
-                disabled={busy}
-                onClick={() => switchPage(!favoritesOpen)}
-                aria-pressed={favoritesOpen}
-                aria-label={'My favorites (' + p.favoriteCount + ')'}
-                title="My favorites"
-              >
-                <Star fill={p.favoriteCount ? 'currentColor' : 'none'} />
-                <span>My favorites</span>
-                <b>{p.favoriteCount}</b>
-              </button>
+          </button>
+          <ModuleTabs p={p} navigation={navigation} visit={visit} blocked={blocked} />
+          <div className="appTools">
+            {sync.available && (
+              <SyncButton sync={sync} disabled={blocked} open={() => show('sync')} />
             )}
-            {sync.available && <SyncButton sync={sync} disabled={busy} open={() => show('sync')} />}
-            {!(dailyOpen ? dashboard : favoritesOpen) && (
-              <button className="shortcuts" disabled={busy} onClick={() => show('keys')}>
+            {p.inPractice && (
+              <button
+                className="shortcuts"
+                aria-label="Shortcuts"
+                title="Shortcuts"
+                disabled={busy}
+                onClick={() => show('keys')}
+              >
                 <Keyboard />
-                Shortcuts
               </button>
             )}
             <button
@@ -350,43 +335,45 @@ function Studio({
               aria-haspopup="dialog"
             >
               <SettingsIcon />
-              <span>Settings</span>
             </button>
-            <button disabled={busy} onClick={() => show('help')} aria-label="How to practice">
+            <button
+              disabled={blocked}
+              onClick={() => show('help')}
+              title="How to practice"
+              aria-label="How to practice"
+            >
               <CircleHelp />
-              <span>How to practice</span>
             </button>
-          </nav>
-        </div>
-      </div>
-      {dashboard ? (
+          </div>
+        </nav>
+      </header>
+      {!module ? (
+        <Home p={p} visit={visit} />
+      ) : module.kind === 'playlist' && !p.course ? (
         <PlaylistPractice
-          mode={modeById('daily') as PlaylistMode}
+          key={module.id}
+          mode={module}
           p={p}
-          back={() => daily(false)}
+          back={() => visit('studio')}
           available={!!settings.youtube && !!settings.transcription}
           linked={sync.linked}
           block={setDailyImport}
         />
-      ) : !dailyOpen && favoritesOpen ? (
+      ) : module.kind === 'favorites' && !p.queue ? (
         <Favorites
-          initialWords={initialWords}
+          initialWords={!!p.savedReview?.items[0].target || (!p.phraseCount && p.wordCount > 0)}
           resume={() => {
             setPreview(undefined)
             p.resumeFavorites()
-            setFavoritesOpen(false)
-            window.scrollTo(0, 0)
           }}
           p={p}
           voices={settings.voices}
           preview={preview}
           setPreview={setPreview}
-          back={() => switchPage(false)}
+          back={() => visit('studio')}
           start={(items, cursor) => {
             setPreview(undefined)
             p.practiceFavorites(items, cursor)
-            setFavoritesOpen(false)
-            window.scrollTo(0, 0)
           }}
         />
       ) : (
@@ -395,7 +382,7 @@ function Studio({
             {p.course ? (
               <>
                 <div className="dailyHeading">
-                  <button className="link" disabled={busy} onClick={() => daily(true)}>
+                  <button className="link" disabled={busy} onClick={() => visit(module.id)}>
                     <ArrowLeft size={15} />
                     All lessons
                   </button>
@@ -406,14 +393,17 @@ function Studio({
                       document.querySelector('.dailySidebar')?.scrollIntoView({ block: 'start' })
                     }
                   >
-                    Exercises
+                    {p.guided ? 'Exercises' : 'Sentences'}
                   </button>
                   <h1>{p.script.title}</h1>
                 </div>
                 <button
                   className="outline returnStudio"
                   disabled={busy}
-                  onClick={() => daily(false)}
+                  onClick={() => {
+                    rememberView(module.id, module.id)
+                    visit('studio')
+                  }}
                 >
                   Exit lesson
                 </button>
@@ -447,7 +437,7 @@ function Studio({
               <section className={'card player' + (videoLesson ? ' withVideo' : '')}>
                 {p.video && <SyncedVideo p={p} file={p.video} />}
                 {videoLesson && <PhraseControls p={p} source={sourcePicker} speed={speedPicker} />}
-                {p.course && (
+                {p.guided && (
                   <LessonTools
                     key={index}
                     p={p}
@@ -455,7 +445,7 @@ function Studio({
                     dialogOpen={!!lessonPanel || !!panel || commenting}
                   />
                 )}
-                {p.course && <InstructorComments p={p} />}
+                {p.guided && <InstructorComments p={p} />}
                 <div className="scene">
                   <div className="art">
                     <Landscape />
@@ -465,7 +455,7 @@ function Studio({
                     disabled={busy || p.position === 0}
                     onClick={() => p.step(-1)}
                     aria-label={
-                      p.course
+                      p.guided
                         ? 'Previous exercise'
                         : p.queue
                           ? 'Previous favorite'
@@ -478,7 +468,7 @@ function Studio({
                     <div className="sentenceLabel">
                       <span>
                         {p.section?.role && p.section.role + ' · '}
-                        {p.course ? 'Exercise' : 'Sentence'} {index + 1} of {lines.length}
+                        {p.guided ? 'Exercise' : 'Sentence'} {index + 1} of {lines.length}
                       </span>
                       <StarButton
                         marked={p.favorites.has(index)}
@@ -508,7 +498,7 @@ function Studio({
                     disabled={busy || p.position === p.length - 1}
                     onClick={() => p.step(1)}
                     aria-label={
-                      p.course ? 'Next exercise' : p.queue ? 'Next favorite' : 'Next sentence'
+                      p.guided ? 'Next exercise' : p.queue ? 'Next favorite' : 'Next sentence'
                     }
                   >
                     <ChevronRight />
@@ -617,9 +607,9 @@ function Studio({
               <Pitch p={p} upload={upload} />
             </div>
             {p.course ? (
-              <LessonSidebar p={p} show={lessonDialog} />
+              <LessonSidebar key={p.sessions[p.activeScript].id} p={p} show={lessonDialog} />
             ) : p.queue ? (
-              <FavoriteQueue p={p} browse={() => switchPage(true)} />
+              <FavoriteQueue p={p} browse={() => visit('favorites')} />
             ) : (
               <ScriptPanel
                 p={p}
@@ -699,10 +689,8 @@ function Studio({
 }
 
 function App() {
-  // Sync remounts Studio to read the replaced library. Carry this tab's view
-  // across that remount without changing the saved studio script or opening
-  // the lesson on other devices.
-  const [view, refresh] = useState<{ generation: number; lesson?: LessonView }>({ generation: 0 })
+  // Sync reloads the library. The URL restores this device's current view.
+  const [generation, refresh] = useState(0)
   const [settings, setSettings] = useState<Settings>()
   const [error, setError] = useState(false)
   useEffect(() => {
@@ -725,16 +713,15 @@ function App() {
             </button>
           </>
         ) : (
-          'Opening your studio…'
+          'Opening Speaking Coach…'
         )}
       </div>
     )
   return (
-    <Studio
-      key={view.generation}
+    <Platform
+      key={generation}
       settings={settings}
-      initialLesson={view.lesson}
-      refresh={(lesson) => refresh((previous) => ({ generation: previous.generation + 1, lesson }))}
+      refresh={() => refresh((previous) => previous + 1)}
     />
   )
 }

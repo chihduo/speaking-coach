@@ -5,7 +5,7 @@ const auto = (page) => page.getByRole('switch', { name: 'Auto-stop recording' })
 
 test('Settings is reachable on a phone, saves changes and discards drafts', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 })
-  await page.goto('/')
+  await page.goto('/#studio')
   const settings = page.getByRole('navigation').getByRole('button', { name: 'Settings' })
   await expect(settings).toBeInViewport()
   await settings.click()
@@ -73,7 +73,7 @@ async function practice(page, request, method) {
     if (req.url().endsWith('/api/completion')) calls.checks++
     if (req.url().endsWith('/api/take')) calls.takes++
   })
-  await page.goto('/')
+  await page.goto('/#studio')
   await page.locator('.graph').waitFor()
   await button(page, 'Settings').click()
   await auto(page).check()

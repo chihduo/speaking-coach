@@ -1,3 +1,4 @@
+import { useViewSetting } from './useViewSetting'
 import { useMemo, useState } from 'react'
 import {
   AudioLines,
@@ -217,11 +218,11 @@ function WordCard({
 }
 
 export function WordFavorites({ p, preview, setPreview, start }: FavoriteListProps) {
-  const [suggested, setSuggested] = useState(false)
-  const [query, setQuery] = useState('')
-  const [source, setSource] = useState('')
-  const [sound, setSound] = useState('')
-  const [sort, setSort] = useState('recent')
+  const [suggested, setSuggested] = useViewSetting<boolean>('favorites.words.suggested', false)
+  const [query, setQuery] = useViewSetting<string>('favorites.words.query', '')
+  const [source, setSource] = useViewSetting<string>('favorites.words.source', '')
+  const [sound, setSound] = useViewSetting<string>('favorites.words.sound', '')
+  const [sort, setSort] = useViewSetting<string>('favorites.words.sort', 'recent')
   const { reports, loading } = useFavoriteReports(p.sessions, suggested ? 'suggested' : 'words')
   const rows = useMemo(
     () => collectWords(p.sessions, reports, suggested, p.soundProfile.patterns),

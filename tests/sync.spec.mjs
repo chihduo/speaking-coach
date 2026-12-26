@@ -55,7 +55,7 @@ test('private sync migrates an existing movie, transfers a take, and reconciles 
       if (p === phone) files.push(r)
     })
   try {
-    await page.goto('/')
+    await page.goto('/#studio')
     await expect(button(page, 'New script')).toBeVisible()
     await expect(status(page)).toHaveCount(0)
     await page.setExtraHTTPHeaders(owner)
@@ -82,7 +82,7 @@ test('private sync migrates an existing movie, transfers a take, and reconciles 
     expect(uploads).toEqual([])
     await enable(page)
     expect(uploads.filter((u) => u.includes('/video-'))).toHaveLength(1)
-    await phone.goto('/')
+    await phone.goto('/#studio')
     await expect(button(phone, 'New script')).toBeVisible()
     expect(files).toEqual([])
     await enable(phone)

@@ -184,7 +184,13 @@ export function Dialog(props: DialogProps) {
         ) : panel === 'help' ? (
           <>
             <p>
-              <b>1. Listen.</b> Choose a script under <b>Practice scripts</b>. Use <b>Sections</b>
+              <b>Home</b> shows your place in each practice mode. Choose <b>Continue</b> to reopen a
+              script or lesson, or <b>Continue review</b> to return to a Favorites queue. Use the
+              tabs to switch modes. Selecting the current course tab again opens its lesson list.
+            </p>
+            <p>
+              <b>1. Listen.</b> In <b>Shadowing Studio</b>, choose a script under{' '}
+              <b>Practice scripts</b>. Use <b>Sections</b>
               to jump to a classroom activity or a host or presenter role. This browser remembers
               your place in each script, practiced sentences, latest scores and custom scripts. Use{' '}
               <b>Clear history</b> to restart the selected script. Choose a voice and speed. Play
@@ -199,7 +205,7 @@ export function Dialog(props: DialogProps) {
             <p>
               Open <b>Daily Practice</b> for the Interactive English course. Choose a lesson, play
               the demonstration and repeat it. <b>Explanation</b> plays the surrounding instruction.
-              <b> Exit lesson</b> returns to your previous practice.
+              <b> Exit lesson</b> returns to Shadowing Studio.
             </p>
             <p>
               Use <b>Original audio</b> to import speech from a file or a YouTube video you can use.

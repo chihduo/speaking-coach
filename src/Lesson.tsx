@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { audio, audioError } from './audio'
 import { readSegment } from './syncMedia'
+import { useViewSetting } from './useViewSetting'
 import { reviewTake } from './DailyPractice'
 import { SectionHeading } from './SectionHelp'
 import { chapterAt } from './exercises'
@@ -83,7 +84,9 @@ export function LessonTools({ p, show, dialogOpen }: Props & { dialogOpen: boole
 
 export function LessonSidebar({ p, show }: Props) {
   const { reviewCourse: review, setReviewCourse: setReview } = p
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useViewSetting<string>(p.sessions[p.activeScript].id + '.find', '')
+  const label = p.guided ? 'Exercises' : 'Sentences'
+  const find = p.guided ? 'Find an exercise' : 'Find a sentence'
   const exercises = p.course!.exercises
   const rows = p.lines
     .map((text, index) => ({
@@ -111,7 +114,7 @@ export function LessonSidebar({ p, show }: Props) {
   return (
     <aside className="card script dailySidebar" aria-label="Lesson exercises">
       <header className="row">
-        <SectionHeading as="h2" title="Exercises">
+        <SectionHeading as="h2" title={label}>
           <ClipboardList size={19} />
         </SectionHeading>
         <button className="link" disabled={p.busy} onClick={() => show('transcript')}>
@@ -121,11 +124,11 @@ export function LessonSidebar({ p, show }: Props) {
       </header>
       <div className="progress">
         {p.history.size} of {p.lines.length} practiced
-        <progress max={p.lines.length} value={p.history.size} aria-label="Exercises practiced" />
+        <progress max={p.lines.length} value={p.history.size} aria-label={label + ' practiced'} />
       </div>
       <div className="dailyTabs">
         <button aria-pressed={!review} onClick={() => setReview(false)}>
-          Exercises
+          {label}
         </button>
         <button aria-pressed={review} onClick={() => setReview(true)}>
           Review mistakes
@@ -137,8 +140,8 @@ export function LessonSidebar({ p, show }: Props) {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          aria-label="Find an exercise"
-          placeholder="Find an exercise"
+          aria-label={find}
+          placeholder={find}
         />
       </label>
       <ol ref={list}>
@@ -167,7 +170,8 @@ export function LessonSidebar({ p, show }: Props) {
         ))}
         {!rows.length && (
           <li className="dailyEmpty">
-            {review ? 'No matching exercises to review.' : 'No matching exercises.'}
+            No matching {label.toLowerCase()}
+            {review ? ' to review' : ''}.
           </li>
         )}
       </ol>

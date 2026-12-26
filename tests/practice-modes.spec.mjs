@@ -30,3 +30,108 @@ test('legacy courses, other courses and studio copies of a video have separate r
   expect(latestLesson(lessonsFor(sessions, 'podcasts'))).toBe(podcast)
   expect(latestLesson(lessonsFor(sessions, 'claire'))).toBeUndefined()
 })
+
+const button = (page, name) => page.getByRole('button', { name, exact: true })
+
+test('Home lists enabled modes without preparing any speech, video or microphone', async ({
+  page,
+}) => {
+  const requests = []
+  page.on('request', (req) => {
+    const path = new URL(req.url()).pathname
+    if (path.startsWith('/api/')) requests.push(path)
+  })
+  await page.addInitScript(() => {
+    window.mics = 0
+    navigator.mediaDevices.getUserMedia = async () => {
+      window.mics++
+      throw new Error()
+    }
+  })
+  await page.goto('/')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Choose your practice')
+  await expect(page.locator('.modeGrid h2')).toHaveText([
+    'Shadowing Studio',
+    'Daily Practice',
+    'My favorites',
+  ])
+  await expect(page.locator('.modeGrid svg.modeArt')).toHaveCount(2)
+  await expect(button(page, 'Home')).toHaveAttribute('aria-current', 'page')
+  await expect(page.locator('.modeTabs button')).toHaveCount(4)
+  await page.keyboard.press('r')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Space')
+  for (const width of [320, 390, 768, 1024, 1360]) {
+    await page.setViewportSize({ width, height: 800 })
+    expect(
+      await page.evaluate(
+        () =>
+          document.body.scrollWidth <= innerWidth &&
+          document.querySelector('.modeTabs').scrollWidth <=
+            document.querySelector('.modeTabs').clientWidth,
+      ),
+    ).toBe(true)
+  }
+  expect(requests).toEqual(['/api/settings'])
+  expect(await page.evaluate(() => window.mics)).toBe(0)
+  expect(await page.evaluate(() => localStorage.getItem('speaking-coach.practice.v1'))).toBeNull()
+  await button(page, 'Open studio').click()
+  await expect(page).toHaveURL(/#studio$/)
+  await expect(page.locator('.sentenceLabel')).toContainText('Sentence 1 of 80')
+})
+
+test('Studio and review positions survive Home, history navigation and removed bookmarks', async ({
+  page,
+}) => {
+  await page.goto('/#studio')
+  await button(page, 'Add to favorites').click()
+  await button(page, 'Next sentence').click()
+  await button(page, 'Add to favorites').click()
+  await button(page, 'Next sentence').click()
+  await button(page, 'My favorites (2)').click()
+  await button(page, 'Practice all').click()
+  await button(page, 'Next favorite').click()
+  await page.getByLabel('Speaking speed').selectOption('0.7')
+  await button(page, 'Home').click()
+  await expect(page.getByRole('article', { name: 'Shadowing Studio' })).toContainText(
+    'Sentence 3 of 80 · 0 practiced',
+  )
+  await expect(page.getByRole('article', { name: 'My favorites' })).toContainText(
+    'Phrase 2 of 2 · Good morning',
+  )
+  await page.goBack()
+  await expect(page.locator('.favoriteSource')).toContainText('Favorite 2 of 2')
+  await page.goForward()
+  await expect(page.locator('.practiceHome')).toBeVisible()
+  await page.reload()
+  await button(page, 'Continue review').click()
+  await expect(page.getByLabel('Speaking speed')).toHaveValue('0.7')
+  await button(page, 'Shadowing Studio').click()
+  await expect(page.locator('.sentenceLabel')).toContainText('Sentence 3 of 80')
+  await expect(page.getByLabel('Speaking speed')).toHaveValue('1')
+  await button(page, 'My favorites (2)').click()
+  await expect(page.locator('.favoriteSource')).toContainText('Favorite 2 of 2')
+  await button(page, 'Home').click()
+  await button(page, 'View favorites').click()
+  await button(page.getByRole('article').last(), 'Remove from favorites').click()
+  await button(page, 'Home').click()
+  await expect(page.getByRole('article', { name: 'My favorites' })).toContainText(
+    'Phrase 1 of 1 · Can you hear',
+  )
+  await button(page, 'Continue').click()
+  await expect(page.locator('.sentenceLabel')).toContainText('Sentence 3 of 80')
+})
+
+test('unavailable links safely fall back to the requested list or Home', async ({ page }) => {
+  await page.route('**/api/playlists/thumbnail', (r) => r.fulfill({ status: 404 }))
+  await page.goto('/#daily/missing')
+  await expect(page).toHaveURL(/#daily$/)
+  await expect(page.locator('.dailyList')).toBeVisible()
+  await page.goto('/#favorites/review')
+  await expect(page).toHaveURL(/#favorites$/)
+  await expect(page.locator('.favorites')).toBeVisible()
+  await page.goto('/#unknown')
+  await expect(page.locator('.practiceHome')).toBeVisible()
+  await button(page, 'Shadowing Studio').click()
+  await expect(page.locator('.library')).toBeVisible()
+})

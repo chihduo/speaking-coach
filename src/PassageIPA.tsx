@@ -156,7 +156,16 @@ export function PassageIPA({ p }: { p: Practice }) {
     const pickedHere = pick?.button === current
     const release = pickedHere ? holdWord(current, pick.top) : undefined
     const line = current.closest<HTMLElement>('.passageLine')!
+    let width = box.clientWidth
     const reveal = () => {
+      // On rotation the navigation can wrap onto another row. Keep the
+      // focused passage on screen without moving it during word comparisons.
+      if (box.clientWidth !== width) {
+        width = box.clientWidth
+        const { top, bottom } = box.getBoundingClientRect()
+        if (box.contains(document.activeElement) && top < innerHeight && bottom > 0)
+          box.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+      }
       // Keep even a partially visible button under the pointer. The picker and
       // other panels still reveal their selection, as does a resize that hides it.
       if (

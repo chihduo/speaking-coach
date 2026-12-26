@@ -12,6 +12,11 @@ const sections = {
       'These clips come from the instructor’s original lesson. Pick a topic to hear it or play all the comments in order. A tip may apply to several exercises. Show transcript uses the saved captions, which can contain errors.',
     tip: 'Use the video controls to slow down or replay a comment. Press Esc or choose Exercise to return early. Your sentence position, practice speed and recording are saved.',
   },
+  Sentences: {
+    description:
+      'Practice the original recording in order, one sentence at a time. Select a sentence to hear its reference and see your most recent take.',
+    tip: 'Use the search field to find a phrase or choose Review mistakes to revisit difficult sentences.',
+  },
   Exercises: {
     description:
       'Each exercise uses one demonstration. Repeated examples are grouped when possible. Explanation plays the surrounding part of the lesson. Loop repeats the selected reference.',

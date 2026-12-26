@@ -12,7 +12,7 @@ async function example(request, text = 'Good morning, everyone.') {
   return Buffer.from((await res.json()).audio, 'base64')
 }
 test('script segmentation, manual corrections, playback and navigation', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#studio')
   await button(page, 'New script').click()
   await page.getByLabel('Practice text').fill('Dr. Lee brought $2.50. “Shall we go?”\nCome on in!')
   await button(page, 'Review split').click()
@@ -46,7 +46,7 @@ test('a good take stays available through replay and navigation, then clears on 
     network.push(target.origin)
     return route.abort()
   })
-  await page.goto('/')
+  await page.goto('/#studio')
   await expect(page.locator('.graph')).toBeVisible()
   await page
     .locator('input[type=file]')
@@ -84,7 +84,7 @@ test('denied recording permission recovers and provides a file option', async ({
       throw new DOMException('test denial', 'NotAllowedError')
     }
   })
-  await page.goto('/')
+  await page.goto('/#studio')
   await button(page, 'Record').click()
   await expect(page.getByRole('status')).toContainText('Allow microphone access')
   await expect(button(page, 'Record')).toBeEnabled()
@@ -123,7 +123,7 @@ for (const portable of [false, true]) {
             return window.testStream
           }
         })
-        await page.goto(target)
+        await page.goto(target + '#studio')
         const replay = button(page, 'Replay my recording')
         await expect(replay).toHaveCount(0)
         await button(page, 'Record').click()
@@ -162,7 +162,7 @@ for (const portable of [false, true]) {
 
 test('phone layout, help and a long sentence', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 760 })
-  await page.goto('/')
+  await page.goto('/#studio')
   await button(page, 'How to practice').click()
   await page.keyboard.press('Escape')
   await button(page, 'Edit').click()
@@ -180,7 +180,7 @@ test('section help explains the selected panel and keeps the current practice in
   page,
   request,
 }) => {
-  await page.goto('/')
+  await page.goto('/#studio')
   await expect(button(page, 'Listen')).toBeEnabled()
   const pitch = button(page, 'Help for Pitch comparison')
   await button(page, 'Listen').click()
@@ -274,7 +274,7 @@ test('My take and Play both skip outer silence and keep a pause mid-sentence', a
   take.writeUInt32LE(take.length - 44, 40)
 
   await observePlayback(page)
-  await page.goto('/')
+  await page.goto('/#studio')
   await expect(page.locator('.graph')).toBeVisible()
   const result = page.waitForResponse('**/api/take')
   await page
@@ -325,7 +325,7 @@ test('recording controls seek, pause, resume and replay just the current take', 
   const text =
     'I like to practice speaking English every morning before I leave the house, and again in the evening when I get home from work.'
   const file = { name: 'phrase.wav', mimeType: 'audio/wav', buffer: await example(request, text) }
-  await page.goto('/')
+  await page.goto('/#studio')
   await button(page, 'New script').click()
   await page.getByLabel('Practice text').fill(text)
   await button(page, 'Review split').click()
@@ -412,7 +412,7 @@ test('My volume boosts only recorded playback, without changing the take or asse
   const wav = await example(request)
   // Give the learner track enough headroom for a clean 2x gain.
   for (let i = 44; i < wav.length; i += 2) wav.writeInt16LE(Math.round(wav.readInt16LE(i) / 5), i)
-  await page.goto('/')
+  await page.goto('/#studio')
   await expect(page.locator('.graph')).toBeVisible()
   const volume = page.getByLabel('My volume')
   await expect(volume).toHaveCount(0)
@@ -458,7 +458,7 @@ test('Play together aligns speech starts, lets the longer clip finish and stops 
   take.writeUInt32LE(take.length - 44, 40)
 
   await observePlayback(page)
-  await page.goto('/')
+  await page.goto('/#studio')
   await expect(page.locator('.graph')).toBeVisible()
   const recording = page.getByRole('group', { name: 'Recording playback' })
   const together = button(recording, 'Together')
@@ -528,7 +528,7 @@ test('seek before listening, pause precisely, resume and replay the reference', 
   page,
 }) => {
   await observePlayback(page)
-  await page.goto('/')
+  await page.goto('/#studio')
   const slider = page.getByRole('slider', { name: 'Playback position' })
   await slider.fill('0.4')
   await slider.press('ArrowRight')
@@ -578,7 +578,7 @@ test('scrub a take while paused or playing and seek directly into the second voi
 }) => {
   await observePlayback(page)
   const wav = await example(request)
-  await page.goto('/')
+  await page.goto('/#studio')
   await expect(page.locator('.graph')).toBeVisible()
   await page
     .locator('input[type=file]')
@@ -653,7 +653,7 @@ test('word grade selects a practice word, compares both clips and tracks a retry
   const ref = await (
     await request.post('/api/reference', { data: { text: prompt, voice: 'af_bella', speed: 1 } })
   ).json()
-  await page.goto('/')
+  await page.goto('/#studio')
   await button(page, 'New script').click()
   await page.getByLabel('Practice text').fill(prompt)
   await button(page, 'Start practice').click()
@@ -739,7 +739,7 @@ test('word grade selects a practice word, compares both clips and tracks a retry
 })
 
 test('word feedback stays optional on UK voices', async ({ page, request }) => {
-  await page.goto('/')
+  await page.goto('/#studio')
   await page.getByLabel('AI voice').selectOption('bf_emma')
   await expect(page.locator('.graph')).toBeVisible()
   await page
@@ -764,7 +764,7 @@ test('academic scripts support section jumps, role labels and separate positions
   page.on('request', (request) => {
     if (request.url().endsWith('/api/reference')) spoken.push(request.postDataJSON().text)
   })
-  await page.goto('/')
+  await page.goto('/#studio')
   const sections = page.getByLabel('Jump to section')
   const sentence = page.locator('.sentence p')
   const lines = page.locator('.script li .line')
@@ -802,7 +802,7 @@ test('switching scripts preserves takes and edits to built-ins create separate c
   page,
   request,
 }) => {
-  await page.goto('/')
+  await page.goto('/#studio')
   await expect(page.locator('.graph')).toBeVisible()
   await page
     .locator('input[type=file]')
@@ -844,7 +844,7 @@ test('passage IPA compares the chosen occurrence across recorded sentences', asy
 }) => {
   const lines = ['Please say the word think again.', 'I think we should think about it.']
   await observePlayback(page)
-  await page.goto('/')
+  await page.goto('/#studio')
   await button(page, 'New script').click()
   await page.getByLabel('Script title').fill('IPA practice')
   await page.getByLabel('Practice text').fill(lines.join('\n'))
@@ -931,7 +931,7 @@ test('practice words jump to the matching occurrence in Passage IPA, even when a
     'I think we should take a short walk around the park before dinner, and then I think we can talk about it.'
   await page.setViewportSize({ width: 360, height: 640 })
   await observePlayback(page)
-  await page.goto('/')
+  await page.goto('/#studio')
   await button(page, 'New script').click()
   await page.getByLabel('Practice text').fill('A short conversation.\n' + line)
   await button(page, 'Start practice').click()
@@ -975,7 +975,7 @@ test('long Passage IPA lines keep the clicked word under the pointer during comp
   const long =
     'By the end of this presentation, you should be able to explain how an international research collaboration can improve the accuracy of our memory and help us remember new information for a long time.'
   await observePlayback(page)
-  await page.goto('/')
+  await page.goto('/#studio')
   await button(page, 'New script').click()
   await page.getByLabel('Practice text').fill(short + '\n' + long)
   await button(page, 'Start practice').click()
@@ -1046,7 +1046,7 @@ test('IPA shows a likely substitution, offers a drill and refreshes on retry', a
   request,
 }) => {
   const prompt = 'Please say the word think again.'
-  await page.goto('/')
+  await page.goto('/#studio')
   await button(page, 'New script').click()
   await page.getByLabel('Practice text').fill(prompt)
   await button(page, 'Start practice').click()
@@ -1098,7 +1098,7 @@ test('a high word grade and uncertain IPA stay distinct on a phone', async ({ pa
   await page.setViewportSize({ width: 320, height: 760 })
   const text = 'We practice pronunciation every day.'
   const raw = await request.post('/api/reference', { data: { text, voice: 'af_bella', speed: 1 } })
-  await page.goto('/')
+  await page.goto('/#studio')
   await button(page, 'New script').click()
   await page.getByLabel('Practice text').fill(text)
   await button(page, 'Start practice').click()
@@ -1191,7 +1191,7 @@ test('the report pairs sentence scores with specific omissions, pauses and retry
   request,
 }) => {
   const line = 'I think we should take the train tomorrow.'
-  await page.goto('/')
+  await page.goto('/#studio')
   await button(page, 'New script').click()
   await page.getByLabel('Practice text').fill(line)
   await button(page, 'Start practice').click()
@@ -1274,7 +1274,7 @@ test('the pronunciation profile counts distinct takes and saves only opt-in soun
   request,
 }) => {
   const text = 'Please say the word think again.'
-  await page.goto('/')
+  await page.goto('/#studio')
   await button(page, 'New script').click()
   await page.getByLabel('Practice text').fill(text)
   await button(page, 'Start practice').click()
@@ -1332,7 +1332,7 @@ test('rhythm separates word emphasis from microphone gain and handles insufficie
   page,
   request,
 }) => {
-  await page.goto('/')
+  await page.goto('/#studio')
   const text = 'Let’s take the scenic route home.'
   await button(page, 'New script').click()
   await page.getByLabel('Practice text').fill(text)
@@ -1396,7 +1396,7 @@ test('pitch overview previews the reference before listening and follows the sel
   page,
 }) => {
   await observePlayback(page)
-  await page.goto('/')
+  await page.goto('/#studio')
   const overview = page.getByRole('region', { name: 'Passage pitch overview' })
   const plot = overview.locator('.overviewPlot')
   const reference = plot.locator('path.reference')
@@ -1442,7 +1442,7 @@ test('pitch overview fits whole recordings in script order and opens the request
     'Is that the right answer?',
   ]
   await observePlayback(page)
-  await page.goto('/')
+  await page.goto('/#studio')
   await button(page, 'New script').click()
   await page.getByLabel('Practice text').fill(lines.join('\n'))
   await button(page, 'Start practice').click()
@@ -1514,7 +1514,7 @@ test('pitch words follow each voice independently and compare the right repeated
   const raw = await request.post('/api/reference', { data: { text, voice: 'af_bella', speed: 1 } })
   const reference = await raw.json()
   await observePlayback(page)
-  await page.goto('/')
+  await page.goto('/#studio')
   await button(page, 'New script').click()
   await page.getByLabel('Practice text').fill(text)
   await button(page, 'Start practice').click()
@@ -1596,7 +1596,7 @@ test('dense pitch labels remain readable on a phone and follow a seek within the
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 760 })
-  await page.goto('/')
+  await page.goto('/#studio')
   await button(page, 'New script').click()
   await page
     .getByLabel('Practice text')
@@ -1633,7 +1633,7 @@ test('local progress survives reload and reopening, and clearing a script isolat
   request,
   context,
 }) => {
-  await page.goto('/')
+  await page.goto('/#studio')
   await expect(page.locator('.library button')).toHaveCount(2)
   const lecture = 'University classroom'
   const paper = 'Paper presentation session'
@@ -1677,7 +1677,7 @@ test('local progress survives reload and reopening, and clearing a script isolat
   await expect(page.locator('.soundProfile summary')).toContainText('1 take')
   await page.close()
   const again = await context.newPage()
-  await again.goto('/')
+  await again.goto('/#studio')
   await expect(again.locator('.progress')).toContainText('0 of 92 practiced')
   await expect(again.locator('.soundProfile summary')).toContainText('1 take')
   await button(again, lecture).click()
@@ -1699,7 +1699,7 @@ test('local progress survives reload and reopening, and clearing a script isolat
 test('long scripts are editable, custom scripts and settings persist, and a reset keeps the text', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/#studio')
   await page.getByLabel('Show words').uncheck()
   await page.getByLabel('AI voice').selectOption('am_michael')
   await page.getByLabel('Speaking speed').selectOption('0.8')
@@ -1737,7 +1737,7 @@ test('long scripts are editable, custom scripts and settings persist, and a rese
 })
 
 test('blocked or invalid browser storage does not prevent practicing', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#studio')
   await page.evaluate(() => localStorage.setItem('speaking-coach.practice.v1', '{broken'))
   await page.reload()
   await expect(page.locator('.sentence span')).toHaveText('Sentence 1 of 80')
@@ -1758,7 +1758,7 @@ test('blocked or invalid browser storage does not prevent practicing', async ({ 
 test('older aggregate sound counts survive a single script reset and clear with the full session', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/#studio')
   await page.evaluate(() =>
     localStorage.setItem(
       'speaking-coach.sound-counts.v1',
@@ -1811,7 +1811,7 @@ test('the current report, pitch, reference and both scores survive a retry and r
   request,
 }) => {
   await observePlayback(page)
-  await page.goto('/')
+  await page.goto('/#studio')
   const text = 'Good morning, everyone.'
   const file = { name: 'example.wav', mimeType: 'audio/wav', buffer: await example(request, text) }
   await expect(page.locator('.graph')).toBeVisible()
@@ -1880,7 +1880,7 @@ test('a script rename keeps the archive, editing sentences and clearing the sess
   page,
   request,
 }) => {
-  await page.goto('/')
+  await page.goto('/#studio')
   const text = 'Good morning, everyone.'
   const file = { name: 'sample.wav', mimeType: 'audio/wav', buffer: await example(request, text) }
   async function record() {
@@ -1918,7 +1918,7 @@ test('a failed audio write keeps the previous report and recording together', as
   page,
   request,
 }) => {
-  await page.goto('/')
+  await page.goto('/#studio')
   const file = { name: 'sample.wav', mimeType: 'audio/wav', buffer: await example(request) }
   await expect(page.locator('.graph')).toBeVisible()
   const header = page.locator('.practiceReport header')
@@ -1946,7 +1946,7 @@ test('with IndexedDB blocked the tab can replay audio and the saved numeric resu
   page,
   request,
 }) => {
-  await page.goto('/')
+  await page.goto('/#studio')
   await expect(page.locator('.graph')).toBeVisible()
   const file = { name: 'sample.wav', mimeType: 'audio/wav', buffer: await example(request) }
   await page.evaluate(() => {
@@ -1962,6 +1962,18 @@ test('with IndexedDB blocked the tab can replay audio and the saved numeric resu
   await button(page, 'Next sentence').click()
   await button(page, 'Previous sentence').click()
   await expect(button(page, 'Replay my recording')).toBeEnabled()
+  // New summaries include a date for Home. Simulate an older undated Studio
+  // summary to retain coverage for migration of numeric-only attempts.
+  const date = await page.evaluate(() => {
+    const key = 'speaking-coach.practice.v1'
+    const state = JSON.parse(localStorage.getItem(key))
+    const attempt = state.sessions[0].history[0][1]
+    const date = attempt.recordedAt
+    delete attempt.recordedAt
+    localStorage.setItem(key, JSON.stringify(state))
+    return date
+  })
+  expect(date).toBeGreaterThan(0)
   await page.reload()
   await expect(page.locator('.advice')).toContainText('Last practice · Take 1')
   await expect(button(page, 'Replay my recording')).toHaveCount(0)
@@ -1978,7 +1990,7 @@ test('favorites work before recording and practice a filtered queue across scrip
   page,
 }) => {
   await observePlayback(page)
-  await page.goto('/')
+  await page.goto('/#studio')
   const favorite = button(page, 'Add to favorites')
   const myFavorites = page.locator('.favoritesNav')
   await myFavorites.click()
@@ -2013,6 +2025,8 @@ test('favorites work before recording and practice a filtered queue across scrip
   await expect(page.locator('.favoriteQueue li')).toHaveCount(2)
   await expect(page.locator('.favoriteQueue')).not.toContainText('Paper presentation session')
   await myFavorites.click()
+  await expect(page.getByLabel('Filter by source')).toHaveValue('lecture')
+  await page.getByLabel('Filter by source').selectOption('')
   await button(page, 'Practice all').click()
   await expect(page.locator('.favoriteSource')).toContainText('Favorite 1 of 3')
   await page.keyboard.press('ArrowRight')
@@ -2036,7 +2050,7 @@ test('favorites work before recording and practice a filtered queue across scrip
 test('a shuffled review has its own saved position, controls and order after reload', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/#studio')
   await button(page, 'Add to favorites').click()
   await button(page, 'Next sentence').click()
   await button(page, 'Add to favorites').click()
@@ -2065,7 +2079,7 @@ test('favorite history shares the original take, pitch, scores and retry across 
   test.setTimeout(45000)
   await observePlayback(page)
   const file = { name: 'practice.wav', mimeType: 'audio/wav', buffer: await example(request) }
-  await page.goto('/')
+  await page.goto('/#studio')
   await expect(button(page, 'Listen')).toBeEnabled()
   await page.locator('input[type=file]').setInputFiles(file)
   await expect(page.locator('.scorecard')).toBeVisible()
@@ -2120,7 +2134,7 @@ test('favorite history shares the original take, pitch, scores and retry across 
 })
 
 test('favorite bookmarks follow unchanged custom sentences across edits', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#studio')
   await button(page, 'New script').click()
   await page.getByLabel('Script title').fill('Reordered')
   await page.getByLabel('Practice text').fill('A simple phrase. The next phrase.')
@@ -2156,7 +2170,7 @@ test('word bookmarks preserve the selected occurrence, audio and grades across s
     buffer: Buffer.from(ref.audio, 'base64'),
   }
   await observePlayback(page)
-  await page.goto('/')
+  await page.goto('/#studio')
   await button(page, 'New script').click()
   await page.getByLabel('Script title').fill('Word practice')
   await page.getByLabel('Practice text').fill(line)
@@ -2247,7 +2261,7 @@ test('long press opens the word bookmark menu on a phone and a tap still selects
     hasTouch: true,
   })
   try {
-    await page.goto('/')
+    await page.goto('/#studio')
     await expect(button(page, 'Listen')).toBeEnabled()
     await page
       .locator('input[type=file]')
@@ -2299,7 +2313,7 @@ test('suggested words use low grades and recurring contrasts and ignore uncertai
     words[2].sounds[0].detected = 's'
     await route.fulfill({ response, json })
   })
-  await page.goto('/')
+  await page.goto('/#studio')
   await expect(button(page, 'Listen')).toBeEnabled()
   for (const n of [1, 2]) {
     await page.locator('input[type=file]').setInputFiles(file)
@@ -2337,7 +2351,7 @@ test('word favorites follow an unchanged sentence through edits and expire with 
   page,
   request,
 }) => {
-  await page.goto('/')
+  await page.goto('/#studio')
   await button(page, 'New script').click()
   await page.getByLabel('Practice text').fill('Good morning, everyone.')
   await button(page, 'Start practice').click()

@@ -1,3 +1,4 @@
+import { useViewSetting } from './useViewSetting'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
@@ -385,7 +386,7 @@ export function Favorites({
   ...props
 }: ListProps & { initialWords: boolean; resume: () => void }) {
   const { p, back, setPreview } = props
-  const [words, setWords] = useState(initialWords)
+  const [words, setWords] = useViewSetting<boolean>('favorites.words', initialWords)
   function start(items: Favorite[], cursor: number, shuffle = false) {
     // Keep only the practice positions. Do not retain stale reports after retries.
     const queue = items.map(({ scriptIndex, index, target }) => ({ scriptIndex, index, target }))
@@ -481,9 +482,9 @@ export function Favorites({
 
 function PhraseFavorites({ p, voices, preview, setPreview, back, start }: ListProps) {
   const { rows, loading } = useFavoriteRows(p.sessions)
-  const [search, setSearch] = useState('')
-  const [source, setSource] = useState('')
-  const [order, setOrder] = useState('recent')
+  const [search, setSearch] = useViewSetting<string>('favorites.phrases.search', '')
+  const [source, setSource] = useViewSetting<string>('favorites.phrases.source', '')
+  const [order, setOrder] = useViewSetting<string>('favorites.phrases.order', 'recent')
   const available = p.sessions.filter((s) => s.favorites.size)
   const selected = available.some((s) => s.id === source) ? source : ''
   const query = search.trim().toLowerCase()

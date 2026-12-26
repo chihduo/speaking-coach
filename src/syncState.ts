@@ -5,6 +5,7 @@ import {
   wordMap,
   savedWords,
   type SavedSession,
+  type DailySettings,
 } from './practiceStorage'
 import type { Settings } from './session'
 import {
@@ -79,6 +80,18 @@ function mergeBookmarks<K, V>(
   return merged
 }
 
+// A new last-opened time or review filter on one device can coincide with
+// a playback change on another. Merge each setting independently.
+function mergeLessonSettings(base?: DailySettings, local?: DailySettings, remote?: DailySettings) {
+  if (!base || !local || !remote) return same(local, base) ? remote : local
+  const result = { ...remote }
+  for (const key of Object.keys(local) as (keyof DailySettings)[]) {
+    if (local[key] !== base[key]) Object.assign(result, { [key]: local[key] })
+  }
+  result.opened = Math.max(local.opened, remote.opened)
+  return result
+}
+
 // Compare each side with the last revision this browser actually installed.
 // Changing a transcript invalidates all of its previous sentence numbers.
 export function merge(base: Library, local: Library, remote: Revision, choice?: Choice): Library {
@@ -144,7 +157,7 @@ export function merge(base: Library, local: Library, remote: Revision, choice?: 
       ...l,
       index: position.index,
       videoProgress: position.videoProgress,
-      daily: same(l.daily, b.daily) ? r.daily : l.daily,
+      daily: mergeLessonSettings(b.daily, l.daily, r.daily),
       history,
       favorites: favorites.size ? [...favorites].sort(([a], [b]) => a - b) : undefined,
       wordFavorites: words.size ? savedWords(words) : undefined,

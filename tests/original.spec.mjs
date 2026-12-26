@@ -4,7 +4,7 @@ import { samples, observePeaks } from './samples.mjs'
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 async function importFile(page, file) {
-  await page.goto('/')
+  await page.goto('/#studio')
   await button(page, 'Original audio').click()
   await page.getByLabel('Choose audio or video').setInputFiles(file)
 }
