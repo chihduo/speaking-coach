@@ -1,29 +1,36 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { ChevronDown, Play, Square } from 'lucide-react'
-import { differs, hasUnsureSound, type ScoredWord, type Sound } from './session'
+import {
+  differs,
+  hasUnsureSound,
+  normalizeWord,
+  splitWords,
+  type ScoredWord,
+  type Sound,
+} from './session'
+import { MarkedSentence, SaveWord, useWordMenu } from './WordMenu'
 import type { Practice } from './usePractice'
 import { PassageIPA, UnsureMark } from './PassageIPA'
-
-function normalize(text: string) {
-  return text.toLowerCase().replaceAll('’', "'")
-}
+import { SectionHeading } from './SectionHelp'
 
 const unsureLabel = 'The model is unsure about one or more sounds in this word.'
 
 export function PracticeSentence({ p }: { p: Practice }) {
+  const menu = useWordMenu(p)
   const line = p.lines[p.index]
   const words = p.take?.pronunciation?.words
-  if (!words || p.busy || p.error) return line
+  const plain = p.target ? <MarkedSentence line={line} target={p.target} /> : line
+  if (!words || p.busy || p.error) return plain
 
   // Keep punctuation and casing. For expanded numbers or unusual tokenization,
   // use the word menu only so a highlight never lands on a different word.
-  const pieces = line.split(/([\p{L}\p{M}\d]+(?:['’][\p{L}\p{M}\d]+)*)/gu)
+  const pieces = splitWords(line)
   if (
     pieces.length !== 2 * words.length + 1 ||
-    words.some((w, i) => w && normalize(w.text) !== normalize(pieces[2 * i + 1]))
+    words.some((w, i) => w && normalizeWord(w.text) !== normalizeWord(pieces[2 * i + 1]))
   )
-    return line
+    return plain
 
   function visitWord(index: number) {
     // Let the IPA list select and reveal this occurrence before positioning the page.
@@ -44,24 +51,38 @@ export function PracticeSentence({ p }: { p: Practice }) {
       {pieces.map((piece, i) => {
         const index = (i - 1) / 2
         const word = words[index]
-        if (i % 2 === 0 || !word) return <Fragment key={i}>{piece}</Fragment>
+        if (i % 2 === 0 || !word)
+          return (
+            <Fragment key={i}>
+              {index === p.target?.word && normalizeWord(piece) === normalizeWord(p.target.text) ? (
+                <mark>{piece}</mark>
+              ) : (
+                piece
+              )}
+            </Fragment>
+          )
         const unsure = hasUnsureSound(word)
+        const saved = p.isWordFavorite(index)
+        const hint = (saved ? 'Saved word. ' : '') + 'Right-click or hold for word actions.'
         return (
           <button
             key={i}
             className={'practiceWord' + (word.sounds?.some(differs) ? ' hasDifference' : '')}
             data-focus={p.take?.pronunciation?.focus === index || undefined}
             aria-label={'Practice ' + piece + ', word ' + (index + 1)}
-            aria-description={unsure ? unsureLabel : undefined}
-            title={unsure ? unsureLabel : undefined}
+            aria-description={(unsure ? unsureLabel + ' ' : '') + hint}
+            title={(unsure ? unsureLabel + ' ' : '') + hint}
             aria-pressed={index === p.wordIndex}
-            onClick={() => visitWord(index)}
+            data-saved={saved || undefined}
+            data-target={p.target?.word === index || undefined}
+            {...menu.controls(index, () => visitWord(index))}
           >
             {piece}
             {unsure && <UnsureMark />}
           </button>
         )
       })}
+      {menu.popup}
     </>
   )
 }
@@ -72,7 +93,7 @@ const messages = {
   unavailable: 'Word feedback is unavailable. You can still compare pitch and timing.',
 }
 
-function SoundComparison({ word }: { word: ScoredWord }) {
+export function SoundComparison({ word }: { word: ScoredWord }) {
   const { sounds, stress } = word
   const [selected, setSelected] = useState(word.practice ?? 0)
   const study = useRef<HTMLDivElement>(null)
@@ -171,7 +192,8 @@ function SoundComparison({ word }: { word: ScoredWord }) {
             ))}
           </span>
           <span>
-            <b>Word stress</b> · Syllable {stress.syllable} of {stress.total}
+            <SectionHeading as="b" title="Word stress" /> · Syllable {stress.syllable} of{' '}
+            {stress.total}
             {stress.ipa && ' /' + stress.ipa + '/'}
             {stress.match === true
               ? ' · Your emphasis sounds close.'
@@ -196,7 +218,7 @@ export function WordFeedback({ p }: { p: Practice }) {
   return (
     <section className="pronunciation" aria-label="Pronunciation">
       <div className="wordTools">
-        <strong>Pronunciation</strong>
+        <SectionHeading as="strong" title="Pronunciation" />
         {review?.status === 'ready' && (
           <>
             <label className="picker wordPicker">
@@ -230,16 +252,19 @@ export function WordFeedback({ p }: { p: Practice }) {
                 {word.grade.toFixed(1)}/10
               </span>
             )}
-            {p.canCompareWord && (
-              <button
-                className="compareWord"
-                onClick={() => player.play('word')}
-                title="Hear the reference word, then your take"
-              >
-                <Icon size={13} fill="currentColor" />
-                {playing ? 'Stop comparison' : 'Compare word'}
-              </button>
-            )}
+            <div className="wordActions">
+              {word && <SaveWord p={p} />}
+              {p.canCompareWord && (
+                <button
+                  className="compareWord"
+                  onClick={() => player.play('word')}
+                  title="Hear the reference word, then your take"
+                >
+                  <Icon size={13} fill="currentColor" />
+                  {playing ? 'Stop comparison' : 'Compare word'}
+                </button>
+              )}
+            </div>
           </>
         )}
       </div>

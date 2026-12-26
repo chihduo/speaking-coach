@@ -54,3 +54,29 @@ export async function samples(request) {
   )
   return { takes, wav, movie }
 }
+
+export async function observePeaks(page) {
+  // Monitor the signal Chrome actually sends to the speakers, including mixing.
+  await page.addInitScript(() => {
+    window.peaks = []
+    const connect = AudioNode.prototype.connect
+    AudioNode.prototype.connect = function (target, ...rest) {
+      if (this.context instanceof AudioContext && target === this.context.destination) {
+        const meter = this.context.createAnalyser()
+        meter.fftSize = 16384
+        connect.call(this, meter)
+        const data = new Float32Array(meter.fftSize)
+        const i = window.peaks.push(0) - 1
+        const sample = () => {
+          meter.getFloatTimeDomainData(data)
+          let peak = window.peaks[i]
+          for (const value of data) peak = Math.max(peak, Math.abs(value))
+          window.peaks[i] = peak
+          if (i === window.peaks.length - 1) requestAnimationFrame(sample)
+        }
+        sample()
+      }
+      return connect.call(this, target, ...rest)
+    }
+  })
+}

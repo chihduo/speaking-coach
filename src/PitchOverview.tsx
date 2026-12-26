@@ -1,20 +1,24 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { visitPanel } from './Report'
+import { SectionHeading } from './SectionHelp'
 import { pitchPaths } from './pitchPaths'
+import type { Profile } from './session'
 import type { Phrase } from './takeArchive'
 import type { Practice } from './usePractice'
 import './PitchOverview.css'
 
+type PitchLine = Pick<Phrase, 'sentence' | 'text' | 'reference'> & { profile?: Profile }
+
 // Each recording has its own speech boundaries. Keep the detailed chart's
 // relative time, shared pitch scale and breaks between voiced sounds.
-const Contours = memo(function Contours({ phrase }: { phrase: Phrase }) {
+export const Contours = memo(function Contours({ phrase }: { phrase: PitchLine }) {
   const { ref, own } = pitchPaths(phrase.reference.profile, phrase.profile)
   return (
     <svg viewBox="0 0 1000 120" preserveAspectRatio="none" aria-hidden="true">
       <path d="M0 12H1000 M0 108H1000" className="pitchGuide" />
       <path d="M0 60H1000" className="pitchGuide middle" />
       <path className="curve reference" d={ref.map((p) => p.d).join(' ')} stroke="#079587" />
-      <path className="curve take" d={own?.map((p) => p.d).join(' ')} stroke="#ee8055" />
+      {own && <path className="curve take" d={own.map((p) => p.d).join(' ')} stroke="#ee8055" />}
     </svg>
   )
 })
@@ -26,13 +30,19 @@ function fraction(button: HTMLButtonElement, x: number) {
 
 export function PitchOverview({ p }: { p: Practice }) {
   const list = useRef<HTMLDivElement>(null)
-  const [target, setTarget] = useState<{ phrase: Phrase; at: number }>()
+  const [target, setTarget] = useState<{ phrase: PitchLine; at: number }>()
   const [expanded, setExpanded] = useState(false)
   const [clipped, setClipped] = useState(false)
-  const recorded = useMemo(
-    () => Array.from(p.takes.values()).sort((a, b) => a.sentence - b.sentence),
-    [p.takes],
-  )
+  // Preview only the selected reference. A saved take already includes its
+  // exact reference, and the preview never counts as practice.
+  const preview = useMemo(() => {
+    if (!p.phrase && p.clip) return { sentence: p.index, text: p.lines[p.index], reference: p.clip }
+  }, [p.phrase, p.clip, p.index, p.lines])
+  const plots = useMemo(() => {
+    const lines: PitchLine[] = Array.from(p.takes.values())
+    if (preview) lines.push(preview)
+    return lines.sort((a, b) => a.sentence - b.sentence)
+  }, [p.takes, preview])
 
   useLayoutEffect(() => {
     const box = list.current!
@@ -49,27 +59,26 @@ export function PitchOverview({ p }: { p: Practice }) {
     const observer = new ResizeObserver(reveal)
     observer.observe(box)
     return () => observer.disconnect()
-  }, [p.index, recorded, expanded])
+  }, [p.index, plots, expanded])
 
-  // Opening another sentence first restores its exact reference and take from
-  // the archive. Wait for that pair before positioning the detailed chart.
+  // A preview is ready immediately. Other lines may need their archived audio.
   useLayoutEffect(() => {
     if (!target) return
-    if (target.phrase === p.phrase) {
-      if (!p.take && p.loading) return
-      if (p.take) p.player.cueReference(target.at)
+    if (target.phrase === (p.phrase ?? preview)) {
+      if (!p.clip && p.loading) return
+      if (p.clip) p.player.cueReference(target.at)
       visitPanel('pitch-comparison')
     }
     setTarget(undefined)
-  }, [target, p])
+  }, [target, p, preview])
 
   return (
     <section className="pitchOverview" aria-label="Passage pitch overview">
       <header className="row">
-        <strong>Pitch overview</strong>
+        <SectionHeading as="strong" title="Pitch overview" />
         <div className="legend">
           <span>Reference</span>
-          <span className="mine">You</span>
+          {p.takes.size > 0 && <span className="mine">You</span>}
         </div>
       </header>
       <div
@@ -78,7 +87,7 @@ export function PitchOverview({ p }: { p: Practice }) {
         data-expanded={expanded || undefined}
         ref={list}
       >
-        {recorded.map((phrase) => {
+        {plots.map((phrase) => {
           const { sentence, text } = phrase
           const current = sentence === p.index
           return (
@@ -124,7 +133,7 @@ export function PitchOverview({ p }: { p: Practice }) {
             aria-expanded={expanded}
             onClick={() => setExpanded(!expanded)}
           >
-            {expanded ? 'Show fewer lines' : 'Show all ' + recorded.length + ' lines'}
+            {expanded ? 'Show fewer lines' : 'Show all ' + plots.length + ' lines'}
           </button>
         )}
       </div>

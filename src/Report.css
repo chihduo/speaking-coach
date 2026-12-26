@@ -86,8 +86,8 @@
   gap: 8px;
 }
 .practiceReport h2 svg,
-.reportLabel svg,
-.reportGroup summary svg:first-child {
+.reportLabel > svg,
+.reportGroup summary > svg:first-child {
   color: var(--teal);
 }
 .practiceReport header small,
@@ -245,7 +245,7 @@
 .reportGroup summary:hover {
   color: var(--teal);
 }
-.reportGroup[open] summary svg:last-child {
+.reportGroup[open] summary > svg:last-child {
   transform: rotate(180deg);
 }
 .rhythmKey {
@@ -484,7 +484,7 @@
   .reportGroup summary small {
     display: none;
   }
-  .reportGroup summary svg:last-child {
+  .reportGroup summary > svg:last-child {
     margin-left: auto;
   }
   .scorecard dl {

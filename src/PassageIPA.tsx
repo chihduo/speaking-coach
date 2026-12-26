@@ -1,8 +1,10 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { Volume2 } from 'lucide-react'
+import { SectionHeading } from './SectionHelp'
 import { differs, hasUnsureSound, type Sound } from './session'
 import type { Phrase } from './takeArchive'
 import type { Practice } from './usePractice'
+import { isWordPlayback } from './usePlayback'
 
 export function UnsureMark() {
   return (
@@ -180,7 +182,7 @@ export function PassageIPA({ p }: { p: Practice }) {
   }, [lines])
 
   if (!lines.length) return null
-  const playing = player.playing && player.mode === 'word'
+  const playing = player.playing && isWordPlayback(player.mode)
   const part =
     playing &&
     (player.positions.reference != null
@@ -191,7 +193,7 @@ export function PassageIPA({ p }: { p: Practice }) {
   return (
     <section className="passageIPA" aria-label="Passage IPA">
       <div className="passageHeading">
-        <strong>Passage IPA</strong>
+        <SectionHeading as="strong" title="Passage IPA" />
         <span>
           <Volume2 size={15} /> Select a word to hear the reference, then your take.
         </span>

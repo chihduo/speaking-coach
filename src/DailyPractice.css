@@ -1,0 +1,634 @@
+nav .dailyNav[aria-pressed='true'] {
+  color: var(--teal);
+  font-weight: 700;
+}
+nav .dailyNav {
+  white-space: nowrap;
+}
+.daily.wrap {
+  max-width: 970px;
+  padding-bottom: 52px;
+}
+.dailyFeature {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  border-radius: 20px;
+  border: 1px solid #c9e6dc;
+  padding: 29px 32px;
+  background:
+    radial-gradient(ellipse at 95% 135%, #b9e5d9 0 25%, transparent 25.4%),
+    radial-gradient(ellipse at 88% 110%, #cceee3 0 33%, transparent 33.4%),
+    linear-gradient(108deg, #edf9f5, #d5eee9);
+}
+.dailyKicker,
+.dailyIntro a,
+.dailyName div,
+.dailyName span,
+.dailyIntro > div,
+.dailyFilters,
+.dailyTabs,
+.dailyFilters label,
+.lessonFind,
+.lessonTools,
+.dailyFooter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dailyKicker,
+.dailyIntro a,
+.dailyName strong,
+.dailyIndex {
+  font-size: 14px;
+  font-weight: 680;
+  color: #0c6c62;
+}
+.dailyFeature h2 {
+  font-size: clamp(20px, 2.45vw, 25px);
+  margin: 11px 0 7px;
+  display: block;
+  max-width: 580px;
+}
+.dailyFeature p {
+  font-size: 14px;
+  color: #425e58;
+}
+.dailyFeature progress {
+  background: #fff;
+  max-width: 390px;
+}
+.dailyFeature progress::-webkit-progress-bar {
+  background: #fff;
+}
+.dailyFeature button {
+  flex-shrink: 0;
+}
+.dailyIntro {
+  margin: 28px 0 14px;
+}
+.dailyIntro a {
+  text-decoration: none;
+  font-size: 17px;
+  gap: 6px;
+}
+.dailyIntro a:hover {
+  text-decoration: underline;
+}
+.dailyIntro > div {
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.dailyIntro span,
+.dailyHint,
+.dailyFooter,
+.dailyName div,
+.dailyEmpty {
+  font-size: 13px;
+  color: #586c68;
+}
+.dailyFilters {
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.dailyTabs {
+  padding: 4px;
+  gap: 2px;
+  background: #e8efed;
+  border-radius: 12px;
+}
+.dailyTabs button,
+.lessonTools button {
+  border-radius: 9px;
+  padding: 9px 14px;
+  font-size: 13px;
+  color: #445b55;
+}
+.dailyTabs button[aria-pressed='true'] {
+  background: #fff;
+  color: #086f65;
+  box-shadow: 0 1px 4px #0d3b3019;
+}
+.dailyFilters label,
+.lessonFind {
+  height: 42px;
+  font-size: 14px;
+  padding: 0 13px;
+  background: #fff;
+  color: #5d736f;
+  border: 1px solid #d1deda;
+  border-radius: 11px;
+  min-width: 0;
+}
+.dailyFilters input,
+.lessonFind input {
+  font: inherit;
+  color: var(--ink);
+  min-width: 0;
+  flex: 1;
+  background: none;
+  border: 0;
+  outline: 0;
+}
+.dailyFilters label:focus-within,
+.lessonFind:focus-within {
+  outline: 2px solid #23a99a;
+}
+.dailyHint {
+  margin: 14px 0;
+}
+.dailyRow {
+  display: grid;
+  align-items: center;
+  gap: 19px;
+  grid-template-columns: 24px 142px minmax(0, 1fr) 100px;
+  padding: 17px 23px;
+}
+.dailyRow + .dailyRow,
+.dailyFooter,
+.lessonTranscript .row + .row,
+.lessonTools {
+  border-top: 1px solid var(--edge);
+}
+.dailyIndex {
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.dailyCover {
+  position: relative;
+  display: grid;
+  place-items: center;
+  background: #e5f3ef;
+  color: #278278;
+  aspect-ratio: 16/9;
+  overflow: hidden;
+  border-radius: 10px;
+}
+.dailyCover img {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  object-fit: cover;
+}
+.dailyCover span {
+  position: absolute;
+  bottom: 5px;
+  right: 5px;
+  font-size: 11px;
+  line-height: 1.7;
+  letter-spacing: 0.02em;
+  font-weight: 600;
+  background: #081717cc;
+  color: #fff;
+  border-radius: 5px;
+  padding: 0 5px;
+}
+.dailyName h3 {
+  font-size: 16px;
+  line-height: 1.4;
+  font-weight: 660;
+  letter-spacing: -0.018em;
+  margin: 0 0 6px;
+  overflow-wrap: anywhere;
+}
+.dailyName div {
+  flex-wrap: wrap;
+  gap: 5px 15px;
+}
+.dailyName span {
+  gap: 4px;
+}
+.dailyWeak {
+  color: #a45310;
+}
+.dailyName progress {
+  max-width: 320px;
+  height: 5px;
+}
+.dailyRow .outline {
+  color: var(--teal);
+  height: 39px;
+  padding-inline: 10px;
+  font-size: 14px;
+}
+.dailyEmpty {
+  padding: 28px;
+  text-align: center;
+}
+.dailyLoading,
+.lessonModal {
+  padding: 25px;
+}
+.dailyLoading p,
+.lessonModal p {
+  margin: 15px 0;
+  font-size: 14px;
+}
+.dailyLoading span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.dailyLoading button {
+  margin-top: 22px;
+}
+.dailyHeading h1 {
+  font-size: clamp(18px, 2.1vw, 25px);
+  overflow-wrap: anywhere;
+  margin-top: 4px;
+}
+.dailyLesson .title {
+  padding: 17px 0 20px;
+}
+.dailyLesson .sourceName {
+  font-size: 13px;
+  gap: 5px;
+}
+.lessonTools {
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 12px;
+}
+.lessonTools button {
+  min-height: 37px;
+  gap: 5px;
+  padding: 7px 11px;
+  color: #106b63;
+}
+.lessonTools button[aria-pressed='true'],
+.lessonTools button:enabled:hover {
+  background: var(--soft);
+}
+.dailySidebar {
+  align-self: start;
+  position: sticky;
+  top: 14px;
+  max-height: calc(100dvh - 30px);
+}
+.dailySidebar header {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.dailySidebar header .link {
+  font-size: 13px;
+  gap: 4px;
+}
+.dailySidebar .dailyTabs {
+  margin: 0 6px;
+}
+.dailySidebar .dailyTabs button {
+  flex: auto;
+  padding: 9px 3px;
+}
+.dailySidebar .progress {
+  margin: 16px 8px;
+}
+.dailySidebar .lessonFind {
+  margin: 12px 6px 5px;
+  min-height: 39px;
+}
+.dailySidebar ol {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 130px;
+  max-height: 58vh;
+}
+.dailySidebar h3 {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.dailySidebar li button {
+  min-height: 60px;
+  padding: 10px 8px;
+  gap: 9px;
+  font-size: 14px;
+}
+.dailySidebar li .line {
+  -webkit-line-clamp: 4;
+}
+.dailySidebar li strong {
+  color: #137c70;
+  font-size: 13px;
+}
+.dailySidebar li .dailyWeak {
+  color: #aa560f;
+}
+.dailyFooter {
+  justify-content: space-between;
+  padding: 10px 5px 0;
+  margin-top: 13px;
+  font-size: 12px;
+}
+.dailyFooter button {
+  flex: none;
+  font-size: 12px;
+  gap: 4px;
+}
+.lessonModal {
+  width: min(620px, 94vw);
+  max-height: 93dvh;
+  overscroll-behavior: contain;
+}
+.lessonModal header {
+  margin-bottom: 14px;
+}
+.lessonModal label {
+  font-size: 14px;
+  font-weight: 550;
+}
+.lessonModal label:not(.lessonFind) {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin-top: 12px;
+}
+.lessonModal select,
+.lessonTimes input {
+  border: 1px solid #cadbd7;
+  border-radius: 9px;
+  background: #fbfcfc;
+  color: inherit;
+  font: inherit;
+  padding: 10px;
+  width: 100%;
+}
+.lessonTimes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+}
+.lessonModal textarea {
+  margin: 0;
+  font: inherit;
+}
+.lessonModal footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 18px;
+}
+.lessonTranscript {
+  max-height: 45vh;
+  overflow: auto;
+  margin-top: 10px;
+}
+.lessonTranscript .row {
+  padding: 10px 0;
+  font-size: 14px;
+}
+.lessonTranscript span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.transcriptPreview {
+  color: var(--teal);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  min-height: 38px;
+  gap: 3px;
+}
+.lessonPreview video {
+  background: #132624;
+  display: block;
+  width: 100%;
+  height: min(35dvh, 300px);
+  object-fit: contain;
+  border-radius: 10px;
+}
+.lessonModal:has(.lessonTranscript) video {
+  height: min(19dvh, 155px);
+}
+.lessonPreview .row {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  margin: 10px 0;
+}
+.lessonPreview .solid {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+}
+.lessonPreview input {
+  min-width: 0;
+  flex: 1;
+  accent-color: var(--teal);
+}
+.dailyJump {
+  display: none;
+}
+@media (max-width: 1000px) {
+  .top nav {
+    gap: 12px;
+  }
+}
+@media (max-width: 850px) {
+  .dailyJump {
+    display: inline-flex;
+    margin-left: 14px;
+  }
+  .dailyHeading h1 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .dailySidebar {
+    margin-top: 0;
+    position: static;
+    max-height: none;
+  }
+  .dailyLesson .workspace {
+    gap: 18px;
+  }
+  .dailySidebar ol {
+    max-height: 46vh;
+  }
+  .dailyFeature {
+    padding: 24px;
+  }
+  .dailyRow {
+    grid-template-columns: 20px 110px minmax(0, 1fr) 86px;
+    gap: 13px;
+    padding: 15px;
+  }
+  .dailyName h3 {
+    font-size: 15px;
+  }
+}
+@media (max-width: 780px) {
+  .top nav .dailyNav {
+    width: 35px;
+  }
+  .top .dailyNav span {
+    display: none;
+  }
+  .dailyFilters label {
+    flex: auto;
+  }
+  .dailyTabs {
+    flex: auto;
+  }
+  .dailyTabs button {
+    flex: 1 0 auto;
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 700px) {
+  .top nav {
+    gap: 6px;
+  }
+  .top .brand {
+    font-size: 17px;
+  }
+}
+@media (max-width: 625px) {
+  .daily .returnStudio,
+  .dailyLesson .returnStudio {
+    font-size: 12px;
+    height: 38px;
+    padding: 0 10px;
+  }
+  .dailyIntro > div {
+    gap: 4px;
+    display: grid;
+  }
+  .dailyIntro a {
+    font-size: 15px;
+  }
+  .dailyIntro .link {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .dailyFeature {
+    flex-direction: column;
+    align-items: start;
+    gap: 16px;
+    padding: 20px;
+    background: linear-gradient(118deg, #edf9f5, #d5eee9);
+  }
+  .dailyFeature button {
+    height: 40px;
+    font-size: 14px;
+  }
+  .dailyFeature h2 {
+    font-size: 19px;
+  }
+  .dailyFeature p,
+  .dailyKicker,
+  .dailyHint {
+    font-size: 12px;
+  }
+  .dailyTabs button {
+    font-size: 12px;
+    padding: 9px 4px;
+  }
+  .dailyFilters label {
+    flex-basis: 100%;
+  }
+  .dailyRow {
+    grid-template-columns: 94px minmax(0, 1fr);
+    gap: 8px 13px;
+    padding: 16px;
+    align-items: start;
+  }
+  .dailyRow .dailyIndex {
+    display: none;
+  }
+  .dailyRow .outline {
+    grid-area: 2/1;
+    align-self: start;
+    font-size: 12px;
+    height: 33px;
+  }
+  .dailyName {
+    grid-area: 1/2/3/3;
+    align-self: center;
+  }
+  .dailyName h3 {
+    font-size: 14px;
+  }
+  .dailyName div {
+    font-size: 12px;
+  }
+  .dailyRow .dailyCover {
+    align-self: end;
+  }
+  .lessonModal,
+  .dailyLoading {
+    padding: 18px;
+  }
+  .lessonTimes button {
+    padding: 0 9px;
+    font-size: 13px;
+  }
+}
+@container (max-width:550px) {
+  .lessonTools {
+    gap: 1px;
+    padding: 5px;
+  }
+  .lessonTools button {
+    padding: 6px;
+    font-size: 12px;
+  }
+  .lessonTools button span {
+    display: none;
+  }
+}
+@media (max-width: 435px) {
+  .top nav {
+    gap: 3px;
+  }
+  .top .wrap {
+    gap: 5px;
+  }
+  .top .brand {
+    font-size: 16px;
+    gap: 6px;
+  }
+  .top .brand img {
+    width: 27px;
+    height: 27px;
+  }
+  .top nav .dailyNav,
+  .top nav button:not(.syncButton, .favoritesNav, .shortcuts) {
+    width: 29px;
+  }
+  .top .favoritesNav {
+    gap: 3px;
+  }
+  .top .syncButton {
+    font-size: 11px;
+  }
+}
+@media (max-width: 370px) {
+  .top .brand {
+    font-size: 15px;
+    white-space: nowrap;
+  }
+  .top .brand img {
+    display: none;
+  }
+  .daily .returnStudio svg {
+    display: none;
+  }
+  .dailyTabs button {
+    font-size: 11px;
+  }
+  .dailyRow {
+    grid-template-columns: 78px minmax(0, 1fr);
+    padding: 13px;
+    gap: 8px;
+  }
+  .daily .title h1 {
+    font-size: 18px;
+  }
+}
+@media (max-height: 560px) {
+  .dailySidebar {
+    position: static;
+    max-height: none;
+  }
+}

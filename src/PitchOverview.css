@@ -148,3 +148,15 @@
     height: 55px;
   }
 }
+@container (max-width: 330px) {
+  .pitchOverview .legend {
+    gap: 7px;
+  }
+  .pitchOverview .legend span {
+    font-size: 11px;
+    gap: 3px;
+  }
+  .pitchOverview .legend span::before {
+    width: 10px;
+  }
+}

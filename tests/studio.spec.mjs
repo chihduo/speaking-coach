@@ -1,6 +1,7 @@
 import { test, expect, chromium } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
+import { observePeaks } from './samples.mjs'
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 async function example(request, text = 'Good morning, everyone.') {
@@ -131,13 +132,17 @@ for (const portable of [false, true]) {
         await button(page, 'Stop').click()
         await expect(page.locator('.advice.hasCue')).toBeVisible()
         await expect(button(page, 'Retry')).toBeEnabled()
-        await expect(page.locator('.transport button')).toHaveText(['Listen', 'Retry', 'Replay'])
+        await expect(button(page, 'Listen')).toBeEnabled()
+        await expect(replay).toHaveText('')
+        await expect(replay.locator('svg.lucide-rotate-ccw')).toBeVisible()
         await replay.click()
         await expect(page.getByLabel('Playback source')).toHaveValue('take')
-        await button(page, 'Stop replay').click()
+        await button(page, 'Pause recording').click()
+        await expect(button(page, 'Resume recording')).toBeEnabled()
         await button(page, 'Retry').click()
         await expect(button(page, 'Stop')).toBeVisible()
         await expect(replay).toHaveCount(0)
+        await expect(page.getByLabel('Recording position')).toHaveCount(0)
         await button(page, 'Discard').click()
         await expect(replay).toBeEnabled()
         await expect(button(page, 'My take')).toBeEnabled()
@@ -169,6 +174,66 @@ test('phone layout, help and a long sentence', async ({ page }) => {
   await button(page, 'Start practice').click()
   await expect(page.locator('.graph')).toBeVisible()
   expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBeTruthy()
+})
+
+test('section help explains the selected panel and keeps the current practice in place', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/')
+  await expect(button(page, 'Listen')).toBeEnabled()
+  const pitch = button(page, 'Help for Pitch comparison')
+  await button(page, 'Listen').click()
+  await pitch.click()
+  const chartHelp = page.getByRole('dialog', { name: 'Pitch comparison', exact: true })
+  await expect(chartHelp).toContainText('Show words')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Escape')
+  await expect(pitch).toBeFocused()
+  await expect(button(page, 'Resume')).toBeEnabled()
+  await expect(page.getByText('Sentence 1 of 80')).toBeVisible()
+
+  const file = { name: 'take.wav', mimeType: 'audio/wav', buffer: await example(request) }
+  for (const i of [1, 2]) {
+    await page.locator('input[type=file]').setInputFiles(file)
+    await expect(page.locator('.practiceReport header')).toContainText('Take ' + i)
+  }
+  await page.getByLabel('Word to practice').selectOption('1')
+  await page.setViewportSize({ width: 320, height: 740 })
+  const topics = {
+    'Shadowing studio': 'repeating',
+    'Practice scripts': 'check mark',
+    'Pitch overview': 'small chart',
+    Pronunciation: 'whole word',
+    'Passage IPA': 'International Phonetic Alphabet',
+    'Word stress': 'syllable',
+    'Practice report': 'take number',
+    'Sentence assessment': 'Completeness',
+    'For your next take': 'suggestion',
+    'Rhythm & stress': 'milliseconds',
+    'Score history': 'newest attempt',
+    'Pronunciation profile': 'two takes',
+    'Timing and pitch details': 'semitones',
+  }
+  for (const [title, text] of Object.entries(topics)) {
+    const opener = button(page, 'Help for ' + title)
+    await opener.click()
+    const dialog = page.getByRole('dialog', { name: title, exact: true })
+    await expect(dialog).toContainText(text)
+    await expect(dialog.locator('.helpTip')).toBeVisible()
+    expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    await button(dialog, 'Close').click()
+    await expect(opener).toBeFocused()
+  }
+  await expect(page.locator('details[open]')).toHaveCount(0)
+  await page.locator('.rhythmPanel summary').click()
+  await button(page, 'Help for Rhythm & stress').press('Enter')
+  await expect(page.getByRole('dialog', { name: 'Rhythm & stress' })).toBeVisible()
+  await page.mouse.click(4, 4)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('.rhythmPanel[open]')).toBeVisible()
+  await expect(page.getByLabel('Word to practice')).toHaveValue('1')
+  expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
 })
 
 async function observePlayback(page) {
@@ -234,13 +299,16 @@ test('My take and Play both skip outer silence and keep a pause mid-sentence', a
   expect(own.offset).toBe(solo.offset)
   expect(own.duration).toBe(solo.duration)
 
-  // Replay beside Retry always starts the full, trimmed take, even after a comparison or pause.
+  // Replay always starts the full, trimmed take, even after a comparison or pause.
   const replay = button(page, 'Replay my recording')
   await replay.click()
   await expect(page.getByLabel('Playback source')).toHaveValue('take')
   await expect.poll(() => page.evaluate(() => window.starts.length)).toBe(4)
-  await button(page, 'Pause').click()
-  await page.getByRole('slider').fill('0.4')
+  await button(page, 'Pause recording').click()
+  const position = page.getByLabel('Recording position')
+  expect(Number(await position.getAttribute('max'))).toBeCloseTo(solo.duration, 4)
+  await position.fill('0.4')
+  await expect(page.getByLabel('Playback position')).toHaveValue('0.4')
   await replay.click()
   await expect.poll(() => page.evaluate(() => window.starts.length)).toBe(5)
   for (const event of await page.evaluate(() => window.starts.slice(3))) {
@@ -249,33 +317,93 @@ test('My take and Play both skip outer silence and keep a pause mid-sentence', a
   }
 })
 
+test('recording controls seek, pause, resume and replay just the current take', async ({
+  page,
+  request,
+}) => {
+  await observePlayback(page)
+  const text =
+    'I like to practice speaking English every morning before I leave the house, and again in the evening when I get home from work.'
+  const file = { name: 'phrase.wav', mimeType: 'audio/wav', buffer: await example(request, text) }
+  await page.goto('/')
+  await button(page, 'New script').click()
+  await page.getByLabel('Practice text').fill(text)
+  await button(page, 'Review split').click()
+  await button(page, 'Start practice').click()
+  await expect(button(page, 'Record')).toBeEnabled()
+  const controls = page.getByRole('group', { name: 'Recording playback' })
+  const slider = controls.getByRole('slider', { name: 'Recording position' })
+  const time = async () => Number(await slider.inputValue())
+  await expect(controls).toHaveCount(0)
+  const input = page.locator('input[type=file]')
+  await input.setInputFiles(file)
+  async function checkRetryPosition(state) {
+    const toggle = button(controls, state + ' recording')
+    await expect(toggle).toBeEnabled()
+    await expect(controls.locator('.sentenceTransport .solid + .record')).toHaveAccessibleName(
+      'Retry',
+    )
+    const playBox = await toggle.boundingBox()
+    const retryBox = await button(controls, 'Retry').boundingBox()
+    expect(retryBox.y).toBe(playBox.y)
+    expect(retryBox.x).toBeGreaterThan(playBox.x + playBox.width)
+  }
+  await checkRetryPosition('Play')
+  await expect(button(controls, 'Recording back 5 seconds')).toBeDisabled()
+  await slider.fill('0.4')
+  await slider.press('ArrowRight')
+  await button(controls, 'Recording forward 5 seconds').click()
+  expect(await time()).toBeCloseTo(5.45, 3)
+  await button(controls, 'Recording back 5 seconds').click()
+  expect(await time()).toBeCloseTo(0.45, 3)
+  await expect(page.getByLabel('Playback source')).toHaveValue('take')
+  expect(await page.evaluate(() => window.starts)).toHaveLength(0)
+
+  await button(controls, 'Resume recording').click()
+  await expect.poll(time).toBeGreaterThan(0.6)
+  await checkRetryPosition('Pause')
+  await button(controls, 'Pause recording').click()
+  await checkRetryPosition('Resume')
+  const paused = await time()
+  await expect(page.locator('.cursor.take')).toBeVisible()
+  await page.keyboard.press('Space')
+  await expect.poll(time).toBeGreaterThan(paused + 0.1)
+  const box = await slider.boundingBox()
+  const move = (fraction) =>
+    page.mouse.move(box.x + 8 + (box.width - 16) * fraction, box.y + box.height / 2, { steps: 4 })
+  await move(0.1)
+  await page.mouse.down()
+  await move(0.6)
+  const destination = await time()
+  const length = Number(await slider.getAttribute('max'))
+  expect(destination / length).toBeCloseTo(0.6, 2)
+  expect(await page.evaluate(() => window.starts)).toHaveLength(2)
+  await page.mouse.up()
+  await expect(button(controls, 'Pause recording')).toBeEnabled()
+  await button(controls, 'Replay my recording').click()
+  await expect.poll(() => page.evaluate(() => window.starts.length)).toBe(4)
+  const [first, resumed, moved, replay] = await page.evaluate(() => window.starts)
+  expect(first.offset).toBeCloseTo(replay.offset + 0.45, 4)
+  expect(resumed.offset).toBeCloseTo(replay.offset + paused, 4)
+  expect(moved.offset).toBeCloseTo(replay.offset + destination, 4)
+  expect(replay.duration).toBeCloseTo(length, 4)
+  await slider.press('End')
+  await expect(button(controls, 'Recording forward 5 seconds')).toBeDisabled()
+  await button(controls, 'Play recording').click()
+  await expect.poll(() => page.evaluate(() => window.starts.length)).toBe(5)
+  expect(await page.evaluate(() => window.starts.at(-1).offset)).toBe(replay.offset)
+  await button(controls, 'Pause recording').click()
+  await slider.fill('2.2')
+  await input.setInputFiles(file)
+  await expect(page.locator('.practiceReport header')).toContainText('Take 2')
+  await expect(slider).toHaveValue('0')
+})
+
 test('My volume boosts only recorded playback, without changing the take or assessment', async ({
   page,
   request,
 }) => {
-  // Monitor the signal Chrome actually sends to the speakers, including mixing.
-  await page.addInitScript(() => {
-    window.peaks = []
-    const connect = AudioNode.prototype.connect
-    AudioNode.prototype.connect = function (target, ...rest) {
-      if (this.context instanceof AudioContext && target === this.context.destination) {
-        const meter = this.context.createAnalyser()
-        meter.fftSize = 16384
-        connect.call(this, meter)
-        const data = new Float32Array(meter.fftSize)
-        const i = window.peaks.push(0) - 1
-        const sample = () => {
-          meter.getFloatTimeDomainData(data)
-          let peak = window.peaks[i]
-          for (const value of data) peak = Math.max(peak, Math.abs(value))
-          window.peaks[i] = peak
-          if (i === window.peaks.length - 1) requestAnimationFrame(sample)
-        }
-        sample()
-      }
-      return connect.call(this, target, ...rest)
-    }
-  })
+  await observePeaks(page)
   const wav = await example(request)
   // Give the learner track enough headroom for a clean 2x gain.
   for (let i = 44; i < wav.length; i += 2) wav.writeInt16LE(Math.round(wav.readInt16LE(i) / 5), i)
@@ -357,7 +485,7 @@ test('Play together aligns speech starts, lets the longer clip finish and stops 
     .toBe(4)
   expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBeTruthy()
 
-  const slider = page.getByRole('slider')
+  const slider = page.getByRole('slider', { name: 'Playback position' })
   await slider.fill('0.25')
   await button(page, 'Play').click()
   await expect(page.locator('.cursor')).toHaveCount(2)
@@ -436,10 +564,10 @@ test('scrub a take while paused or playing and seek directly into the second voi
     .locator('input[type=file]')
     .setInputFiles({ name: 'take.wav', mimeType: 'audio/wav', buffer: wav })
   const source = page.getByLabel('Playback source')
-  const slider = page.getByRole('slider')
+  const slider = page.getByRole('slider', { name: 'Playback position' })
   await source.selectOption('take')
   await slider.fill('0.22')
-  await button(page, 'Play').click()
+  await button(page, 'Resume').click()
   await expect(page.locator('.cursor.take')).toBeVisible()
   await button(page, 'Pause').click()
   await slider.fill('0.38')
@@ -576,8 +704,11 @@ test('word grade selects a practice word, compares both clips and tracks a retry
     'Practice peaceful, word 4',
   )
   await page.setViewportSize({ width: 320, height: 740 })
+  const playBox = await button(page, 'Play recording').boundingBox()
   const retryBox = await button(page, 'Retry').boundingBox()
   const replay = await button(page, 'Replay my recording').boundingBox()
+  expect(retryBox.y).toBe(playBox.y)
+  expect(retryBox.x).toBeGreaterThan(playBox.x + playBox.width)
   expect(replay.y).toBe(retryBox.y)
   expect(replay.x).toBeGreaterThan(retryBox.x + retryBox.width)
   expect(replay.x + replay.width).toBeLessThanOrEqual(320)
@@ -1238,6 +1369,46 @@ test('rhythm separates word emphasis from microphone gain and handles insufficie
   await expect(page.locator('#pitch-comparison')).toBeFocused()
 })
 
+test('pitch overview previews the reference before listening and follows the selected sentence', async ({
+  page,
+}) => {
+  await observePlayback(page)
+  await page.goto('/')
+  const overview = page.getByRole('region', { name: 'Passage pitch overview' })
+  const plot = overview.locator('.overviewPlot')
+  const reference = plot.locator('path.reference')
+  await expect(reference).toHaveAttribute('stroke', '#079587')
+  await expect(overview.locator('.legend span')).toHaveText(['Reference'])
+  await expect(overview.locator('[aria-current]')).toContainText('Line 1')
+  await expect(overview.locator('path.take')).toHaveCount(0)
+  await expect(page.locator('.reportLinks, .pronunciation')).toHaveCount(0)
+  const detailed = page.locator('.plot g > path.curve:not(.emphasized)')
+  const path = () => detailed.evaluateAll((els) => els.map((el) => el.getAttribute('d')).join(' '))
+  const first = await path()
+  expect(first).toMatch(/^M/)
+  await expect(reference).toHaveAttribute('d', first)
+  expect(await page.evaluate(() => window.starts)).toEqual([])
+
+  const bounds = await plot.boundingBox()
+  await plot.click({ position: { x: bounds.width * 0.4, y: 25 } })
+  await expect(page.locator('#pitch-comparison')).toBeFocused()
+  const cursor = plot.locator('i.reference')
+  expect(await cursor.evaluate((el) => parseFloat(el.style.left))).toBeCloseTo(40, 0)
+  expect(await page.evaluate(() => window.starts)).toEqual([])
+  await button(page, 'Play').click()
+  await expect.poll(() => cursor.evaluate((el) => parseFloat(el.style.left))).toBeGreaterThan(45)
+  await expect(button(page, 'Play')).toBeVisible()
+  await expect(reference).toHaveAttribute('d', first)
+  await expect(page.getByText('0 of 80 practiced')).toBeVisible()
+
+  await button(page, 'Next sentence').click()
+  await expect(overview.locator('[aria-current]')).toContainText('Line 2')
+  await expect(plot).toHaveCount(1)
+  expect(await path()).not.toBe(first)
+  await expect(reference).toHaveAttribute('d', await path())
+  await expect(overview.locator('path.take')).toHaveCount(0)
+})
+
 test('pitch overview fits whole recordings in script order and opens the requested point silently', async ({
   page,
   request,
@@ -1254,17 +1425,22 @@ test('pitch overview fits whole recordings in script order and opens the request
   await button(page, 'Start practice').click()
   const overview = page.getByRole('region', { name: 'Passage pitch overview' })
   const plots = overview.locator('.overviewPlot')
-  await expect(overview).toHaveCount(0)
+  await expect(overview.locator('.overviewLine b')).toHaveText(['Line 1'])
 
-  for (const i of [1, 0, 2]) {
+  for (const [count, i] of [1, 0, 2].entries()) {
     await page.locator('.script ol button').nth(i).click()
     await expect(button(page, 'Listen')).toBeEnabled()
+    await expect(plots).toHaveCount(count + 1)
+    await expect(plots.locator('path.take')).toHaveCount(count)
+    await expect(overview.locator('[aria-current] path.take')).toHaveCount(0)
     await page.locator('input[type=file]').setInputFiles({
       name: 'line.wav',
       mimeType: 'audio/wav',
       buffer: await example(request, lines[i]),
     })
     await expect(button(page, 'Replay my recording')).toBeEnabled()
+    await expect(plots).toHaveCount(count + 1)
+    await expect(plots.locator('path.take')).toHaveCount(count + 1)
     await expect(page.locator('.reportLinks + .pitchOverview + .pronunciation')).toBeVisible()
     const active = overview.locator('[aria-current]')
     await expect(active).toContainText('Line ' + (i + 1))
@@ -1376,7 +1552,7 @@ test('pitch words follow each voice independently and compare the right repeated
   await page.mouse.move(0, 0)
   await page.getByLabel('Playback source').selectOption('together')
   const lead = Math.min(0.05, reference.profile.start, take.profile.start)
-  const seek = page.getByRole('slider')
+  const seek = page.getByRole('slider', { name: 'Playback position' })
   await seek.fill(String(lead + (rl + rw / 2) * reference.profile.summary.duration))
   await expect(top).toHaveAttribute('aria-current', 'true')
   await expect(current('take')).toHaveCount(0)
@@ -1417,7 +1593,7 @@ test('dense pitch labels remain readable on a phone and follow a seek within the
     )
     .toBe(true)
   const window = page.locator('.pitchWindow')
-  const slider = page.getByRole('slider')
+  const slider = page.getByRole('slider', { name: 'Playback position' })
   await slider.fill(String(0.85 * Number(await slider.getAttribute('max'))))
   await expect.poll(() => window.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0)
   await expect(page.locator('.cursor')).toBeInViewport()
@@ -1773,4 +1949,367 @@ test('with IndexedDB blocked the tab can replay audio and the saved numeric resu
   await page.locator('.scoreHistory summary').click()
   await expect(page.locator('.historyTable tbody th').last()).toContainText('Earlier practice')
   await expect(page.locator('.scorecard')).toContainText('Changes since your last take')
+})
+
+test('favorites work before recording and practice a filtered queue across scripts', async ({
+  page,
+}) => {
+  await observePlayback(page)
+  await page.goto('/')
+  const favorite = button(page, 'Add to favorites')
+  const myFavorites = page.locator('.favoritesNav')
+  await myFavorites.click()
+  await expect(page.getByText('Save a phrase for later')).toBeVisible()
+  await button(page, 'Back to studio').click()
+  await favorite.click()
+  await page.reload()
+  await expect(myFavorites).toHaveAccessibleName('My favorites (1)')
+  await expect(page.locator('.script .current .savedStar')).toBeVisible()
+  await button(page, 'Next sentence').click()
+  await favorite.click()
+  await button(page, 'Paper presentation session').click()
+  await favorite.click()
+  await button(page, 'Next sentence').click()
+  await page.getByLabel('Speaking speed').selectOption('0.8')
+  await myFavorites.click()
+  const cards = page.getByRole('article')
+  await expect(cards).toHaveCount(3)
+  await expect(cards.first()).toContainText('Paper presentation session')
+  await expect(button(cards.first(), 'Play my latest recording')).toBeDisabled()
+  const search = page.getByLabel('Search phrases')
+  await search.pressSequentially('HEAR ME')
+  await expect(cards).toHaveCount(1)
+  await button(cards, 'Play reference').click()
+  await expect.poll(() => page.evaluate(() => window.starts.length)).toBe(1)
+  await button(cards, 'Stop reference').click()
+  await page.getByLabel('Filter by source').selectOption('paper')
+  await expect(cards).toHaveCount(0)
+  await button(page, 'Clear filters').click()
+  await page.getByLabel('Filter by source').selectOption('lecture')
+  await button(page, 'Shuffle').click()
+  await expect(page.locator('.favoriteQueue li')).toHaveCount(2)
+  await expect(page.locator('.favoriteQueue')).not.toContainText('Paper presentation session')
+  await myFavorites.click()
+  await button(page, 'Practice all').click()
+  await expect(page.locator('.favoriteSource')).toContainText('Favorite 1 of 3')
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('.sentence p')).toHaveText('Can you hear me at the back?')
+  await button(page, 'Next favorite').click()
+  await expect(page.locator('.sentence p')).toHaveText('Good morning, everyone.')
+  await expect(button(page, 'Next favorite')).toBeDisabled()
+  await page.getByLabel('Speaking speed').selectOption('1.1')
+  await button(page, 'Previous favorite').click()
+  await button(page, 'Remove from favorites').click()
+  await expect(myFavorites).toHaveAccessibleName('My favorites (2)')
+  await expect(page.locator('.sentence p')).toHaveText('Good morning, everyone.')
+  await button(page, 'Exit favorites').click()
+  await expect(page.locator('.sentence span')).toHaveText('Host · Sentence 2 of 92')
+  await expect(page.getByLabel('Speaking speed')).toHaveValue('0.8')
+  await button(page, 'University classroom').click()
+  await expect(page.locator('.sentence span')).toHaveText('Sentence 2 of 80')
+  await expect(favorite).toBeEnabled()
+})
+
+test('favorite history shares the original take, pitch, scores and retry across reloads', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(45000)
+  await observePlayback(page)
+  const file = { name: 'practice.wav', mimeType: 'audio/wav', buffer: await example(request) }
+  await page.goto('/')
+  await expect(button(page, 'Listen')).toBeEnabled()
+  await page.locator('input[type=file]').setInputFiles(file)
+  await expect(page.locator('.scorecard')).toBeVisible()
+  await button(page, 'Add to favorites').click()
+  await button(page, 'Paper presentation session').click()
+  await button(page, 'Add to favorites').click()
+  await page.getByLabel('Speaking speed').selectOption('1.1')
+  await button(page, 'Continue').click()
+  await page.reload()
+  await page.locator('.favoritesNav').click()
+  const first = page.getByRole('article').first()
+  await page.getByLabel('Sort favorites').selectOption('oldest')
+  await expect(first).toContainText('Not practiced yet')
+  await page.getByLabel('Sort favorites').selectOption('score')
+  await expect(first).toContainText('1 take · Last practiced')
+  await expect(first.locator('dd')).toHaveCount(3)
+  await button(first, 'Play my latest recording').click()
+  await expect.poll(() => page.evaluate(() => window.starts.length)).toBe(1)
+  await button(first, 'Play reference').click()
+  await expect.poll(() => page.evaluate(() => window.starts.length)).toBe(2)
+  await button(first, 'Practice').click()
+  await expect(page.getByLabel('Speaking speed')).toHaveValue('1')
+  await expect(button(page, 'Replay my recording')).toBeEnabled()
+  await page.locator('input[type=file]').setInputFiles(file)
+  await expect(page.locator('.practiceReport header')).toContainText('Take 2')
+  await button(page, 'Exit favorites').click()
+  await expect(page.getByLabel('Speaking speed')).toHaveValue('1.1')
+  await page.reload()
+  await page.locator('.favoritesNav').click()
+  const card = page.getByRole('article', { name: 'University classroom, sentence 1' })
+  await button(card, 'History').click()
+  await expect(card.locator('tbody tr')).toHaveCount(2)
+  await expect(card.locator('tbody tr').first()).toContainText('#2')
+  await expect(card.locator('.curve')).toHaveCount(2)
+  await expect(card.locator('.favoriteTip')).not.toBeEmpty()
+  for (const width of [320, 375, 768, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBeTruthy()
+    expect(await card.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBeTruthy()
+  }
+  await button(card, 'Remove from favorites').click()
+  await button(page, 'Back to studio').click()
+  await button(page, 'University classroom').click()
+  await button(page, 'Review saved take').click()
+  await expect(button(page, 'Replay my recording')).toBeEnabled()
+  await expect(page.locator('.scoreHistory tbody tr')).toHaveCount(2)
+  await button(page, 'Add to favorites').click()
+  await button(page, 'Clear history for University classroom').click()
+  await button(page, 'Clear history').click()
+  await expect(button(page, 'Remove from favorites')).toBeEnabled()
+  await expect(button(page, 'Replay my recording')).toHaveCount(0)
+})
+
+test('favorite bookmarks follow unchanged custom sentences across edits', async ({ page }) => {
+  await page.goto('/')
+  await button(page, 'New script').click()
+  await page.getByLabel('Script title').fill('Reordered')
+  await page.getByLabel('Practice text').fill('A simple phrase. The next phrase.')
+  await button(page, 'Start practice').click()
+  await button(page, 'Add to favorites').click()
+  await button(page, 'Next sentence').click()
+  await button(page, 'Add to favorites').click()
+  await button(page, 'Edit').click()
+  await page.getByLabel('Practice text').fill('Changed phrase.\nA simple phrase.')
+  await button(page, 'Start practice').click()
+  await expect(page.locator('.sentence p')).toHaveText('Changed phrase.')
+  await page.reload()
+  await page.locator('.favoritesNav').click()
+  await expect(page.getByRole('article')).toHaveCount(1)
+  await expect(page.getByRole('article')).toContainText('A simple phrase.')
+  await expect(page.getByRole('article')).toContainText('Sentence 2')
+  await button(page, 'Remove from favorites').click()
+  await expect(page.getByText('Save a phrase for later')).toBeVisible()
+})
+
+test('word bookmarks preserve the selected occurrence, audio and grades across scripts and retries', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(45000)
+  const line = 'I think we should think again.'
+  const ref = await (
+    await request.post('/api/reference', { data: { text: line, voice: 'af_bella', speed: 1 } })
+  ).json()
+  const file = {
+    name: 'example.wav',
+    mimeType: 'audio/wav',
+    buffer: Buffer.from(ref.audio, 'base64'),
+  }
+  await observePlayback(page)
+  await page.goto('/')
+  await button(page, 'New script').click()
+  await page.getByLabel('Script title').fill('Word practice')
+  await page.getByLabel('Practice text').fill(line)
+  await button(page, 'Start practice').click()
+  await expect(button(page, 'Listen')).toBeEnabled()
+  const response = page.waitForResponse('**/api/take')
+  await page.locator('input[type=file]').setInputFiles(file)
+  const result = (await (await response).json()).pronunciation
+  const first = button(page, 'Practice think, word 2')
+  const second = button(page, 'Practice think, word 5')
+  await first.click()
+  await expect(button(page, 'Compare think, sentence 1, word 2')).toBeFocused()
+  await button(page, 'Save word').click()
+  await expect(first).toHaveAttribute('data-saved', 'true')
+  await expect(second).not.toHaveAttribute('data-saved', 'true')
+  await second.click({ button: 'right' })
+  const popup = page.getByRole('dialog', { name: 'Word actions for think' })
+  await expect(popup).toContainText('/θɪŋk/')
+  await button(popup, 'Listen').click()
+  await expect.poll(() => page.evaluate(() => window.starts.length)).toBe(1)
+  await button(popup, 'Compare word').click()
+  await expect.poll(() => page.evaluate(() => window.starts.length)).toBe(3)
+  const starts = await page.evaluate(() => window.starts)
+  for (const s of starts.slice(0, 2)) {
+    expect(s.offset).toBeCloseTo(ref.words[4].start, 3)
+    expect(s.duration).toBeCloseTo(ref.words[4].end - ref.words[4].start, 3)
+  }
+  expect(starts[2].offset).toBeCloseTo(result.words[4].start, 3)
+  await button(popup, 'Add to favorites').click()
+  await expect(popup).toHaveCount(0)
+  await expect(second).toHaveAttribute('data-saved', 'true')
+  await expect(page.locator('.sentenceLabel .starButton')).toHaveAttribute('aria-pressed', 'false')
+  await second.press('Shift+F10')
+  await expect(button(popup, 'Remove word from favorites')).toBeEnabled()
+  await page.keyboard.press('Escape')
+  await expect(popup).toHaveCount(0)
+  await button(page, 'University classroom').click()
+  await page.reload()
+  await button(page, 'My favorites (2)').click()
+  await expect(page.getByRole('tab', { name: 'Words 2' })).toHaveAttribute('aria-selected', 'true')
+  const card = page.getByRole('article')
+  await expect(card).toHaveCount(1)
+  await expect(page.getByLabel('Example for think').locator('option')).toHaveCount(2)
+  await expect(card.locator('mark')).toHaveText('think')
+  await button(card, 'My word').click()
+  await expect.poll(() => page.evaluate(() => window.starts.length)).toBe(1)
+  expect((await page.evaluate(() => window.starts[0])).offset).toBeCloseTo(result.words[4].start, 3)
+  await page.getByLabel('Example for think').selectOption({ index: 1 })
+  await button(card, 'Compare word').click()
+  await expect.poll(() => page.evaluate(() => window.starts.length)).toBe(3)
+  const clips = await page.evaluate(() => window.starts.slice(1))
+  expect(clips[0].offset).toBeCloseTo(ref.words[1].start, 3)
+  expect(clips[1].offset).toBeCloseTo(result.words[1].start, 3)
+  await button(card, 'Details').click()
+  await expect(card.locator('.wordGrades>div')).toHaveCount(1)
+  await expect(card.locator('.ipaTable')).toBeVisible()
+  await button(card, 'Practice').click()
+  await expect(page.getByLabel('Word to practice')).toHaveValue('1')
+  await expect(first).toHaveAttribute('data-target', 'true')
+  await expect(page.locator('.favoriteQueue li')).toHaveCount(2)
+  await button(page, 'Previous favorite').click()
+  await expect(page.getByLabel('Word to practice')).toHaveValue('4')
+  await page.locator('input[type=file]').setInputFiles(file)
+  await expect(page.locator('.practiceReport header')).toContainText('Take 2')
+  await expect(page.getByLabel('Word to practice')).toHaveValue('4')
+  await button(page, 'Exit favorites').click()
+  await expect(page.locator('.sentence p')).toHaveText('Good morning, everyone.')
+  await page.locator('.favoritesNav').click()
+  await button(card, 'Details').click()
+  await expect(card.locator('.wordGrades>div')).toHaveCount(2)
+  await button(card, 'Remove word from favorites').click()
+  await expect(card).toHaveCount(1)
+  await expect(card).toContainText('Word 2')
+  await button(card, 'Remove word from favorites').click()
+  await expect(page.getByText('Save a word for later')).toBeVisible()
+  await button(page, 'Back to studio').click()
+  await button(page, 'Word practice').click()
+  await expect(page.locator('.practiceReport header')).toContainText('Take 2')
+})
+
+test('long press opens the word bookmark menu on a phone and a tap still selects Passage IPA', async ({
+  browser,
+  request,
+}) => {
+  const page = await browser.newPage({
+    viewport: { width: 320, height: 680 },
+    isMobile: true,
+    hasTouch: true,
+  })
+  try {
+    await page.goto('/')
+    await expect(button(page, 'Listen')).toBeEnabled()
+    await page
+      .locator('input[type=file]')
+      .setInputFiles({ name: 'take.wav', mimeType: 'audio/wav', buffer: await example(request) })
+    const word = button(page, 'Practice morning, word 2')
+    await expect(word).toBeVisible()
+    await word.scrollIntoViewIfNeeded()
+    const bounds = await word.boundingBox()
+    const cdp = await page.context().newCDPSession(page)
+    const point = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 }
+    const before = await page.evaluate(() => scrollY)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] })
+    const menu = page.getByRole('dialog', { name: 'Word actions for morning' })
+    await expect(menu).toBeVisible()
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect(menu).toBeInViewport({ ratio: 0.99 })
+    await button(menu, 'Add to favorites').tap()
+    await expect(word).toHaveAttribute('data-saved', 'true')
+    expect(await page.evaluate(() => scrollY)).toBeCloseTo(before, 0)
+    await word.tap()
+    await expect(button(page, 'Compare morning, sentence 1, word 2')).toBeFocused()
+    await expect(button(page, 'Remove word from favorites')).toBeVisible()
+    await page.locator('.favoritesNav').tap()
+    await button(page, 'Details').tap()
+    expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBeTruthy()
+    expect(
+      await page.locator('.wordCard').evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBeTruthy()
+  } finally {
+    await page.close()
+  }
+})
+
+test('suggested words use low grades and recurring contrasts and ignore uncertain sounds', async ({
+  page,
+  request,
+}) => {
+  const file = { name: 'sample.wav', mimeType: 'audio/wav', buffer: await example(request) }
+  await page.route('**/api/take', async (route) => {
+    const response = await route.fetch()
+    const json = await response.json()
+    const words = json.pronunciation.words
+    for (const word of words) {
+      word.grade = 9.6
+      for (const s of word.sounds) s.detected = s.expected
+    }
+    words[0].sounds[0].detected = null
+    words[1].grade = 6.4
+    words[2].sounds[0].detected = 's'
+    await route.fulfill({ response, json })
+  })
+  await page.goto('/')
+  await expect(button(page, 'Listen')).toBeEnabled()
+  for (const n of [1, 2]) {
+    await page.locator('input[type=file]').setInputFiles(file)
+    await expect(page.locator('.practiceReport header')).toContainText('Take ' + n)
+  }
+  await page.locator('.favoritesNav').click()
+  await page.getByRole('tab', { name: 'Words 0' }).click()
+  await button(page, 'Suggested words').click()
+  const cards = page.getByRole('article')
+  await expect(cards).toHaveCount(2)
+  await expect(cards.first()).toContainText('Below 8 on two consecutive takes')
+  await expect(cards.last()).toContainText('Recurring difference')
+  await expect(cards.locator('h2')).toHaveText(['morning', 'everyone'])
+  await page.getByLabel('Filter by target sound').selectOption('m')
+  await expect(cards).toHaveCount(1)
+  await button(cards, 'Save word').click()
+  await button(page, 'Saved words').click()
+  await expect(cards).toHaveCount(1)
+  await page.getByLabel('Search words').pressSequentially('GOOd')
+  await expect(cards).toHaveCount(0)
+  await button(page, 'Clear filters').click()
+  await expect(cards).toContainText('morning')
+  await button(page, 'Back to studio').click()
+  await button(page, 'Clear history for University classroom').click()
+  await button(page, 'Clear history').click()
+  await expect(page.locator('.scorecard')).toHaveCount(0)
+  await button(page, 'My favorites (1)').click()
+  await expect(button(cards, 'Compare word')).toBeDisabled()
+  await expect(button(cards, 'Practice')).toBeEnabled()
+  await button(cards, 'Practice').click()
+  await expect(page.locator('.sentence mark')).toHaveText('morning')
+})
+
+test('word favorites follow an unchanged sentence through edits and expire with a rewritten line', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/')
+  await button(page, 'New script').click()
+  await page.getByLabel('Practice text').fill('Good morning, everyone.')
+  await button(page, 'Start practice').click()
+  await expect(button(page, 'Listen')).toBeEnabled()
+  await page
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'take.wav', mimeType: 'audio/wav', buffer: await example(request) })
+  await page.getByLabel('Word to practice').selectOption('1')
+  await button(page, 'Save word').click()
+  await button(page, 'Edit').click()
+  await page.getByLabel('Practice text').fill('A different line.\nGood morning, everyone.')
+  await button(page, 'Start practice').click()
+  await expect(page.locator('.sentence p')).toHaveText('A different line.')
+  await page.reload()
+  await button(page, 'My favorites (1)').click()
+  await expect(page.getByRole('article')).toContainText('Sentence 2 · Word 2')
+  await expect(page.locator('.wordContext mark')).toHaveText('morning')
+  await button(page, 'Back to studio').click()
+  await button(page, 'Edit').click()
+  await page.getByLabel('Practice text').fill('A different line.\nGood afternoon, everyone.')
+  await button(page, 'Start practice').click()
+  await expect(button(page, 'My favorites (0)')).toBeVisible()
 })

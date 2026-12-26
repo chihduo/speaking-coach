@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Profile, WordSpan } from './session'
 import type { Practice } from './usePractice'
+import { isWordPlayback } from './usePlayback'
 import './PitchWords.css'
 
 type Part = 'reference' | 'take'
@@ -97,7 +98,7 @@ export function usePitchWords(p: Practice, show: boolean) {
   const independent = inspect || (preview == null && scanning && player.mode === 'together')
   const selected =
     preview ??
-    (player.mode === 'word' || (!scanning && !player.playing && !player.paused)
+    (isWordPlayback(player.mode) || (!scanning && !player.playing && !player.paused)
       ? p.wordIndex
       : (reference?.index ?? own?.index))
   const active = (part: Part) => {

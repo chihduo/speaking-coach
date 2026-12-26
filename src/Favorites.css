@@ -1,0 +1,445 @@
+nav .favoritesNav {
+  width: auto;
+  gap: 7px;
+  white-space: nowrap;
+}
+.favoritesNav[aria-pressed='true'] {
+  color: var(--teal);
+}
+.favoritesNav b {
+  background: var(--soft);
+  color: #08685f;
+  font-size: 12px;
+  border-radius: 20px;
+  padding: 3px 7px;
+}
+.favoritesNav svg[fill='currentColor'],
+.starButton[aria-pressed='true'],
+.script li .savedStar {
+  color: #bd7704;
+}
+.starButton[aria-pressed='true'] svg,
+.favoritesNav svg[fill='currentColor'],
+.script li .savedStar {
+  fill: #ffbd38;
+}
+.starButton {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  color: #336761;
+  border-radius: 50%;
+}
+button.starButton:not(:disabled):hover {
+  background: #fff5d8;
+  color: #9a6000;
+}
+.sentenceLabel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: -6px auto 8px;
+  gap: 3px;
+}
+.sentence .sentenceLabel span {
+  margin: 0;
+}
+.favoriteSource {
+  margin: 0 auto 12px;
+  color: #29665f;
+  font-weight: 600;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.favoriteQueue .line small {
+  display: block;
+  font-size: 12px;
+  margin-bottom: 3px;
+  color: #526b67;
+}
+.favoriteQueue li button {
+  gap: 10px;
+}
+.returnStudio {
+  font-size: 14px;
+  flex: none;
+}
+.favorites.wrap {
+  max-width: 960px;
+  padding-bottom: 48px;
+}
+.favoritesEmpty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 16px;
+  padding: clamp(28px, 7vw, 78px) 20px;
+}
+.favoritesEmpty > svg {
+  padding: 13px;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: #fff2d5;
+  color: #b97602;
+  fill: #ffcd60;
+}
+.favoritesEmpty p {
+  max-width: 420px;
+  color: #536a66;
+}
+.favoriteFilters {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) 230px;
+}
+.favoriteFilters label,
+.favoriteFilters select {
+  min-width: 0;
+  background: white;
+  border: 1px solid #cedcd9;
+  border-radius: 11px;
+  padding: 0 13px;
+  height: 44px;
+  font-size: 14px;
+}
+.favoriteFilters label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  color: #536561;
+}
+.favoriteFilters input {
+  border: 0;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  background: none;
+  outline: none;
+  font: inherit;
+  color: var(--ink);
+}
+.favoriteFilters label:focus-within,
+.favoriteFilters select:focus-visible {
+  outline: 3px solid #1aaca994;
+  outline-offset: 2px;
+}
+.favoriteToolbar {
+  margin: 22px 0 14px;
+  font-size: 14px;
+  gap: 10px;
+}
+.favoriteToolbar span {
+  margin-right: auto;
+  color: #526964;
+  font-weight: 560;
+}
+.favoriteToolbar button {
+  height: 40px;
+}
+.favoriteCard {
+  margin-bottom: 14px;
+  padding: 14px var(--pad) 16px;
+  container-type: inline-size;
+}
+.favoriteMeta,
+.favoriteActions,
+.favoriteBody {
+  display: flex;
+  align-items: center;
+}
+.favoriteMeta {
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 530;
+  color: #526b67;
+  white-space: nowrap;
+}
+.favoriteMeta span {
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.favoriteMeta .starButton {
+  margin-left: auto;
+  margin-right: -6px;
+}
+.favoriteBody {
+  justify-content: space-between;
+  gap: 24px;
+  padding: 4px 0 17px;
+}
+.favoriteBody h2 {
+  display: block;
+  letter-spacing: -0.024em;
+  font-size: 21px;
+  line-height: 1.4;
+  font-weight: 740;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+.favoriteBody p,
+.newFavorite,
+.favoriteHistory > p {
+  font-size: 13px;
+  color: #536b67;
+  margin-top: 6px;
+}
+.newFavorite {
+  flex: none;
+  line-height: 1;
+  background: #f0f5f4;
+  padding: 8px 11px;
+  border-radius: 8px;
+  margin: 0;
+}
+.favoriteScores {
+  margin: 0;
+  display: flex;
+  gap: 20px;
+  text-align: center;
+}
+.favoriteScores dt {
+  font-size: 12px;
+  color: #536b67;
+  font-weight: 540;
+}
+.favoriteScores dd {
+  font-variant-numeric: tabular-nums;
+  margin: 1px 0 0;
+  font-weight: 700;
+  font-size: 19px;
+  white-space: nowrap;
+}
+.favoriteScores div:first-child dd {
+  color: var(--teal);
+}
+.favoriteScores small {
+  margin-left: 4px;
+  font-size: 11px;
+  vertical-align: 2px;
+}
+.favoriteScores .up {
+  color: #007a59;
+}
+.favoriteScores .down {
+  color: #a7501d;
+}
+.favoriteActions {
+  border-top: 1px solid var(--edge);
+  padding-top: 12px;
+  gap: 24px;
+}
+.favoriteActions button {
+  min-height: 36px;
+  font-size: 14px;
+  gap: 6px;
+  color: #3f5c58;
+}
+.favoriteActions .listenFavorite {
+  padding: 0 10px;
+  background: #f2f7f6;
+  border-radius: 10px;
+}
+.favoriteActions .listenFavorite[aria-pressed='true'] {
+  background: var(--soft);
+}
+.favoriteActions button:is([aria-pressed='true'], [aria-expanded='true']) {
+  color: var(--teal);
+}
+.favoriteActions [aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+.favoriteActions .outline {
+  height: 38px;
+  color: #076c61;
+  border-color: #9ccdc5;
+  margin-left: auto;
+}
+.favoriteHistory {
+  border-top: 1px solid var(--edge);
+  margin-top: 12px;
+  padding: 14px 0 6px;
+}
+.favoriteReview {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  padding: 15px;
+  gap: 20px;
+  align-items: center;
+  background: #f4f9f8;
+  border-radius: 12px;
+  margin-bottom: 14px;
+}
+.favoriteReview .overviewPlot {
+  cursor: auto;
+  margin-top: 7px;
+  height: 82px;
+}
+.favoriteTip {
+  font-size: 13px;
+  color: #415b56;
+  overflow-wrap: anywhere;
+}
+.favoriteTip strong {
+  display: block;
+  color: #15574f;
+  margin-bottom: 3px;
+}
+.favoriteTip p + p {
+  margin-top: 10px;
+}
+@container (max-width:640px) {
+  .favoriteBody {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .favoriteBody h2 {
+    font-size: 19px;
+  }
+  .favoriteScores {
+    width: 100%;
+    justify-content: space-between;
+    max-width: 330px;
+    gap: 6px;
+  }
+  .favoriteActions {
+    gap: 10px;
+    justify-content: space-between;
+  }
+  .favoriteActions .outline {
+    margin: 0;
+  }
+  .favoriteReview {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+@container (max-width:500px) {
+  .favoriteMeta,
+  .favoriteBody p {
+    font-size: 12px;
+  }
+  .favoriteActions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+  .favoriteActions button {
+    font-size: 13px;
+    min-height: 40px;
+  }
+  .favoriteActions .listenFavorite {
+    padding-inline: 3px;
+  }
+  .favoriteScores dd {
+    font-size: 17px;
+  }
+  .favoriteScores small {
+    display: block;
+    margin: 0;
+  }
+}
+@media (max-width: 950px) {
+  .top nav {
+    gap: 12px;
+  }
+  .favoritesNav span {
+    display: none;
+  }
+  .favoriteFilters {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) 225px;
+  }
+}
+@media (max-width: 710px) {
+  .favoriteFilters {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .favoriteFilters label {
+    grid-column: 1/-1;
+  }
+  .favoriteFilters input {
+    font-size: 16px;
+  }
+  .favoriteFilters select {
+    padding-inline: 6px;
+    font-size: 13px;
+  }
+  .top nav {
+    gap: 6px;
+  }
+  .favoritesNav {
+    min-width: 40px;
+  }
+  nav .favoritesNav {
+    gap: 3px;
+  }
+  .favoriteToolbar {
+    gap: 7px;
+    font-size: 13px;
+  }
+  .favoriteToolbar button,
+  .returnStudio {
+    font-size: 13px;
+    padding-inline: 10px;
+    gap: 5px;
+    height: 38px;
+  }
+}
+@media (max-width: 460px) {
+  .top .wrap {
+    gap: 3px;
+  }
+  .top .brand {
+    white-space: nowrap;
+  }
+  .favoriteFilters {
+    grid-template-columns: minmax(0, 0.72fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+  .favoriteToolbar button,
+  .returnStudio {
+    font-size: 12px;
+    padding-inline: 8px;
+  }
+  .favoriteToolbar {
+    margin-top: 16px;
+    flex-wrap: wrap;
+  }
+  .favoriteCard {
+    border-radius: 15px;
+    padding-top: 9px;
+  }
+}
+@media (max-width: 370px) {
+  .top nav .syncButton span {
+    display: none;
+  }
+  .top nav .syncButton svg {
+    display: block;
+  }
+  .top nav .syncButton {
+    width: 30px;
+    justify-content: center;
+  }
+  .favoriteSource + p {
+    text-wrap: pretty;
+  }
+  .top nav {
+    gap: 1px;
+  }
+  .top .brand {
+    font-size: 15px;
+    gap: 5px;
+  }
+  .favoritesNav b {
+    padding-inline: 4px;
+  }
+  .favoriteToolbar button svg,
+  .returnStudio svg {
+    display: none;
+  }
+  .favoriteFilters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

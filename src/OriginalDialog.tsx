@@ -80,7 +80,11 @@ export function OriginalDialog({
     linkedVideo ? 'https://www.youtube.com/watch?v=' + linkedVideo : '',
   )
   const id = online ? youtubeId(url) : undefined
-  const existing = id ? p.sessions.findIndex((s) => s.script.original?.youtube?.id === id) : -1
+  const existing = id
+    ? p.sessions.findIndex(
+        (s) => !s.script.original?.course && s.script.original?.youtube?.id === id,
+      )
+    : -1
   const [companion, setCompanion] = useState<File>()
   const [title, setTitle] = useState(edit ? p.script.title : '')
   const [draft, setDraft] = useState<Draft>()
@@ -257,8 +261,8 @@ export function OriginalDialog({
         </header>
         {deleting ? (
           <p>
-            Remove <b>{p.script.title}</b>, its media, transcript, recordings and history from this
-            browser? Your original files stay on your device.{' '}
+            Remove <b>{p.script.title}</b>, its media, transcript, favorites, recordings and history
+            from this browser? Your original files stay on your device.{' '}
             {linked &&
               'This also removes the import and its history from the server and linked devices when they sync.'}
           </p>
@@ -401,10 +405,11 @@ export function OriginalDialog({
                 Check sentence {bad + 1} before saving.
               </p>
             )}
-            {edit && p.history.size > 0 && (
+            {edit && (p.history.size > 0 || p.favorites.size > 0 || p.wordFavorites.size > 0) && (
               <p className="warning">
-                Changing text or times clears this script’s practice history. Renaming it preserves
-                history. {linked && 'These changes apply to all linked devices when they sync.'}
+                Changing text or times clears this script’s practice history. Only unchanged
+                sentences keep their stars. Renaming the script preserves history.{' '}
+                {linked && 'These changes apply to all linked devices when they sync.'}
               </p>
             )}
           </>

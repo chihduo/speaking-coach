@@ -16,6 +16,7 @@ import type { Advice, RhythmRow } from './assessment'
 import type { Scores, Take } from './session'
 import type { Practice } from './usePractice'
 import type { SoundProfile } from './useSoundProfile'
+import { SectionHeading } from './SectionHelp'
 import './Report.css'
 
 const measures = [
@@ -78,7 +79,7 @@ function Scorecard({ scores, previous }: { scores: Scores; previous?: Scores | n
     <section aria-label="Sentence assessment" className="scorecard">
       <div className="reportLabel">
         <ChartNoAxesColumn size={16} />
-        Sentence assessment
+        <SectionHeading title="Sentence assessment" />
       </div>
       <dl>
         {measures.map(([key, label]) => {
@@ -176,7 +177,7 @@ function NextTake({ p, tips }: { p: Practice; tips: Advice[] }) {
     <section className="nextTake" aria-label="Personalized feedback">
       <div className="reportLabel">
         <Target size={16} />
-        For your next take
+        <SectionHeading title="For your next take" />
       </div>
       {tips.map((tip, i) => (
         <div className="reportTip" key={i}>
@@ -207,7 +208,7 @@ function RhythmPanel({ rows, p }: { rows: RhythmRow[]; p: Practice }) {
     <details id="rhythm" className="reportGroup rhythmPanel">
       <summary>
         <AudioLines size={18} />
-        Rhythm &amp; stress
+        <SectionHeading title="Rhythm & stress" />
         <small>{nudges ? nudges + (nudges === 1 ? ' cue' : ' cues') : 'Word comparison'}</small>
         <ChevronDown size={17} />
       </summary>
@@ -338,7 +339,7 @@ function ProfilePanel({
     <details id="sound-profile" className="reportGroup soundProfile">
       <summary>
         <Speech size={18} />
-        Pronunciation profile
+        <SectionHeading title="Pronunciation profile" />
         <small>{takes + (takes === 1 ? ' take' : ' takes')}</small>
         <ChevronDown size={17} />
       </summary>
@@ -405,12 +406,11 @@ const ScoreHistory = memo(function ScoreHistory({
 }: Pick<Practice, 'savedPhrase' | 'voiceNames'>) {
   const attempts = savedPhrase?.attempts
   if (!attempts || attempts.length < 2) return null
-  const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
   return (
     <details className="reportGroup scoreHistory">
       <summary>
         <History size={18} />
-        Score history
+        <SectionHeading title="Score history" />
         <small>{attempts.length} takes</small>
         <ChevronDown size={17} />
       </summary>
@@ -418,49 +418,62 @@ const ScoreHistory = memo(function ScoreHistory({
         Audio and the full report are saved for the latest take. Scores are out of 10, except
         completeness.
       </p>
-      <div className="historyTable">
-        <table aria-label="Scores for this sentence">
-          <thead>
-            <tr>
-              <th scope="col">Take</th>
-              {measures.map(([key, label]) => (
-                <th key={key} scope="col">
-                  {label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {attempts
-              .slice()
-              .reverse()
-              .map(({ attempt, voice, speed, summary, recordedAt, scores }) => (
-                <tr key={attempt}>
-                  <th scope="row">
-                    #{attempt} · {voiceNames.find((v) => v.id === voice)?.name ?? voice} · {speed}×
-                    · {summary.duration.toFixed(1)}s
-                    <small>{recordedAt ? date.format(recordedAt) : 'Earlier practice'}</small>
-                  </th>
-                  {measures.map(([key, label]) => {
-                    const score = scores?.[key]
-                    return (
-                      <td key={key} data-label={label}>
-                        {score == null
-                          ? '—'
-                          : key === 'completeness'
-                            ? Number(score.toFixed(1)) + '%'
-                            : score.toFixed(1)}
-                      </td>
-                    )
-                  })}
-                </tr>
-              ))}
-          </tbody>
-        </table>
-      </div>
+      <HistoryTable attempts={attempts} voiceNames={voiceNames} />
     </details>
   )
 })
+
+export function HistoryTable({
+  attempts,
+  voiceNames,
+}: {
+  attempts: NonNullable<Practice['savedPhrase']>['attempts']
+  voiceNames: Practice['voiceNames']
+}) {
+  const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+  return (
+    <div className="historyTable">
+      <table aria-label="Scores for this sentence">
+        <thead>
+          <tr>
+            <th scope="col">Take</th>
+            {measures.map(([key, label]) => (
+              <th key={key} scope="col">
+                {label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {attempts
+            .slice()
+            .reverse()
+            .map(({ attempt, voice, speed, summary, recordedAt, scores }) => (
+              <tr key={attempt}>
+                <th scope="row">
+                  #{attempt} · {voiceNames.find((v) => v.id === voice)?.name ?? voice} · {speed}× ·{' '}
+                  {summary.duration.toFixed(1)}s
+                  <small>{recordedAt ? date.format(recordedAt) : 'Earlier practice'}</small>
+                </th>
+                {measures.map(([key, label]) => {
+                  const score = scores?.[key]
+                  return (
+                    <td key={key} data-label={label}>
+                      {score == null
+                        ? '—'
+                        : key === 'completeness'
+                          ? Number(score.toFixed(1)) + '%'
+                          : score.toFixed(1)}
+                    </td>
+                  )
+                })}
+              </tr>
+            ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
 
 export function Report({ p, linked }: { p: Practice; linked: boolean }) {
   const { take, soundProfile, phrase } = p
@@ -484,10 +497,9 @@ export function Report({ p, linked }: { p: Practice; linked: boolean }) {
       {take && phrase && (
         <>
           <header className="row">
-            <h2>
+            <SectionHeading as="h2" title="Practice report">
               <NotebookPen size={19} />
-              Practice report
-            </h2>
+            </SectionHeading>
             <small>
               Sentence {p.index + 1} · Take {take.attempt}
             </small>

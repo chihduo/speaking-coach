@@ -10,8 +10,10 @@ import {
   LibraryBig,
   Pencil,
   Presentation,
+  Star,
 } from 'lucide-react'
 import type { Section } from './scripts'
+import { SectionHeading } from './SectionHelp'
 import type { Practice } from './usePractice'
 
 const icons = {
@@ -25,7 +27,7 @@ function label(section: Section) {
   return section.role ? section.role + ' · ' + section.title : section.title
 }
 
-function revealActive(list: HTMLElement, index: number) {
+export function revealActive(list: HTMLElement, index: number) {
   const current = list.children[index] as HTMLElement
   if (
     current.offsetTop < list.scrollTop ||
@@ -51,7 +53,10 @@ export function ScriptPanel({
     const choices = scripts.current!
     const sentences = list.current!
     const reveal = () => {
-      revealActive(choices, p.activeScript)
+      revealActive(
+        choices,
+        p.sessions.slice(0, p.activeScript).filter((s) => !s.script.original?.course).length,
+      )
       revealActive(sentences, p.index)
     }
     reveal()
@@ -74,16 +79,16 @@ export function ScriptPanel({
   return (
     <aside className="card script" aria-label="Practice scripts">
       <header className="row">
-        <h2>
+        <SectionHeading as="h2" title="Practice scripts">
           <LibraryBig size={20} />
-          Practice scripts
-        </h2>
+        </SectionHeading>
         <button className="link" disabled={p.busy} onClick={edit}>
           <Pencil size={15} /> Edit
         </button>
       </header>
       <div ref={scripts} className="library" role="group" aria-label="Script library">
         {p.sessions.map(({ script }, i) => {
+          if (script.original?.course) return null
           const Icon = icons[script.kind]
           return (
             <button
@@ -150,6 +155,9 @@ export function ScriptPanel({
                   {p.history.has(i) ? <Check size={16} aria-label="Practiced" /> : i + 1}
                 </span>
                 <span className="line">{text}</span>
+                {p.favorites.has(i) && (
+                  <Star size={16} className="savedStar" fill="currentColor" aria-label="Favorite" />
+                )}
                 {i === p.index && <AudioLines size={19} />}
               </button>
             </li>

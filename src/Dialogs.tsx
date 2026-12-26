@@ -1,9 +1,21 @@
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { X, Scissors } from 'lucide-react'
+import { SectionHelp, type HelpTopic } from './SectionHelp'
 import { splitScript } from './session'
 import { maxLines, type PracticeScript } from './scripts'
 
-export type Panel = 'help' | 'keys' | 'new' | 'edit' | 'clear' | 'history' | 'voice' | 'speed'
+const titles = {
+  new: 'New script',
+  edit: 'Edit script',
+  help: 'How to practice',
+  keys: 'Keyboard shortcuts',
+  clear: 'Clear this session?',
+  history: 'Clear script history?',
+  voice: 'Change voice?',
+  speed: 'Change speed?',
+}
+
+export type Panel = keyof typeof titles | { help: HelpTopic }
 type DialogProps = {
   panel: Panel
   script: PracticeScript
@@ -96,7 +108,8 @@ function Editor({
       )}
       {panel === 'edit' && !copying && hasHistory && (
         <p className="warning">
-          Changing the sentences clears the practice history for this script.
+          Changing the sentences clears the practice history for this script. Only unchanged
+          sentences keep their stars.
           {linked && ' This change applies to all linked devices when they sync.'}
         </p>
       )}
@@ -132,7 +145,8 @@ function Editor({
 export function Dialog(props: DialogProps) {
   const { panel, close, confirm } = props
   const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  // Close before unmount so the browser can return focus to the opener.
+  useLayoutEffect(() => {
     const el = dialog.current!
     el.showModal()
     el.querySelector('textarea')?.focus()
@@ -152,25 +166,14 @@ export function Dialog(props: DialogProps) {
     >
       <div className="dialogInner" inert={props.saving} aria-busy={props.saving}>
         <header className="row">
-          <h2 id="dialogTitle">
-            {
-              {
-                new: 'New script',
-                edit: 'Edit script',
-                help: 'How to practice',
-                keys: 'Keyboard shortcuts',
-                clear: 'Clear this session?',
-                history: 'Clear script history?',
-                voice: 'Change voice?',
-                speed: 'Change speed?',
-              }[panel]
-            }
-          </h2>
+          <h2 id="dialogTitle">{typeof panel === 'object' ? panel.help : titles[panel]}</h2>
           <button className="icon" aria-label="Close" onClick={close}>
             <X size={20} />
           </button>
         </header>
-        {panel === 'new' || panel === 'edit' ? (
+        {typeof panel === 'object' ? (
+          <SectionHelp topic={panel.help} />
+        ) : panel === 'new' || panel === 'edit' ? (
           <Editor {...props} />
         ) : panel === 'help' ? (
           <>
@@ -183,26 +186,49 @@ export function Dialog(props: DialogProps) {
               word you want to practice.
             </p>
             <p>
+              Select the star beside a sentence number to save a phrase. Open <b>My favorites</b>
+              to review your recordings or practice saved phrases across scripts and videos.
+              Removing a star keeps your history.
+            </p>
+            <p>
+              Open <b>Daily Practice</b> for the Interactive English course. Choose a lesson, play
+              the demonstration and repeat it. <b>Explanation</b> plays the surrounding instruction.
+              <b> Exit lesson</b> returns to your previous practice.
+            </p>
+            <p>
               Use <b>Original audio</b> to import speech from a file or a YouTube video you can use.
               The YouTube option tries English captions first and falls back to Whisper. Preview the
               words and times before starting. The picture plays silently while you listen and
               record. <b>Edit</b> reopens the transcript.
             </p>
             <p>
+              Use <b>Play</b>, <b>Pause</b> and <b>Resume</b> below the video, or press Space. Drag
+              the slider or jump five seconds within the sentence. The circular arrow restarts the
+              sentence. Your place is saved for each video, even when you replay a take or close the
+              app. Use <b>Video volume</b> beside the speed selector to boost the original speaker
+              from 100% to 400%. You can adjust it while listening.
+            </p>
+            <p>
               <b>2. Repeat.</b> Press Record, speak the line, then press Stop. If you see Upload,
               choose an audio file or open the downloadable microphone version. Each take can be up
-              to 45 seconds. Press <b>Replay</b> beside <b>Retry</b> to hear your latest recording
-              of this sentence from the start. Playback skips silence at both ends and keeps pauses
-              within the sentence. Use <b>My volume</b> to boost your voice during replay and
-              comparisons. Choose 100% for the original volume. Your recording, AI voice and scores
-              stay unchanged.
+              to 45 seconds.
+            </p>
+            <p>
+              In <b>My recording</b>, drag the orange slider or jump five seconds to find a word.
+              Press <b>Pause</b> and <b>Resume</b> to keep your place. The circular arrow replays
+              your recording from the start. Use <b>Retry</b> to the right of the play button to
+              record again. You can switch to the video and back without losing your place in either
+              clip. Playback skips silence at both ends and keeps pauses within the sentence. Use{' '}
+              <b>My volume</b> to boost your voice during replay and comparisons. Choose 100% for
+              the original volume. Your recording, AI voice and scores stay unchanged.
             </p>
             <p>
               <b>3. Compare.</b> The lines show how each voice rises and falls relative to its usual
               pitch in that clip. Both run from start to end, even if you speak at different speeds.
-              Gaps mean no reliable pitch was detected. <b>Pitch overview</b> shows the latest take
-              of each recorded line in script order. Select a point to open that part of the
-              detailed pitch chart. Press <b>Play</b> to hear the reference from there.
+              Gaps mean no reliable pitch was detected. <b>Pitch overview</b> shows the current
+              reference in green before you press Play. Recording adds your orange curve to the same
+              chart. Select a point to open that part of the detailed pitch chart. Press <b>Play</b>{' '}
+              to hear the reference from there.
             </p>
             <p>
               With US voices, <b>Show words</b>
@@ -226,6 +252,11 @@ export function Dialog(props: DialogProps) {
               voice. Tap a sound in the word details for a practice tip.
             </p>
             <p>
+              Right-click or hold an underlined word to listen, compare or save it. You can also use
+              the star beside <b>Compare word</b>. Open <b>My favorites → Words</b> to review your
+              examples, check suggested words or practice a particular sound.
+            </p>
+            <p>
               <b>Expected</b> shows the US English target. <b>Detected</b> estimates which sound
               your recording was closer to at each position. Orange marks a possible difference. A{' '}
               raised <b>?</b> marks a word with one or more sounds the model couldn’t identify
@@ -237,9 +268,10 @@ export function Dialog(props: DialogProps) {
               record the full sentence again to compare grades.
             </p>
             <p>
-              <b>5. Review your take.</b> Choose <b>Report</b> below Replay for sentence scores and
-              a focused exercise. Play the example, try the change, then use Retry to see how the
-              scores changed. A missing word is an estimate. Listen to confirm it.
+              <b>5. Review your take.</b> Choose <b>Report</b> below the recording controls for
+              sentence scores and a focused exercise. Play the example, try the change, then use
+              Retry to see how the scores changed. A missing word is an estimate. Listen to confirm
+              it.
             </p>
             <p>
               In <b>Rhythm &amp; stress</b>, the first row is the reference and the second is your
@@ -273,6 +305,7 @@ export function Dialog(props: DialogProps) {
               P: 'Play both clips in sequence',
               T: 'Play both clips together',
               '← →': 'Change sentences or seek 0.05 s on the slider',
+              'Shift + F10': 'Open actions on a focused practice word',
               'Shift + ← →': 'Seek 0.01 s on the slider',
               Esc: 'Stop playback, discard recording or close dialog',
             }).map(([key, label]) => (
@@ -288,11 +321,11 @@ export function Dialog(props: DialogProps) {
               {panel === 'history' ? (
                 <>
                   Restart <b>{props.script.title}</b> at sentence one and remove its practiced
-                  marks, scores, recordings, reports and sound counts. This keeps the script and
-                  leaves the other scripts unchanged.
+                  marks, scores, recordings, reports and sound counts. Your script, favorites and
+                  other scripts’ progress stay in place.
                 </>
               ) : panel === 'clear' ? (
-                'This removes all imported media, custom scripts, saved practice history, recordings, reports and pronunciation counts from this browser and restores the default voice and speed.'
+                'This removes all imported media, Daily Practice lessons, custom scripts, favorites, saved practice history, recordings, reports and pronunciation counts from this browser and restores the default voice and speed.'
               ) : (
                 'This changes the reference across all scripts. You can review saved takes at their original voice and speed until you record those sentences again.'
               )}

@@ -3,7 +3,6 @@ import { usePitchWords } from './PitchWords'
 import {
   AudioLines,
   CheckCircle2,
-  CircleHelp,
   FileAudio,
   Headphones,
   Layers,
@@ -13,6 +12,7 @@ import {
   TriangleAlert,
 } from 'lucide-react'
 import { PlaybackControls } from './Playback'
+import { SectionHeading } from './SectionHelp'
 import { pitchPaths } from './pitchPaths'
 import type { Practice } from './usePractice'
 
@@ -173,7 +173,7 @@ const replayOptions = [
   },
 ] as const
 
-export function Pitch({ p, help, upload }: { p: Practice; help: () => void; upload: () => void }) {
+export function Pitch({ p, upload }: { p: Practice; upload: () => void }) {
   const { take, clip, error, mode, player } = p
   const last = p.history.get(p.index)
   const savedVoice = p.savedPhrase && !p.phrase && p.voiceNames.find((v) => v.id === last?.voice)
@@ -184,17 +184,7 @@ export function Pitch({ p, help, upload }: { p: Practice; help: () => void; uplo
   return (
     <section className="card feedback" id="pitch-comparison" tabIndex={-1}>
       <header className="row">
-        <h2>
-          Pitch comparison{' '}
-          <button
-            aria-label="How to read the pitch chart"
-            className="icon explain"
-            onClick={help}
-            disabled={p.busy}
-          >
-            <CircleHelp size={16} />
-          </button>
-        </h2>
+        <SectionHeading as="h2" title="Pitch comparison" />
         <div className="legend">
           <span>Reference</span>
           <span className="mine">You</span>
@@ -317,7 +307,9 @@ export function Pitch({ p, help, upload }: { p: Practice; help: () => void; uplo
       </div>
       {ref && self && (
         <details className="stats">
-          <summary>Timing and pitch details</summary>
+          <summary>
+            <SectionHeading title="Timing and pitch details" />
+          </summary>
           <table>
             <thead>
               <tr>

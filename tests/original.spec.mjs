@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { samples } from './samples.mjs'
+import { samples, observePeaks } from './samples.mjs'
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 async function importFile(page, file) {
@@ -30,14 +30,14 @@ test('Whisper imports a movie and keeps silent video in sync through practice, s
   await button(page, 'Stop preview 2').click()
   await button(page, 'Start practice').click()
   await expect(page.getByLabel('AI voice')).toHaveCount(0)
-  await expect(button(page, 'Listen')).toBeEnabled()
+  await expect(button(page, 'Play sentence')).toBeEnabled()
   const video = page.locator('video')
   await expect(video).toHaveJSProperty('muted', true)
   await button(page, 'Next sentence').click()
-  await expect(button(page, 'Listen')).toBeEnabled()
+  await expect(button(page, 'Play sentence')).toBeEnabled()
   await expect.poll(() => video.evaluate((el) => el.currentTime)).toBeCloseTo(start, 1)
   await page.getByLabel('Speaking speed').selectOption('0.8')
-  await button(page, 'Listen').click()
+  await button(page, 'Play sentence').click()
   await expect.poll(() => video.evaluate((el) => el.currentTime)).toBeGreaterThan(start + 0.25)
   expect(await video.evaluate((el) => el.playbackRate)).toBeCloseTo(0.8, 1)
   await button(page, 'Pause').click()
@@ -57,17 +57,55 @@ test('Whisper imports a movie and keeps silent video in sync through practice, s
   await expect.poll(() => video.evaluate((el) => el.currentTime)).toBeCloseTo(end, 1)
   await button(page, 'Replay').click()
   await expect.poll(() => video.evaluate((el) => el.currentTime)).toBeLessThan(start + 1)
+  await button(page, 'Pause sentence').click()
+  const position = page.getByLabel('Sentence position')
+  await position.fill('0.8')
   await page
     .locator('input[type=file]')
     .setInputFiles({ name: 'take.wav', mimeType: 'audio/wav', buffer: takes[1] })
   await expect(page.locator('.scorecard')).toBeVisible()
   await expect(page.locator('.passageWord:enabled').first()).toBeVisible()
+  await button(page, 'Replay my recording').click()
+  await expect(video).toHaveJSProperty('paused', false)
+  await button(page, 'Pause recording').click()
+  await expect(video).toHaveJSProperty('paused', true)
+  const recorded = page.getByLabel('Recording position')
+  await recorded.fill('1.25')
+  await expect(page.getByLabel('Playback position')).toHaveValue('1.25')
+  expect(Number(await position.inputValue())).toBeCloseTo(0.8, 3)
+  await expect.poll(() => video.evaluate((el) => el.currentTime)).toBeGreaterThan(start + 1)
+  await button(page, 'Stop playback').click()
+  await expect(recorded).toHaveValue('0')
+  await expect.poll(() => video.evaluate((el) => el.currentTime)).toBeCloseTo(start + 0.8, 1)
+  await button(page, 'Resume sentence').click()
+  await expect.poll(async () => Number(await position.inputValue())).toBeGreaterThan(0.9)
+  // Seeking the recording interrupts the video and preserves its current time.
+  await recorded.fill('0.4')
+  await expect(button(page, 'Resume sentence')).toBeEnabled()
+  const savedPosition = Number(await position.inputValue())
+  expect(savedPosition).toBeGreaterThan(0.9)
+  await button(page, 'Resume recording').click()
+  await expect.poll(async () => Number(await recorded.inputValue())).toBeGreaterThan(0.5)
+  await button(page, 'Resume sentence').click()
+  const held = Number(await recorded.inputValue())
+  expect(held).toBeGreaterThan(0.5)
+  await expect
+    .poll(async () => Number(await position.inputValue()))
+    .toBeGreaterThan(savedPosition + 0.05)
+  await button(page, 'Pause sentence').click()
+  const finalPosition = Number(await position.inputValue())
   await button(page, 'Play together').click()
   await expect(video).toHaveJSProperty('paused', false)
   await page.locator('.passageWord:enabled').last().click()
   await expect(page.getByLabel('Playback source')).toHaveValue('word')
   await expect.poll(() => video.evaluate((el) => el.currentTime)).toBeGreaterThan(start + 1)
   await expect(video).toHaveJSProperty('muted', true)
+  expect(Number(await recorded.inputValue())).toBeCloseTo(held, 3)
+  expect(Number(await position.inputValue())).toBeCloseTo(finalPosition, 3)
+  await expect(button(page, 'Compare word')).toBeVisible()
+  await expect
+    .poll(() => video.evaluate((el) => el.currentTime))
+    .toBeCloseTo(start + finalPosition, 1)
   const original = posted.filter(([url]) => url === '/api/original')
   expect(original.length).toBeGreaterThan(1)
   expect(original.every(([, body]) => body.pcm && body.voice === 'original')).toBe(true)
@@ -82,12 +120,15 @@ test('Whisper imports a movie and keeps silent video in sync through practice, s
   expect(posted.find(([url]) => url === '/api/take')[1].sentence.voice).toBe('original')
   await page.reload()
   await expect(button(page, 'Replay my recording')).toBeEnabled()
-  await expect.poll(() => video.evaluate((el) => el.currentTime)).toBeCloseTo(start, 1)
+  await expect(button(page, 'Resume sentence')).toBeEnabled()
+  await expect
+    .poll(() => video.evaluate((el) => el.currentTime))
+    .toBeCloseTo(start + finalPosition, 1)
   await button(page, 'Clear history for Talk').click()
   await button(page, 'Clear history').click()
   await expect(button(page, 'Replay my recording')).toHaveCount(0)
   await expect(video).toBeVisible()
-  await expect(button(page, 'Listen')).toBeEnabled()
+  await expect(button(page, 'Play sentence')).toBeEnabled()
   await button(page, 'Edit').click()
   await button(page, 'Remove import').click()
   await button(page, 'Remove').click()
@@ -95,6 +136,168 @@ test('Whisper imports a movie and keeps silent video in sync through practice, s
   await expect(page.getByLabel('AI voice')).toBeVisible()
   await page.reload()
   await expect(button(page, 'Talk')).toHaveCount(0)
+})
+
+test('Video volume boosts the soundtrack independently and keeps playback running', async ({
+  page,
+  request,
+}) => {
+  await observePeaks(page)
+  const { wav, movie, takes } = await samples(request)
+  // Leave headroom so doubling the soundtrack stays below the peak limiter.
+  for (let i = 44; i < wav.length; i += 2) wav.writeInt16LE(Math.round(wav.readInt16LE(i) / 5), i)
+  await importFile(page, { name: 'Quiet.wav', mimeType: 'audio/wav', buffer: wav })
+  await page.getByLabel('Attach separate video').setInputFiles({
+    name: 'Picture.mp4',
+    mimeType: 'video/mp4',
+    buffer: movie,
+  })
+  await button(page, 'Transcribe').click()
+  await button(page, 'Start practice').click()
+  const video = page.getByLabel('Video volume')
+  const mine = page.getByLabel('My volume')
+  await expect(video).toHaveValue('100')
+  await expect(mine).toHaveCount(0)
+  await expect(video.locator('option')).toHaveText(['100%', '125%', '150%', '200%', '300%', '400%'])
+  const peaks = () => page.evaluate(() => window.peaks)
+  async function measure(name) {
+    await button(page, name).click()
+    await expect(button(page, 'Pause')).toBeVisible()
+    await expect(button(page, 'Play')).toBeVisible()
+    return (await peaks()).at(-1)
+  }
+  const original = await measure('Play sentence')
+  expect(original).toBeGreaterThan(0)
+  await video.selectOption('200')
+  expect(await measure('Play sentence')).toBeCloseTo(2 * original, 4)
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'take.wav',
+    mimeType: 'audio/wav',
+    buffer: takes[0],
+  })
+  await expect(mine).toHaveValue('100')
+  const report = await page.locator('.nextTake').innerText()
+  const take = await measure('Replay my recording')
+  await video.selectOption('100')
+  expect(await measure('Replay my recording')).toBeCloseTo(take, 4)
+  await mine.selectOption('125')
+  await button(page, 'Play together').click()
+  await expect(button(page, 'Stop together')).toBeVisible()
+  const count = (await peaks()).length
+  await video.selectOption('300')
+  await expect(button(page, 'Stop together')).toBeVisible()
+  expect(await peaks()).toHaveLength(count)
+  await expect(page.locator('video')).toHaveJSProperty('muted', true)
+  await page.reload()
+  await expect(video).toHaveValue('300')
+  await expect(mine).toHaveValue('125')
+  await expect(page.locator('.nextTake')).toHaveText(report, { useInnerText: true })
+  await button(page, 'University classroom').click()
+  await expect(video).toHaveCount(0)
+})
+
+test('video controls pause, seek and restore the original position across speeds and visits', async ({
+  page,
+  request,
+}) => {
+  const { movie } = await samples(request)
+  await page.route('**/api/transcribe', (route) =>
+    route.fulfill({
+      json: {
+        words: [
+          {
+            text: 'Think about the last time you learned something new. How can we make this explanation easier to follow?',
+            start: 0,
+            end: 6.2,
+          },
+        ],
+      },
+    }),
+  )
+  await importFile(page, { name: 'A long passage.mp4', mimeType: 'video/mp4', buffer: movie })
+  await button(page, 'Transcribe').click()
+  await button(page, 'Start practice').click()
+  const bar = page.getByRole('group', { name: 'Video playback' })
+  const slider = bar.getByRole('slider', { name: 'Sentence position' })
+  const time = async () => Number(await slider.inputValue())
+  const frame = () => page.locator('video').evaluate((video) => video.currentTime)
+  await expect(button(bar, 'Play sentence')).toBeEnabled()
+  await expect(page.locator('.picture + .videoControls + .scene')).toBeVisible()
+  await expect(page.locator('.controls')).toContainText('Record')
+  const preview = page.locator('.pitchOverview [aria-current] .overviewPlot')
+  await expect(preview.locator('path.reference')).toHaveAttribute('d', /^M/)
+  await expect(preview.locator('path.take')).toHaveCount(0)
+  await expect(button(bar, 'Back 5 seconds')).toBeDisabled()
+  await button(bar, 'Play sentence').click()
+  await expect.poll(time).toBeGreaterThan(0.15)
+  await page.keyboard.press('Space')
+  await expect(button(bar, 'Resume sentence')).toBeEnabled()
+  await expect(preview.locator('i.reference')).toBeVisible()
+  const paused = await time()
+  await expect.poll(frame).toBeCloseTo(paused, 1)
+  await page.keyboard.press('Space')
+  await expect.poll(time).toBeGreaterThan(paused + 0.1)
+  await button(bar, 'Pause sentence').click()
+  await slider.fill('0.65')
+  await button(bar, 'Forward 5 seconds').click()
+  expect(await time()).toBeCloseTo(5.65, 2)
+  await expect.poll(frame).toBeCloseTo(5.65, 1)
+  await button(bar, 'Back 5 seconds').click()
+  expect(await time()).toBeCloseTo(0.65, 2)
+
+  // Scrubbing previews the video continuously but saves a single position.
+  await page.evaluate(() => {
+    window.changes = 0
+    window.addEventListener('coach-change', () => window.changes++)
+  })
+  const box = await slider.boundingBox()
+  const move = (fraction) =>
+    page.mouse.move(box.x + 8 + (box.width - 16) * fraction, box.y + box.height / 2, { steps: 6 })
+  await move(0.1)
+  await page.mouse.down()
+  await move(0.7)
+  expect(await time()).toBeCloseTo(Number(await slider.getAttribute('max')) * 0.7, 1)
+  expect(await page.evaluate(() => window.changes)).toBe(0)
+  await page.mouse.up()
+  await expect.poll(() => page.evaluate(() => window.changes)).toBe(1)
+  await expect(page.locator('video')).toHaveJSProperty('paused', true)
+
+  await slider.fill('2.15')
+  await page.getByLabel('Speaking speed').selectOption('0.8')
+  await expect(button(bar, 'Resume sentence')).toBeEnabled()
+  expect(await time()).toBeCloseTo(2.15, 2)
+  await expect.poll(frame).toBeCloseTo(2.15, 1)
+  expect(Number(await page.getByLabel('Playback position').inputValue())).toBeCloseTo(2.15 / 0.8, 1)
+  await button(bar, 'Back 5 seconds').click()
+  expect(await time()).toBe(0)
+  await button(bar, 'Forward 5 seconds').click()
+  await button(bar, 'Forward 5 seconds').click()
+  expect(await time()).toBeCloseTo(Number(await slider.getAttribute('max')), 2)
+  await expect(button(bar, 'Play sentence')).toBeEnabled()
+  await slider.fill('1.75')
+  await button(page, 'University classroom').click()
+  await expect(bar).toHaveCount(0)
+  await button(page, 'A long passage').click()
+  await expect(button(bar, 'Resume sentence')).toBeEnabled()
+  await expect.poll(frame).toBeCloseTo(1.75, 1)
+  await button(bar, 'Resume sentence').click()
+  await expect.poll(time).toBeGreaterThan(2)
+  const last = await time()
+  await page.reload()
+  await expect(button(bar, 'Resume sentence')).toBeEnabled()
+  expect(await time()).toBeGreaterThanOrEqual(last - 0.02)
+  expect(await time()).toBeLessThan(last + 0.5)
+  await expect(page.locator('video')).toHaveJSProperty('paused', true)
+  await page.setViewportSize({ width: 320, height: 740 })
+  await button(bar, 'Restart sentence').click()
+  await expect(button(bar, 'Pause sentence')).toBeEnabled()
+  await expect.poll(time).toBeLessThan(1)
+  await button(bar, 'Pause sentence').click()
+  expect(await bar.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await button(page, 'Stop playback').click()
+  await page.reload()
+  await expect(button(bar, 'Play sentence')).toBeEnabled()
+  expect(await time()).toBe(0)
 })
 
 test('audio and a separate silent video support timing edits, split, merge and source switching', async ({
@@ -144,7 +347,7 @@ test('audio and a separate silent video support timing edits, split, merge and s
   await page.getByLabel('End of sentence 1').fill('3')
   await text.first().fill('Think about the last time you learned something new!')
   await button(page, 'Start practice').click()
-  await expect(button(page, 'Listen')).toBeEnabled()
+  await expect(button(page, 'Play sentence')).toBeEnabled()
   await expect(page.locator('video')).toHaveJSProperty('muted', true)
   await expect(page.locator('.sentence p')).toHaveText(/new!$/)
   expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(390)
@@ -251,7 +454,7 @@ test('YouTube imports one ID with timed English captions and opens an existing l
   await button(page, 'Start practice').click()
   await expect(page.locator('video')).toHaveJSProperty('muted', true)
   await button(page, 'Next sentence').click()
-  await expect(button(page, 'Listen')).toBeEnabled()
+  await expect(button(page, 'Play sentence')).toBeEnabled()
   await page.reload()
   await button(page, 'Original audio').click()
   await button(page, 'YouTube').click()
