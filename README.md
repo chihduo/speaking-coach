@@ -7,14 +7,40 @@ your computer or private host without a paid service or API key.
 
 [Run locally](#run-locally) · [Practice](#practice) · [Daily Practice](#daily-practice) · [Import a lesson](#practice-with-original-audio) · [Pitch](#pitch-overview) · [Pronunciation](#pronunciation) · [Report](#practice-report) · [Playback](#playback-controls) · [Device sync](#continue-on-a-phone) · [All screenshots](docs/screenshots)
 
-![Shadowing studio with How to practice, Original audio and New script](docs/screenshots/studio.png)
+![Home with separate progress and Continue controls for Studio, Daily Practice and Favorites](docs/screenshots/home.png)
+
+## Home
+
+Open **Home** to see your current script, lesson and review queue side by side.
+Choose **Continue** on the relevant card or use the tabs to switch modes.
+The progress bars count distinct sentences or exercises with a recording.
+Moving to a later sentence changes your position without marking skipped lines
+as practiced. The example above uses a short demonstration lesson.
+
+| Mode | Direct link | What you can resume |
+| --- | --- | --- |
+| Shadowing Studio | `/#studio` | Your script or imported media, sentence, video position, voice and playback settings. **Browse scripts** jumps to the library. |
+| Daily Practice | `/#daily` | **Continue** on Home reopens your most recent lesson at the saved exercise. **All lessons** opens the course list. Each lesson keeps its own playback settings. |
+| My favorites | `/#favorites` | **Continue review** restores the saved phrase or word queue, including shuffled order, the current item and playback settings. **View favorites** opens the shared list. |
+
+The tabs remember the last view of each mode in this browser tab. Select
+the active course or review tab again to see its list. Back and Forward
+work between views. Reloading an open lesson keeps it open. If that lesson
+has been removed, its course list opens instead. Switching modes stops
+playback and preserves your place in a video.
+
+[See Home on a phone](docs/screenshots/home-phone.png) · [Add another course](docs/practice-modes.md)
 
 ## Practice
+
+Open **Shadowing Studio** for the script library and original audio imports.
+
+![Shadowing Studio with the mode tabs, Original audio and New script](docs/screenshots/studio.png)
 
 Select the circled **?** beside a heading for an explanation and a practice
 tip for that section. Opening help pauses playback. Close it with **×**, Esc
 or a tap outside the popup, then press **Resume** to keep listening.
-**How to practice** in the top bar opens the full guide.
+The **?** at the right of the top bar opens **How to practice**, the full guide.
 
 1. Open **University classroom** to try the first sentence, choose **New script**
    to paste your own text, or select **Original audio** to follow a speaker.
@@ -53,7 +79,7 @@ including a small margin for consonants and pauses inside the sentence.
 
 ### Recording settings
 
-Open **Settings** in the navigation bar (the gear on small screens). Turn on
+Open **Settings** using the gear in the navigation bar. Turn on
 **Auto-stop recording**, choose a mode and press **Save settings**. It starts
 off. This choice stays in the current browser for all practice, including
 Daily Practice. Each device and site address has its own recording preference.
@@ -74,8 +100,9 @@ only. **Discard** or **Esc** drops the take. The usual 45-second limit applies
 in every mode. Uploaded files are unaffected.
 
 The same dialog lets you adjust recording and video playback volume and show
-or hide words on the pitch chart. These preferences follow the studio or the
-current Daily Practice lesson and participate in optional device sync.
+or hide words on the pitch chart. These preferences are separate for the studio,
+the current course lesson and a Favorites review. They participate in
+optional device sync. The Settings dialog shows which set you are changing.
 
 ### Microphone and file upload
 
@@ -144,6 +171,10 @@ the star and count. The count includes both phrases and word examples.
   available. **Exit favorites** returns to your previous script, sentence and
   video position.
 
+Starting another review replaces the saved queue. Removing a bookmark
+also removes it from the queue. Moving through a review leaves the Studio
+sentence and course exercise in place.
+
 Favorites use the original sentence's history and media. A retry replaces
 the latest audio and full report and keeps earlier scores. Removing a star
 keeps the history. If you edit a script, unchanged sentences keep their stars.
@@ -202,7 +233,9 @@ Your studio script, position and playback settings stay in place.
    and pronunciation feedback. You can star phrases and words in the same
    **My favorites** list you use in the studio.
 4. Choose **All lessons** to browse the course or **Exit lesson** to return
-   to your previous practice. **Continue** resumes your last lesson.
+   to Shadowing Studio. **Continue** resumes your last lesson. To bookmark
+   a specific imported lesson, copy its address while it is open. A lesson link
+   opens an existing import on that device and never starts a download.
 
 ![Daily Practice with the video, demonstration controls and grouped exercises](docs/screenshots/daily-lesson.png)
 
@@ -547,10 +580,14 @@ The direct HTTP address and downloaded HTML client do not offer sync.
 2. Choose **Sync** → **Turn on sync** and keep the tab open until **Saved**
    appears. A first upload that includes videos can take several minutes.
 3. Open the same HTTPS address on the phone and turn on sync there. The app
-   restores scripts, favorites, sentence and video position, voice, speed, both volume settings, word display,
+   restores scripts, favorites, the review queue, sentence and video positions,
+   voice, speed, both volume settings, word display,
    scores, IPA, pitch, reports and saved sound counts. It fetches and caches
    a sentence's audio pair when you open that take. Imported audio and video
    can stream from the private host.
+
+The URL, current tab and list searches stay local to each browser tab.
+Syncing another device leaves your open lesson on screen.
 
 Wait for **Saved** before switching devices. The other browser checks on
 opening, when you return to the tab and every 15 seconds while visible.
@@ -633,6 +670,7 @@ Reductions, accents, noise and timing can influence the result. See the
 
 ### Development
 
+- [Practice modes](docs/practice-modes.md) explains the shared registry, playlist import strategies and resume behavior.
 - [Development plan](docs/development-plan.md) lists milestones and acceptance checks.
 - [Provider options](docs/provider-options.md) covers the local tools and possible integrations.
 - [Default settings](config/local.example.toml) apply unless you copy them to
