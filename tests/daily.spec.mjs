@@ -44,7 +44,7 @@ async function fixture(page, request, options = {}, withComments = false) {
   await page.route('**/api/settings', (route) =>
     route.fulfill({ json: { ...settings, youtube: true, ...options } }),
   )
-  await page.route('**/api/daily/thumbnail', (route) => route.fulfill({ status: 404 }))
+  await page.route('**/api/playlists/thumbnail', (route) => route.fulfill({ status: 404 }))
   const { movie, takes } = await samples(request)
   const clips = [takes[0], takes[0], takes[1]]
   const rate = takes[0].readUInt32LE(24)
@@ -101,7 +101,7 @@ async function fixture(page, request, options = {}, withComments = false) {
   wav.writeUInt32LE(wav.length - 8, 4)
   wav.writeUInt32LE(wav.length - 44, 40)
   const sent = []
-  await page.route('**/api/daily/lesson', async (route) => {
+  await page.route('**/api/playlists/lesson', async (route) => {
     sent.push(route.request().postDataJSON())
     const form = new FormData()
     form.set('video', new Blob([picture], { type: 'video/mp4' }), 'clip.mp4')
@@ -366,10 +366,10 @@ test('Daily Practice can cancel imports, retain the playlist on errors and retur
   request,
 }) => {
   await fixture(page, request)
-  await page.route('**/api/daily', (route) =>
+  await page.route('**/api/playlists?module=daily', (route) =>
     route.fulfill({ status: 502, json: { detail: 'Playlist unavailable' } }),
   )
-  await page.route('**/api/daily/lesson', async (route) => {
+  await page.route('**/api/playlists/lesson', async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 600))
     await route.abort()
   })

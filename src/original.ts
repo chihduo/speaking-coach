@@ -189,7 +189,7 @@ export async function youtubeMedia(
   progress: (bytes: number, total: number) => void,
   daily = false,
 ) {
-  const response = await request(daily ? 'daily/lesson' : 'youtube', { id }, signal)
+  const response = await request(daily ? 'playlists/lesson' : 'youtube', { id }, signal)
   const total = Number(response.headers.get('X-Media-Bytes'))
   let bytes = 0
   const body = response.body!.pipeThrough(

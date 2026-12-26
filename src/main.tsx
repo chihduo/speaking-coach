@@ -37,7 +37,8 @@ import { usePractice, type LessonView, type Practice } from './usePractice'
 import { ScriptPanel } from './ScriptPanel'
 import type { Preview } from './FavoriteAudio'
 import { Favorites, FavoriteQueue, StarButton } from './Favorites'
-import { DailyPractice } from './DailyPractice'
+import { PlaylistPractice } from './DailyPractice'
+import { modeById, type PlaylistMode } from './practiceModes'
 import { InstructorComments } from './InstructorComments'
 import { LessonTools, LessonSidebar, LessonDialog, type LessonPanel } from './Lesson'
 import { speeds } from './practiceStorage'
@@ -359,7 +360,8 @@ function Studio({
         </div>
       </div>
       {dashboard ? (
-        <DailyPractice
+        <PlaylistPractice
+          mode={modeById('daily') as PlaylistMode}
           p={p}
           back={() => daily(false)}
           available={!!settings.youtube && !!settings.transcription}

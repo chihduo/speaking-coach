@@ -222,3 +222,23 @@ export function extractExercises(
   const course: Course = { chapters: sections, exercises: results.map((r) => r.exercise) }
   return { course, lines: results.map((r) => r.line) }
 }
+
+// Ordinary speech keeps the Studio segmentation, including non-repeated lines.
+// Course metadata only adds chapter navigation and an isolated progress record.
+export function prepareLesson(
+  mode: Pick<import('./practiceModes').PlaylistMode, 'id' | 'strategy'>,
+  draft: { lines: Line[]; words?: Line[]; duration: number },
+  chapters: Chapter[],
+): { course: Course; lines: Line[] } {
+  if (mode.strategy === 'demonstrations') {
+    const { course, lines } = extractExercises(draft.words!, draft.lines, chapters, draft.duration)
+    return { course: { ...course, moduleId: mode.id }, lines }
+  }
+  const sections = chapters.filter((c) => c.start >= 0 && c.start < draft.duration)
+  if (!sections.length || sections[0].start > 0) sections.unshift({ title: 'Opening', start: 0 })
+  const exercises = draft.lines.map(({ start }) => {
+    const chapter = chapterAt(sections, start)
+    return { chapter, group: sections[chapter].title, examples: [] }
+  })
+  return { course: { moduleId: mode.id, chapters: sections, exercises }, lines: draft.lines }
+}

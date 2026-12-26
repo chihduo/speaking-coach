@@ -17,13 +17,15 @@ import { api, request } from './session'
 import { audioError } from './audio'
 import type { Practice } from './usePractice'
 import type { LastAttempt, Session } from './practiceStorage'
-import { catalog, playlistId } from './dailyCatalog'
+import { catalog } from './dailyCatalog'
+import { latestLesson, lessonsFor, type PlaylistMode } from './practiceModes'
+import { useViewSetting } from './useViewSetting'
 import { SectionHeading } from './SectionHelp'
 import { clock, transcribe, youtubeMedia } from './original'
-import { extractExercises } from './exercises'
+import { prepareLesson } from './exercises'
 
 type Lesson = (typeof catalog)[number]
-const cacheKey = 'speaking-coach.daily.catalog.v1'
+const cacheKey = (mode: PlaylistMode) => 'speaking-coach.' + mode.id + '.catalog.v1'
 const label = (n: number) => String(n).padStart(2, '0')
 const time = (n: number) =>
   n < 3600 ? clock(n) : Math.floor(n / 3600) + ':' + clock(n % 3600).padStart(5, '0')
@@ -32,9 +34,9 @@ const date = (n: number) =>
 export function reviewTake(take?: LastAttempt) {
   return (take?.scores?.overall ?? 10) < 8 || !!take?.grades?.some((v) => v != null && v < 7)
 }
-function loadCatalog(): Lesson[] {
+export function loadCatalog(mode: PlaylistMode): Lesson[] {
   try {
-    const saved = JSON.parse(localStorage.getItem(cacheKey) ?? 'null')
+    const saved = JSON.parse(localStorage.getItem(cacheKey(mode)) ?? 'null')
     if (
       Array.isArray(saved) &&
       saved.length &&
@@ -44,7 +46,7 @@ function loadCatalog(): Lesson[] {
   } catch {
     /* The built-in list remains available without storage. */
   }
-  return catalog
+  return mode.id === 'daily' ? catalog : []
 }
 
 function Cover({ lesson }: { lesson: Lesson }) {
@@ -55,7 +57,7 @@ function Cover({ lesson }: { lesson: Lesson }) {
     const watch = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return
       watch.disconnect()
-      request('daily/thumbnail', { id: lesson.id }, controller.signal)
+      request('playlists/thumbnail', { id: lesson.id }, controller.signal)
         .then((res) => res.blob())
         .then((blob) => {
           if (controller.signal.aborted) return
@@ -103,27 +105,28 @@ function summary(lesson: Lesson, i: number, sessions: Session[]) {
     num: label(i + 1),
     review: takes.filter(reviewTake).length,
     completed: !!total && practiced === total,
-    opened: Math.max(last, session?.daily?.opened ?? 0),
   }
 }
 
 const filters = ['All lessons', 'In progress', 'Completed', 'Review']
-export function DailyPractice({
+export function PlaylistPractice({
+  mode,
   p,
   back,
   available,
   linked,
   block,
 }: {
+  mode: PlaylistMode
   p: Practice
   back: () => void
   available: boolean
   linked: boolean
   block: (value: boolean) => void
 }) {
-  const [list, setList] = useState(loadCatalog)
-  const [filter, setFilter] = useState(0)
-  const [search, setSearch] = useState('')
+  const [list, setList] = useState(() => loadCatalog(mode))
+  const [filter, setFilter] = useViewSetting<number>(mode.id + '.filter', 0)
+  const [search, setSearch] = useViewSetting<string>(mode.id + '.search', '')
   const [error, setError] = useState('')
   const [refreshing, setRefreshing] = useState(false)
   const [importing, setImporting] = useState<Lesson>()
@@ -131,7 +134,10 @@ export function DailyPractice({
   const [progress, setProgress] = useState(0)
   const controller = useRef<AbortController | undefined>(undefined)
   const modal = useRef<HTMLDialogElement>(null)
-  useEffect(() => () => controller.current?.abort(), [])
+  useEffect(() => {
+    if (!list.length && available) void refresh()
+    return () => controller.current?.abort()
+  }, [available])
   useEffect(() => {
     if (importing) modal.current?.showModal()
     else modal.current?.close()
@@ -142,9 +148,17 @@ export function DailyPractice({
     const work = new AbortController()
     controller.current = work
     try {
-      const entries = await api<Lesson[]>('daily', undefined, work.signal)
+      const entries = await api<Lesson[]>(
+        'playlists?module=' + encodeURIComponent(mode.id),
+        undefined,
+        work.signal,
+      )
       setList(entries)
-      localStorage.setItem(cacheKey, JSON.stringify(entries))
+      try {
+        localStorage.setItem(cacheKey(mode), JSON.stringify(entries))
+      } catch {
+        // The refreshed index can still be used without local storage.
+      }
     } catch (e) {
       if (!work.signal.aborted) setError(audioError(e))
     } finally {
@@ -153,14 +167,19 @@ export function DailyPractice({
   }
   // Keep an imported lesson accessible if the channel later removes it.
   const all = [...list]
-  for (const { script } of p.sessions) {
+  const saved = lessonsFor(p.sessions, mode.id)
+  for (const { script } of saved) {
     const video = script.original?.youtube
     if (video && script.original?.course && !all.some((e) => e.id === video.id))
       all.push({ id: video.id, title: script.title, duration: script.original.duration })
   }
-  const rows = all.map((l, i) => summary(l, i, p.sessions))
-  const latest = rows.filter((r) => r.session).sort((a, b) => b.opened - a.opened)[0]
-  const featured = latest ?? rows.find((r) => r.lesson.id === 'YLQs4n1grAQ') ?? rows[0]
+  const rows = all.map((l, i) => summary(l, i, saved))
+  const latest = latestLesson(saved)
+  const featured =
+    (latest && rows.find((r) => r.session === latest)) ??
+    rows.find((r) => r.lesson.id === mode.firstLesson) ??
+    rows[0]
+  const sentences = mode.strategy === 'sentences'
   const shown = rows.filter(
     (r) =>
       [true, r.session && !r.completed, r.completed, r.review > 0][filter] &&
@@ -216,13 +235,8 @@ export function DailyPractice({
         true,
       )
       signal.throwIfAborted()
-      const { course, lines } = extractExercises(
-        draft.words!,
-        draft.lines,
-        video.chapters,
-        draft.duration,
-      )
-      setStage('Saving ' + lines.length + ' exercises…')
+      const { course, lines } = prepareLesson(mode, draft, video.chapters)
+      setStage('Saving ' + lines.length + (sentences ? ' sentences…' : ' exercises…'))
       await p.saveOriginal(
         lesson.title.slice(0, 80),
         lines.map((l) => l.text),
@@ -250,7 +264,11 @@ export function DailyPractice({
   return (
     <main className="wrap daily">
       <div className="row title">
-        <SectionHeading as="h1" title="Daily Practice" />
+        {mode.id === 'daily' ? (
+          <SectionHeading as="h1" title="Daily Practice" />
+        ) : (
+          <h1>{mode.title}</h1>
+        )}
         <button className="outline returnStudio" onClick={back} disabled={p.busy}>
           <ArrowLeft size={16} />
           Back to studio
@@ -267,8 +285,8 @@ export function DailyPractice({
             {featured.session ? (
               <>
                 <p>
-                  Exercise {featured.session.index + 1} of {featured.total} · {featured.practiced}{' '}
-                  practiced
+                  {sentences ? 'Sentence' : 'Exercise'} {featured.session.index + 1} of{' '}
+                  {featured.total} · {featured.practiced} practiced
                 </p>
                 <progress
                   max={featured.total}
@@ -278,9 +296,11 @@ export function DailyPractice({
               </>
             ) : (
               <p>
-                {featured.lesson.id === 'YLQs4n1grAQ'
-                  ? 'Start with ten short sentences, then practice longer variations.'
-                  : 'Practice the instructor’s examples one at a time.'}
+                {sentences
+                  ? 'Shadow the original speaker one sentence at a time.'
+                  : featured.lesson.id === 'YLQs4n1grAQ'
+                    ? 'Start with ten short sentences, then practice longer variations.'
+                    : 'Practice the instructor’s examples one at a time.'}
               </p>
             )}
           </div>
@@ -298,11 +318,11 @@ export function DailyPractice({
       <div className="dailyIntro row">
         <div>
           <a
-            href={'https://www.youtube.com/playlist?list=' + playlistId}
+            href={'https://www.youtube.com/playlist?list=' + mode.playlistId}
             target="_blank"
             rel="noreferrer"
           >
-            Interactive English <ExternalLink size={15} />
+            {mode.publisher} <ExternalLink size={15} />
           </a>
           <span>
             {rows.length} lessons · {rows.filter((r) => r.completed).length} completed
@@ -388,12 +408,18 @@ export function DailyPractice({
             </button>
           </article>
         ))}
-        {!shown.length && (
-          <p className="dailyEmpty">
-            {filter === 3
-              ? 'No matching exercises to review yet.'
-              : 'No lessons match this filter.'}
+        {refreshing && !shown.length ? (
+          <p className="dailyEmpty" role="status">
+            Loading lessons…
           </p>
+        ) : (
+          !shown.length && (
+            <p className="dailyEmpty">
+              {filter === 3
+                ? 'No matching exercises to review yet.'
+                : 'No lessons match this filter.'}
+            </p>
+          )
         )}
       </section>
       <dialog

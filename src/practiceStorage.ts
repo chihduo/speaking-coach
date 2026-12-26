@@ -139,7 +139,8 @@ function validOriginal(data: Original | undefined, count: number): data is Origi
         (!!data.course || !i || range[0] >= data.ranges[i - 1][1]),
     ) &&
     (!data.course ||
-      (!!data.youtube &&
+      ((!data.course.moduleId || typeof data.course.moduleId === 'string') &&
+        !!data.youtube &&
         /^[\w-]{11}$/.test(data.youtube.id) &&
         Array.isArray(data.course.chapters) &&
         data.course.chapters.length > 0 &&

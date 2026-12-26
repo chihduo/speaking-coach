@@ -1,5 +1,4 @@
-// Built-in course index. Refresh uses the same fixed playlist on the host.
-export const playlistId = 'PL22PlEs4C28OQqfekW9KaLA454EI54JUZ'
+// Offline starting list for Daily Practice.
 export const catalog = [
   {
     id: 'rjCwER1Cy7Y',
