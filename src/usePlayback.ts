@@ -279,14 +279,19 @@ export function usePlayback(
   function controlsFor(part: Part) {
     const running = playing && mode === part
     const position = positionFor(part)
-    const offset = part === 'reference' ? referenceOffset : 0
+    // Adding the trimmed offset back can round just below the original
+    // endpoint, leaving the sentence button on Resume after playback ends.
+    let time = position
+    if (part === 'reference' && position) {
+      time = position >= referencePlan.duration ? referenceDuration : position + referenceOffset
+    }
     return {
       duration: part === 'reference' ? referenceDuration : takePlan.duration,
-      time: position ? position + offset : 0,
+      time,
       playing: running,
       toggle: () => (running ? pause() : start(part, position)),
       seek: (value: number, action: SeekAction = running ? 'play' : 'pause') =>
-        seek(value - offset, action, part),
+        seek(value - (part === 'reference' ? referenceOffset : 0), action, part),
     }
   }
 

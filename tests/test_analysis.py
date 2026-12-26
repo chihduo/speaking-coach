@@ -44,6 +44,23 @@ def test_real_seconds_and_pauses():
     assert choose_cue(ref, paused).focus == "pause"
 
 
+def test_opening_noise_is_not_a_pause_and_real_pauses_remain():
+    rng = np.random.default_rng(42)
+    intro = np.zeros(int(rate * 0.64))
+    intro[1440:2080] = rng.normal(0, 0.025, 640)
+    first = tone(length=0.7)
+    second = tone(length=0.8)
+    plain = Praat().analyze(np.r_[intro, first, second], rate)
+    assert plain.start == pytest.approx(0.64, abs=0.015)
+    assert plain.points[0][0] >= plain.start
+    assert plain.summary.duration == pytest.approx(1.5, abs=0.015)
+    assert plain.summary.pause == 0
+    assert choose_cue(measurements(np.r_[first, second]), plain.summary).focus == "match"
+    paused = Praat().analyze(np.r_[intro, first, np.zeros(4800), second], rate)
+    assert paused.summary.pause == pytest.approx(0.3, abs=0.015)
+    assert paused.summary.duration == pytest.approx(1.8, abs=0.015)
+
+
 def test_cue_does_not_guess_unvoiced_ending():
     ref = Summary(duration=2, pause=0, spread=4, ending=4)
     clue = choose_cue(ref, ref.model_copy(update={"ending": None}))

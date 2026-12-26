@@ -68,8 +68,11 @@ a new take. The circular arrow replays your recording from the beginning.
 The app saves a speech start point for each voice alongside the original
 audio. **Listen**, **Play**, **Play both** and **Together** skip the quiet
 lead-in, leaving up to 10 milliseconds before the detected sound to protect
-soft consonants. Pauses inside the sentence stay intact. Older takes get
-their start points when you open them. You do not need to record again.
+soft consonants. The app skips isolated noises before the first word and
+keeps pauses inside the sentence. Older takes get updated start points when
+you open them, without changing the original audio or score history. If a
+saved pause may have been part of the skipped opening, the timing panel
+marks it **Uncertain**.
 
 You can switch to the video or compare a word and then resume your recording
 where you left off. The recording position resets when you change sentences,

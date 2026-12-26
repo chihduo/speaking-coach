@@ -50,3 +50,31 @@ test('a soft first sound before the analysis threshold and a clip with no lead-i
     markOnset(sound(samples, 16000), { ...profile, start: 0, points: [[0.03, 1]] }).onset,
   ).toBe(0)
 })
+
+test('a saved early noise marker is replaced by the sound connected to the first pitched frame', () => {
+  const rate = 48000
+  const input = new Float32Array(rate * 2)
+  // The old detector accepted a noise lasting at least 60 ms even when
+  // a much longer quiet stretch separated it from speech.
+  input.fill(0.006, rate * 0.09, rate * 0.17)
+  input.fill(0.0003, rate * 0.17, rate * 0.63)
+  input.fill(0.009, rate * 0.63, rate * 0.65)
+  input.fill(0.15, rate * 0.65, rate * 1.4)
+  const old = { start: 0.09, onset: 0.09, points: [[0.655, 0]], summary: { duration: 1.31 } }
+  const updated = markOnset(sound(input, rate), old)
+  expect(updated.onset).toBeCloseTo(0.63, 3)
+  expect(speechWindow(updated).duration).toBeCloseTo(0.77, 3)
+  expect(old.onset).toBe(0.09)
+  expect(markOnset(sound(input, rate), updated)).toBe(updated)
+})
+
+test('a short isolated sound before speech is skipped without dropping a sustained consonant', () => {
+  const rate = 24000
+  const input = new Float32Array(rate)
+  input.fill(0.005, 0, rate * 0.02)
+  input.fill(0.06, rate * 0.065)
+  const old = { start: 0, onset: 0, points: [[0.075, 0]], summary: { duration: 1 } }
+  expect(markOnset(sound(input, rate), old).onset).toBeCloseTo(0.065, 3)
+  input.fill(0.005, 0, rate * 0.04)
+  expect(markOnset(sound(input, rate), old).onset).toBe(0)
+})

@@ -18,6 +18,7 @@ export type Summary = { duration: number; pause: number; spread: number; ending:
 export type Profile = {
   start: number
   onset?: number
+  onsetVersion?: number
   summary: Summary
   points: [number, number][]
 }

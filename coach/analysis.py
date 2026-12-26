@@ -65,9 +65,7 @@ class Praat:
         signal = samples[start * frame : stop * frame]
         if np.mean(np.abs(signal) > 0.985) > 0.006:
             raise BadTake("The audio is clipping. Move a little farther from the microphone.")
-        gap = int(np.max(np.diff(active)) - 1)
-        duration = (stop - start) / 100
-        # Frames are centered relative to the trimmed recording.
+        # Frames are centered relative to the original analysis window.
         track = parselmouth.Sound(signal, sampling_frequency=16000).to_pitch_ac(
             time_step=0.01,
             pitch_floor=65,
@@ -79,7 +77,16 @@ class Praat:
         times = track.xs()
         mask = (hz > 0) & (energy[start + (times * 100).astype(int)] > threshold)
         t, hz = times[mask], hz[mask]
-        if len(t) < max(12, len(active) * 0.20):
+        # An opening sound followed by quiet before the first pitched frame
+        # is outside the phrase. Do not score that gap as a learner's pause.
+        # Leave pitch and word timestamps on the original audio clock.
+        if len(t):
+            first_voiced = start + int(t[0] * 100)
+            lead = active[active <= first_voiced]
+            breaks = np.flatnonzero(np.diff(lead) > 12)
+            if len(breaks):
+                active = active[breaks[-1] + 1 :]
+        if len(active) < 16 or len(t) < max(12, len(active) * 0.20):
             raise BadTake(
                 "Pitch was hard to hear. Try again in a quieter place, with a clear speaking voice."
             )
@@ -92,13 +99,15 @@ class Praat:
             for x, y in zip(t[keep], pitch[keep])
         ]
         low, high = np.percentile(pitch, [10, 90])
+        speech_start = int(active[0])
+        gap = int(np.max(np.diff(active)) - 1)
         summary = Summary(
-            duration=duration,
+            duration=(stop - speech_start) / 100,
             pause=gap / 100 if gap >= 25 else 0,
             spread=round(float(high - low), 2),
             ending=final_movement(t, pitch),
         )
-        return Profile(start / 100, summary, points)
+        return Profile(speech_start / 100, summary, points)
 
 
 @dataclass

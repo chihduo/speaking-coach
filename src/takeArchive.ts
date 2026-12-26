@@ -173,8 +173,8 @@ export async function readTake(phrase: Phrase): Promise<Take> {
       }
     }).catch(() => {}) // Playback still works if the local cache is full.
   }
-  // Older local and synced takes predate onset markers. Derive them on
-  // demand without rewriting shared reports or changing any grades.
+  // Refresh missing or outdated speech markers on demand without rewriting
+  // shared reports or changing any grades.
   const buffer = unpack(pair.learner)
   const reference = unpack(pair.reference)
   return {

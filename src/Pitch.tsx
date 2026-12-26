@@ -14,6 +14,8 @@ import {
 import { PlaybackControls } from './Playback'
 import { SectionHeading } from './SectionHelp'
 import { pitchPaths } from './pitchPaths'
+import { speechWindow } from './phraseTiming'
+import type { Profile } from './session'
 import type { Practice } from './usePractice'
 
 function Graph({ p, showWords }: { p: Practice; showWords: boolean }) {
@@ -173,14 +175,28 @@ const replayOptions = [
   },
 ] as const
 
+// Older reports store only the longest gap, without its location. If the
+// newly excluded lead-in could contain that gap, don't coach it as a pause.
+function timing(profile: Profile) {
+  const { start, duration } = speechWindow(profile)
+  const { pause } = profile.summary
+  const beforeSpeech = start - profile.start
+  return {
+    ...profile.summary,
+    duration,
+    pause: pause && beforeSpeech >= 0.12 && pause <= beforeSpeech + 0.02 ? null : pause,
+  }
+}
+
 export function Pitch({ p, upload }: { p: Practice; upload: () => void }) {
   const { take, clip, error, mode, player } = p
   const last = p.history.get(p.index)
   const savedVoice = p.savedPhrase && !p.phrase && p.voiceNames.find((v) => v.id === last?.voice)
   const { showWords, setShowWords } = p
   const hasWords = clip?.words?.some((word) => word?.bounds)
-  const ref = clip?.profile.summary
-  const self = take?.profile.summary
+  const ref = clip && timing(clip.profile)
+  const self = take && timing(take.profile)
+  const uncertainPause = ref?.pause === null || self?.pause === null
   return (
     <section className="card feedback" id="pitch-comparison" tabIndex={-1}>
       <header className="row">
@@ -266,6 +282,14 @@ export function Pitch({ p, upload }: { p: Practice; upload: () => void }) {
             <AudioLines />
             Analyzing your take…
           </>
+        ) : uncertainPause && take?.cue.focus === 'pause' ? (
+          <>
+            <Lightbulb />
+            <div>
+              <strong>Opening noise skipped.</strong> The saved pause may have occurred before the
+              first word. Press Together to compare both voices from the start of speech.
+            </div>
+          </>
         ) : take ? (
           <>
             {take.cue.focus === 'match' ? <CheckCircle2 /> : <Lightbulb />}
@@ -328,7 +352,13 @@ export function Pitch({ p, upload }: { p: Practice; upload: () => void }) {
               <tr>
                 <th>Longest pause</th>
                 {[ref, self].map((m, i) => (
-                  <td key={i}>{m.pause ? m.pause.toFixed(2) + ' s' : 'Under 0.25 s'}</td>
+                  <td key={i}>
+                    {m.pause === null
+                      ? 'Uncertain'
+                      : m.pause
+                        ? m.pause.toFixed(2) + ' s'
+                        : 'Under 0.25 s'}
+                  </td>
                 ))}
               </tr>
               <tr>

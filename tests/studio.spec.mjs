@@ -397,8 +397,16 @@ test('speech starts stay aligned across a reload and when opening a legacy audio
         const key = ['lecture', 0]
         const report = await result(reports.get(key))
         if (legacy) {
-          delete report.profile.onset
+          // A previous release saved premature starts. Other takes have no marker.
+          delete report.profile.onsetVersion
+          const profile = report.profile
+          profile.onset = 0.09
+          profile.summary.duration += profile.start - profile.onset
+          profile.summary.pause = profile.start - profile.onset - 0.04
+          profile.start = profile.onset
+          report.cue.focus = 'pause'
           delete report.reference.profile.onset
+          delete report.reference.profile.onsetVersion
           await result(reports.put(report, key))
         }
         return [report.reference.profile.onset, report.profile.onset]
@@ -428,6 +436,10 @@ test('speech starts stay aligned across a reload and when opening a legacy audio
     expect(cursors).toHaveLength(2)
     expect(cursors[0]).toBeCloseTo(cursors[1], 0)
     expect(cursors[0]).toBeGreaterThan(10)
+    if (legacy) {
+      await expect(page.locator('.advice')).toContainText('Opening noise skipped')
+      await expect(page.locator('.stats')).toContainText('Uncertain')
+    }
     await button(page, 'Reference, word 2, morning').click()
     await expect.poll(() => page.evaluate(() => window.starts.length)).toBe(4)
     expect(await page.evaluate(() => window.starts[2].offset)).toBeCloseTo(

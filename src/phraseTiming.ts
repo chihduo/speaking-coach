@@ -1,9 +1,17 @@
 import type { Profile } from './session'
 
+// Version 1 could keep a sustained microphone noise separated from speech
+// by a long gap. Recheck older markers in memory when their audio is loaded.
+const onsetVersion = 2
+
 // Keep original seconds for word clips, analysis and video. Store the first
 // sustained sound separately so a replay needs no audio scan or server call.
 export function markOnset(buffer: AudioBuffer, profile: Profile): Profile {
-  if (profile.onset !== undefined) return profile
+  if (profile.onsetVersion === onsetVersion && profile.onset !== undefined) return profile
+  return { ...profile, onset: findOnset(buffer, profile), onsetVersion }
+}
+
+function findOnset(buffer: AudioBuffer, profile: Profile) {
   // The analysis gate can miss a soft consonant or open on a stray click.
   // Look back from that gate and include the first pitched sound for context.
   const voiced = profile.points[0]?.[0] ?? profile.start
@@ -23,7 +31,7 @@ export function markOnset(buffer: AudioBuffer, profile: Profile): Profile {
     }
     levels.push(Math.sqrt(power / ((to - from) * channels.length)))
   }
-  if (!levels.length) return { ...profile, onset: profile.start }
+  if (!levels.length) return profile.start
   const sorted = [...levels].sort((a, b) => a - b)
   const floor = sorted[Math.floor(sorted.length * 0.05)]
   const voice = Math.max(...levels.slice(-16))
@@ -31,16 +39,19 @@ export function markOnset(buffer: AudioBuffer, profile: Profile): Profile {
   // after a quiet "th" must not raise the gate and cut off the consonant.
   const threshold = Math.max(0.001, Math.min(2.5 * floor, voice * 0.15))
   const active = levels.map((level) => level > threshold)
-  for (let i = 0; i < levels.length; i++) {
-    const at = first + i * step
-    if (at > voiced) break
+  // Follow the sound into the first pitched frame. A quiet gap of 120 ms
+  // separates even a sustained opening noise from speech. A short tap needs
+  // only 30 ms of separation. Never skip a pause after the voice has begun.
+  let start = -1
+  let previous = -1
+  for (let i = 0; i < levels.length && first + i * step <= voiced; i++) {
     if (!active[i] || active.slice(i, i + 5).filter(Boolean).length < 3) continue
-    // Suppress isolated taps far ahead of speech. Once a sustained sound
-    // starts, leave every pause inside the phrase intact.
-    if (at < voiced - 0.12 && active.slice(i, i + 24).filter(Boolean).length < 12) continue
-    return { ...profile, onset: at }
+    const gap = i - previous
+    if (start < 0 || gap >= 24 || (gap >= 6 && previous - start < 5)) start = i
+    previous = i
   }
-  return { ...profile, onset: profile.start }
+  if (start < 0) return profile.start
+  return first + start * step
 }
 
 export function speechWindow(profile: Profile) {

@@ -168,6 +168,8 @@ test('Video volume boosts the soundtrack independently and keeps playback runnin
   }
   const original = await measure('Play sentence')
   expect(original).toBeGreaterThan(0)
+  await expect(button(page, 'Play sentence')).toBeEnabled()
+  await expect(button(page, 'Forward 5 seconds')).toBeDisabled()
   await video.selectOption('200')
   expect(await measure('Play sentence')).toBeCloseTo(2 * original, 4)
   await page.locator('input[type=file]').setInputFiles({
