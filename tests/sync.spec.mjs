@@ -97,6 +97,28 @@ test('private sync migrates an existing movie, transfers a take, and reconciles 
     await expect(phone.locator('.graph').first()).toBeVisible()
     await expect(phone.locator('video')).toHaveJSProperty('muted', true)
     await expect(phone.locator('video')).toHaveAttribute('src', /^\/api\/sync\/files\/video-/)
+    // A preference change from the other device should leave the local
+    // word selection, recording transport and video element undisturbed.
+    const word = phone.getByLabel('Word to practice')
+    const recording = phone.getByLabel('Recording position')
+    const selected = (await word.inputValue()) === '1' ? '0' : '1'
+    await word.selectOption(selected)
+    await recording.fill('0.35')
+    await expect(button(phone, 'Resume recording')).toBeEnabled()
+    await phone.evaluate(() => (window.movie = document.querySelector('video')))
+    const fileCount = () => files.filter((r) => r.url().includes('/pair-')).length
+    const before = fileCount()
+    await page.getByLabel('Video volume').selectOption('200')
+    await saved(page)
+    await focus(phone)
+    await expect(phone.getByLabel('Video volume')).toHaveValue('200')
+    await saved(phone)
+    await expect(word).toHaveValue(selected)
+    await expect(button(phone, 'Resume recording')).toBeEnabled()
+    expect(Number(await recording.inputValue())).toBeCloseTo(0.35, 2)
+    expect(await phone.evaluate(() => window.movie === document.querySelector('video'))).toBe(true)
+    expect(fileCount()).toBe(before)
+
     await button(phone, 'My favorites (2)').click()
     await phone.getByRole('tab', { name: 'Words 1' }).click()
     await expect(phone.getByRole('article')).toContainText('Talk · Sentence 2 · Word 2')
@@ -271,4 +293,90 @@ test('private sync migrates an existing movie, transfers a take, and reconciles 
   } finally {
     await phone.close()
   }
+})
+
+test('incoming sync and changes from another tab update bookmarks without restarting practice', async ({
+  page,
+}) => {
+  const context = page.context()
+  await context.setExtraHTTPHeaders(owner)
+  let version = 0,
+    data,
+    writes = 0,
+    reads = 0
+  await context.route('**/api/sync**', (route) => {
+    const req = route.request()
+    if (req.method() === 'POST') {
+      writes++
+      data = req.postDataJSON().data
+      return route.fulfill({ json: { version: ++version } })
+    }
+    reads++
+    return Number(new URL(req.url()).searchParams.get('since')) === version
+      ? route.fulfill({ status: 204 })
+      : route.fulfill({ json: { version, data } })
+  })
+  const requests = []
+  page.on('request', (req) => {
+    if (req.url().endsWith('/api/reference')) requests.push(req.postDataJSON().text)
+  })
+  await page.goto('/')
+  await enable(page)
+  await button(page, 'Shadowing Studio').click()
+  await expect(button(page, 'Listen')).toBeEnabled()
+  await expect.poll(() => requests.length).toBe(2)
+  await page.evaluate(() => {
+    window.player = document.querySelector('.player')
+    window.scripts = document.querySelector('.library')
+  })
+  const stillPracticing = async () => {
+    expect(
+      await page.evaluate(
+        () =>
+          window.player === document.querySelector('.player') &&
+          window.scripts === document.querySelector('.library'),
+      ),
+    ).toBe(true)
+    expect(requests).toHaveLength(2)
+    await saved(page)
+  }
+  const remoteEdit = async (change) => {
+    const next = structuredClone(data)
+    change(next.practice)
+    data = next
+    version++
+    const response = page.waitForResponse(
+      (r) => r.url().includes('/api/sync?') && r.status() === 200,
+    )
+    await focus(page)
+    await response
+  }
+  await remoteEdit((practice) => {
+    practice.sessions[1].favorites = [[0, Date.now()]]
+  })
+  await expect(button(page, 'My favorites (1)')).toBeVisible()
+  await stillPracticing()
+  // A different property order is not a new edit on this device.
+  await remoteEdit((practice) => {
+    const { sessions, ...rest } = practice
+    for (const key of Object.keys(practice)) delete practice[key]
+    Object.assign(practice, { sessions, ...rest })
+  })
+  const checkpoint = page.waitForResponse((r) => r.url().endsWith('/api/sync?since=' + version))
+  await focus(page)
+  await checkpoint
+  await stillPracticing()
+  const other = await context.newPage()
+  await other.goto('/#studio')
+  await saved(other)
+  await button(other, 'Add to favorites').click()
+  await expect(button(page, 'My favorites (2)')).toBeVisible()
+  await saved(other)
+  await stillPracticing()
+  await expect.poll(() => writes).toBe(2)
+  const polls = reads
+  await focus(page)
+  await expect.poll(() => reads).toBeGreaterThan(polls)
+  await stillPracticing()
+  expect(writes).toBe(2)
 })

@@ -15,7 +15,7 @@ export function useSync(
   settings: Settings,
   blocked: boolean,
   warning: string,
-  refresh: () => void,
+  applySync: () => void,
 ) {
   const account = standalone ? undefined : settings.sync
   const [link, setLink] = useState(() => {
@@ -30,10 +30,25 @@ export function useSync(
   const [status, setStatus] = useState<Status>({
     label: enabled ? 'Syncing' : paused ? 'Paused' : 'Sync',
   })
-  const current = useRef({ blocked, warning, refresh })
-  current.current = { blocked, warning, refresh }
+  const current = useRef({ blocked, warning, applySync })
+  current.current = { blocked, warning, applySync }
   const manual = useRef<(choice?: Choice) => void>(() => {})
   const resume = useRef(() => {})
+
+  // Another tab can pause or reconnect sync without replacing this screen.
+  useEffect(() => {
+    if (!account) return
+    function preferenceChanged(e: StorageEvent) {
+      if (e.key !== preference && e.key !== null) return
+      const value = e.newValue
+      setLink(value)
+      setStatus({
+        label: value === account ? 'Syncing' : value === 'paused-' + account ? 'Paused' : 'Sync',
+      })
+    }
+    window.addEventListener('storage', preferenceChanged)
+    return () => window.removeEventListener('storage', preferenceChanged)
+  }, [account])
 
   useEffect(() => {
     if (!enabled || !account) return
@@ -44,7 +59,7 @@ export function useSync(
       running = false,
       queued = false,
       dirty = false,
-      reload = false
+      pendingStorage = false
     let resolution: Choice | undefined
     function progress(detail: string) {
       if (!signal.aborted) setStatus({ label: 'Syncing', detail })
@@ -56,15 +71,15 @@ export function useSync(
     }
     async function run() {
       if (signal.aborted || running || current.current.blocked) return
-      if (reload) {
-        current.current.refresh()
-        return
-      }
       queued = false
       if (current.current.warning) {
         queued = true
         setStatus({ label: 'Retry', detail: current.current.warning })
         return
+      }
+      if (pendingStorage) {
+        pendingStorage = false
+        current.current.applySync()
       }
       if (!navigator.onLine) {
         setStatus({ label: 'Offline' })
@@ -82,8 +97,12 @@ export function useSync(
           : await sync()
         if (signal.aborted) return
         if (changed) {
-          current.current.refresh()
-          return
+          if (current.current.blocked) {
+            pendingStorage = true
+            queued = true
+            return
+          }
+          current.current.applySync()
         }
         if (!dirty) setStatus({ label: 'Saved' })
       } catch (error) {
@@ -122,8 +141,8 @@ export function useSync(
       setStatus({ label: 'Offline' })
     }
     function storage(e: StorageEvent) {
-      if (e.key === preference || e.key === storageKey || e.key === null) {
-        reload = true
+      if (e.key === storageKey || e.key === null) {
+        pendingStorage = true
         schedule()
       }
     }

@@ -234,9 +234,21 @@ test('Lesson 02 stays open through sync after Continue and Resume', async ({ pag
     await expect.poll(() => version).toBeGreaterThan(previous)
     await expect(page.locator('.syncButton')).toHaveText('Saved')
     await button(page, 'Review mistakes').click()
+    const search = page.getByLabel('Find an exercise')
+    await search.fill('phrase')
+    await search.focus()
+    await page.evaluate(() => {
+      window.lessonVideo = document.querySelector('video')
+      window.lessonInput = document.activeElement
+    })
     data.practice.sessions.find((s) => s.original?.course).daily.videoVolume = volume
     await refresh()
     await expect(page.getByLabel('Video volume')).toHaveValue(String(volume))
+    expect(await page.evaluate(() => window.lessonVideo === document.querySelector('video'))).toBe(
+      true,
+    )
+    expect(await page.evaluate(() => window.lessonInput === document.activeElement)).toBe(true)
+    await expect(search).toHaveValue('phrase')
     await expect(page.locator('.sentence p')).toHaveText(second)
     await expect(button(page, 'Review mistakes')).toHaveAttribute('aria-pressed', 'true')
     await expect(button(page, 'Resume sentence')).toBeEnabled()

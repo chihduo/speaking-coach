@@ -25,6 +25,7 @@ import {
   lessonSettings,
   newSession,
   resolveReview,
+  type PracticeState,
   type ReviewQueue,
   useSavedPractice,
   wordKey,
@@ -52,15 +53,25 @@ import { useSoundProfile } from './useSoundProfile'
 type Mode = 'idle' | 'requesting' | 'recording' | 'analyzing'
 
 export type Favorite = { scriptIndex: number; index: number; target?: WordTarget }
-export function usePractice(settings: Settings, navigation: Navigation, afterSync: boolean) {
-  const { module, detail, navigate } = navigation
-  const { practice, setPractice, storageWarning } = useSavedPractice(settings)
+function savedQueue(practice: PracticeState) {
   const { sessions } = practice
-  const [recordingPrefs, setRecordingPrefs] = useState(() =>
-    readRecordingPreferences(!!settings.smartStop),
-  )
-  const [stopHint, setStopHint] = useState('')
-  const monitor = useRef<AutoStop | undefined>(undefined)
+  const review = resolveReview(practice.review, sessions)
+  if (!review) return
+  const byId = new Map(sessions.map((s, i) => [s.id, i]))
+  return {
+    ...review,
+    items: review.items.map(({ id, index, target }) => ({
+      scriptIndex: byId.get(id)!,
+      index,
+      target,
+    })),
+  }
+}
+
+// Resolve the same route against both the current and incoming libraries.
+// Session IDs survive insertions and removals elsewhere in the library.
+function selection(practice: PracticeState, { module, detail }: Navigation) {
+  const { sessions } = practice
   // A lesson overlays the studio selection. Leave its script, favorites queue
   // and playback preferences exactly where the learner left them.
   const courseIndex =
@@ -72,21 +83,61 @@ export function usePractice(settings: Settings, navigation: Navigation, afterSyn
         )
       : -1
   const daily = courseIndex >= 0 ? sessions[courseIndex].daily : undefined
-  const savedReview = useMemo(() => {
-    const review = resolveReview(practice.review, sessions)
-    if (!review) return
-    const byId = new Map(sessions.map((s, i) => [s.id, i]))
-    return {
-      ...review,
-      items: review.items.map(({ id, index, target }) => ({
-        scriptIndex: byId.get(id)!,
-        index,
-        target,
-      })),
-    }
-  }, [practice.review, sessions])
+  const savedReview = savedQueue(practice)
   const queue = module?.kind === 'favorites' && detail === 'review' ? savedReview : undefined
   const inPractice = module?.kind === 'studio' || courseIndex >= 0 || !!queue
+  const item = queue?.items[queue.cursor]
+  const target = item?.target
+  const activeScript = courseIndex >= 0 ? courseIndex : (item?.scriptIndex ?? practice.activeScript)
+  const session = sessions[activeScript]
+  const { script } = session
+  const index = item?.index ?? session.index
+  const videoProgress = queue?.videoProgress ?? session.videoProgress
+  const speed = daily?.speed ?? queue?.speed ?? practice.speed
+  const course = courseIndex >= 0 ? script.original?.course : undefined
+  const voice = script.original ? 'original' : (queue?.voice ?? practice.voice)
+  return {
+    session,
+    activeScript,
+    index,
+    videoProgress,
+    speed,
+    voice,
+    course,
+    daily,
+    savedReview,
+    queue,
+    inPractice,
+    item,
+    target,
+  }
+}
+
+export function usePractice(settings: Settings, navigation: Navigation) {
+  const { module, navigate } = navigation
+  const { practice, setPractice, storageWarning, applyStoredPractice } = useSavedPractice(settings)
+  const { sessions } = practice
+  const [recordingPrefs, setRecordingPrefs] = useState(() =>
+    readRecordingPreferences(!!settings.smartStop),
+  )
+  const [stopHint, setStopHint] = useState('')
+  const monitor = useRef<AutoStop | undefined>(undefined)
+  const {
+    session,
+    activeScript,
+    index,
+    videoProgress,
+    speed,
+    voice,
+    course,
+    daily,
+    savedReview,
+    queue,
+    inPractice,
+    item,
+    target,
+  } = useMemo(() => selection(practice, navigation), [practice, navigation.route])
+  const { id, script, favorites, wordFavorites, takes: records, history, restored } = session
   const { takeVolume, videoVolume, showWords } = daily ?? queue ?? practice
   function updateReview(next: Partial<ReviewQueue>) {
     setPractice((current) => {
@@ -94,23 +145,6 @@ export function usePractice(settings: Settings, navigation: Navigation, afterSyn
       return review ? { ...current, review: { ...review, ...next } } : current
     })
   }
-  const item = queue?.items[queue.cursor]
-  const target = item?.target
-  const activeScript = courseIndex >= 0 ? courseIndex : (item?.scriptIndex ?? practice.activeScript)
-  const {
-    id,
-    script,
-    favorites,
-    wordFavorites,
-    takes: records,
-    history,
-    restored,
-  } = sessions[activeScript]
-  const index = item?.index ?? sessions[activeScript].index
-  const videoProgress = queue?.videoProgress ?? sessions[activeScript].videoProgress
-  const speed = daily?.speed ?? queue?.speed ?? practice.speed
-  const course = courseIndex >= 0 ? script.original?.course : undefined
-  const voice = script.original ? 'original' : (queue?.voice ?? practice.voice)
   const count = sessions.reduce((n, session) => n + session.favorites.size, 0)
   const wordCount = sessions.reduce((n, s) => n + s.wordFavorites.size, 0)
   const source = useMemo(() => {
@@ -160,7 +194,7 @@ export function usePractice(settings: Settings, navigation: Navigation, afterSyn
           return saved?.voice === voice && saved.speed === speed
         }),
       ),
-    [records, history, voice, speed, item],
+    [records, history, voice, speed, item?.index],
   )
   const soundProfile = useSoundProfile(id)
   const last = history.get(index)
@@ -282,8 +316,10 @@ export function usePractice(settings: Settings, navigation: Navigation, afterSyn
             row.scriptId === id &&
             row.text === lines[i] &&
             row.archiveId === history.get(i)?.archiveId
-          )
-            found.set(i, row)
+          ) {
+            const cached = records.get(i)
+            found.set(i, cached?.archiveId === row.archiveId ? cached : row)
+          }
         }
         if (Array.from(history).some(([i, item]) => item.archiveId && !found.has(i)))
           setArchiveWarning(
@@ -345,7 +381,7 @@ export function usePractice(settings: Settings, navigation: Navigation, afterSyn
     return () => {
       valid = false
     }
-  }, [inPractice, refs, index, reload, lines, takes, take, phrase, restored, item])
+  }, [inPractice, refs, index, reload, lines, takes, take, phrase, restored, item?.index])
 
   useEffect(() => {
     const leave = () => {
@@ -379,6 +415,27 @@ export function usePractice(settings: Settings, navigation: Navigation, afterSyn
     setClip(undefined)
     setLoading(true)
     setReload((x) => x + 1)
+  }
+
+  function applySync() {
+    const next = applyStoredPractice()
+    soundProfile.reload()
+    if (next === practice || !inPractice) return
+    const view = selection(next, navigation)
+    // Leave paused media, word selection and focus alone for unrelated changes.
+    if (
+      !view.inPractice ||
+      view.session.id !== id ||
+      view.session.script !== script ||
+      view.index !== index ||
+      view.voice !== voice ||
+      view.speed !== speed ||
+      view.target?.word !== target?.word ||
+      view.session.history.get(view.index)?.archiveId !== last?.archiveId
+    ) {
+      prepareReference()
+      setArchiveWarning('')
+    } else if (view.videoProgress !== videoProgress) player.reset()
   }
 
   function updateCurrent(next: Partial<(typeof sessions)[number]>) {
@@ -447,10 +504,7 @@ export function usePractice(settings: Settings, navigation: Navigation, afterSyn
 
   // A bookmark or browser Back may open an older lesson directly. Only advance
   // that course's checkpoint on entry, never on an idle sync of the same lesson.
-  const lastRoute = useRef(afterSync ? navigation.route : undefined)
   useEffect(() => {
-    if (lastRoute.current === navigation.route) return
-    lastRoute.current = navigation.route
     if (module?.kind !== 'playlist' || !daily || !course) return
     if (latestLesson(lessonsFor(sessions, module.id))?.id !== id)
       updateCurrent({ daily: { ...daily, opened: Date.now() } })
@@ -896,6 +950,7 @@ export function usePractice(settings: Settings, navigation: Navigation, afterSyn
     course,
     inPractice,
     guided: !!course && module?.kind === 'playlist' && module.strategy === 'demonstrations',
+    applySync,
     leave: prepareReference,
     studioSession: sessions[practice.activeScript],
     openCourse,

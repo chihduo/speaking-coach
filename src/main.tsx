@@ -51,18 +51,10 @@ import './DailyPractice.css'
 import './preferences.css'
 import './Home.css'
 
-function Platform({
-  settings,
-  refresh,
-  afterSync,
-}: {
-  settings: Settings
-  refresh: () => void
-  afterSync: boolean
-}) {
+function Platform({ settings }: { settings: Settings }) {
   const navigation = useNavigation()
   const { module, navigate, route } = navigation
-  const p = usePractice(settings, navigation, afterSync)
+  const p = usePractice(settings, navigation)
   const [dailyImport, setDailyImport] = useState(false)
   const [lessonPanel, setLessonPanel] = useState<LessonPanel>()
   function lessonDialog(panel: LessonPanel) {
@@ -84,7 +76,7 @@ function Platform({
       dailyImport ||
       !!lessonPanel,
     p.syncWarning || p.soundProfile.warning,
-    refresh,
+    p.applySync,
   )
   function closeImport() {
     if (linkedVideo) navigate('studio', true)
@@ -697,8 +689,6 @@ function Platform({
 }
 
 function App() {
-  // Sync reloads the library. The URL restores this device's current view.
-  const [generation, refresh] = useState(0)
   const [settings, setSettings] = useState<Settings>()
   const [error, setError] = useState(false)
   useEffect(() => {
@@ -725,13 +715,6 @@ function App() {
         )}
       </div>
     )
-  return (
-    <Platform
-      key={generation}
-      afterSync={generation > 0}
-      settings={settings}
-      refresh={() => refresh((previous) => previous + 1)}
-    />
-  )
+  return <Platform settings={settings} />
 }
 createRoot(document.getElementById('root')!).render(<App />)

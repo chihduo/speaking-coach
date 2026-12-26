@@ -8,6 +8,7 @@ import {
   type LessonSettings,
 } from './practiceStorage'
 import type { Settings } from './session'
+import { same } from './same'
 import {
   loadCounts,
   mergeCounts,
@@ -27,10 +28,6 @@ export class Conflict extends Error {
   ) {
     super(message)
   }
-}
-
-export function same(a: unknown, b: unknown) {
-  return JSON.stringify(a) === JSON.stringify(b)
 }
 
 export function blank(settings: Settings): Library {

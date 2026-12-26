@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { same } from './same'
 import { library, maxLines, type Original, type PracticeScript } from './scripts'
 import type { Phrase } from './takeArchive'
 import type { Scores, Settings, Summary, WordTarget } from './session'
@@ -164,7 +165,7 @@ export function freshPractice({ voice, speed }: Settings) {
     showWords: true,
   }
 }
-type PracticeState = ReturnType<typeof freshPractice>
+export type PracticeState = ReturnType<typeof freshPractice>
 
 function validIndex(value: number, lines: string[]) {
   return Number.isInteger(value) && value >= 0 && value < lines.length
@@ -369,7 +370,7 @@ function load(settings: Settings) {
   return state
 }
 
-function save(state: PracticeState, settings: Settings) {
+function snapshot(state: PracticeState, settings: Settings) {
   const { sessions, activeScript, voice, speed, takeVolume, videoVolume, showWords } = state
   if (
     activeScript === 0 &&
@@ -387,11 +388,9 @@ function save(state: PracticeState, settings: Settings) {
         !s.favorites.size &&
         !s.wordFavorites.size,
     )
-  ) {
-    localStorage.removeItem(storageKey)
-    return
-  }
-  localStorage.setItem(storageKey, JSON.stringify(serialize(state)))
+  )
+    return null
+  return JSON.stringify(serialize(state))
 }
 
 export function serialize(state: PracticeState) {
@@ -425,19 +424,57 @@ export function serialize(state: PracticeState) {
   }
 }
 
+// Keep decoded audio, loaded reports, and video URLs alive when an unrelated
+// bookmark, progress or playback preference changes on another device.
+function retainMedia(previous: Session[], incoming: Session[]) {
+  const byId = new Map(previous.map((s) => [s.id, s]))
+  for (const s of incoming) {
+    const old = byId.get(s.id)
+    if (!old) continue
+    if (!same(old.script, s.script)) continue
+    s.script = old.script
+    if (same([...old.history], [...s.history])) {
+      s.history = old.history
+      s.takes = old.takes
+      s.restored = old.restored
+    } else {
+      for (const [index, phrase] of old.takes)
+        if (phrase.archiveId === s.history.get(index)?.archiveId) s.takes.set(index, phrase)
+    }
+  }
+}
+
 export function useSavedPractice(settings: Settings) {
   const [practice, setPractice] = useState(() => load(settings))
   const [storageWarning, setStorageWarning] = useState('')
+  const persisted = useRef<string | null | undefined>(undefined)
+
+  function applyStoredPractice() {
+    const next = load(settings)
+    const value = snapshot(next, settings)
+    if (value === persisted.current) return practice
+    retainMedia(practice.sessions, next.sessions)
+    // The sync transaction already saved this revision. Applying it or
+    // restoring reports must not publish it back to the server or other tabs.
+    persisted.current = value
+    setPractice(next)
+    return next
+  }
+
   useEffect(() => {
     try {
-      const previous = localStorage.getItem(storageKey)
-      save(practice, settings)
-      if (previous !== localStorage.getItem(storageKey))
+      const value = snapshot(practice, settings)
+      if (value === persisted.current) return
+      if (value !== localStorage.getItem(storageKey)) {
+        if (value === null) localStorage.removeItem(storageKey)
+        else localStorage.setItem(storageKey, value)
         window.dispatchEvent(new Event('coach-change'))
+      }
+      persisted.current = value
       setStorageWarning('')
     } catch {
       setStorageWarning('Couldn’t update your saved practice. Check this browser’s site storage.')
     }
   }, [practice, settings])
-  return { practice, setPractice, storageWarning }
+  return { practice, setPractice, storageWarning, applyStoredPractice }
 }

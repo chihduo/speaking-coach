@@ -122,11 +122,16 @@ export function useSoundProfile(scriptId: string) {
   const { profiles, saving } = profile
   const summary = useMemo(() => summarize(combine(profiles)), [profiles])
 
+  function reload() {
+    const stored = loadCounts()
+    // Preserve this tab's temporary counts when remembering is off.
+    setProfile((p) => (stored || p.saving ? { profiles: stored ?? {}, saving: !!stored } : p))
+  }
+
   useEffect(() => {
     function sync(event: StorageEvent) {
       if (event.key && event.key !== storageKey && event.key !== oldKey) return
-      const stored = loadCounts()
-      setProfile((p) => (p.saving ? { profiles: stored ?? {}, saving: !!stored } : p))
+      reload()
     }
     window.addEventListener('storage', sync)
     return () => window.removeEventListener('storage', sync)
@@ -190,6 +195,7 @@ export function useSoundProfile(scriptId: string) {
     ...summary,
     saving,
     warning,
+    reload,
     add,
     remember: (enabled: boolean) => update(profiles, enabled),
     clearScript,

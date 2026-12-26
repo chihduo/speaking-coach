@@ -1,11 +1,11 @@
 import type { Settings } from './session'
 import type { Media } from './scripts'
+import { same } from './same'
 import {
   blank,
   installLibrary,
   localLibrary,
   merge,
-  same,
   type Choice,
   type Library,
   type Revision,
