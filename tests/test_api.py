@@ -58,6 +58,15 @@ def test_provider_and_input_boundaries():
             for patch in [{"speed": 0.1}, {"text": "x" * 241}, {"voice": "missing"}, {"text": " "}]:
                 invalid = await client.post("/api/reference", json=sentence | patch)
                 assert invalid.status_code == 422
+            # A long line of original speech must work throughout practice.
+            transcript = {"voice": "original", "speed": 1, "text": "word " * 96}
+            source = transcript | {"pcm": attempt["pcm"]}
+            original = await client.post("/api/original", json=source)
+            assert original.status_code == 200
+            scored = await client.post("/api/take", json=attempt | {"sentence": transcript})
+            assert scored.status_code == 200
+            too_long = source | {"text": "x" * 481}
+            assert (await client.post("/api/original", json=too_long)).status_code == 422
             for invalid in ["AAAA", "??", base64.b64encode(bytes(32000)).decode()]:
                 response = await client.post("/api/take", json=attempt | {"pcm": invalid})
                 assert response.status_code == 422

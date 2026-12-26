@@ -71,7 +71,7 @@ def test_completion_only_checks_pauses_and_returns_flags(monkeypatch, caplog):
             for origin in ("null", "https://elsewhere.example"):
                 blocked = await client.post(url, json=part, headers={"origin": origin})
                 assert blocked.status_code == 403
-            for invalid in ({"pcm": "bad!"}, {"text": " "}, {"text": "x" * 241}):
+            for invalid in ({"pcm": "bad!"}, {"text": " "}, {"text": "x" * 481}):
                 result = await client.post(url, json=part | invalid)
                 assert result.status_code == 422
                 assert phrase not in result.text
@@ -85,6 +85,12 @@ def test_completion_only_checks_pauses_and_returns_flags(monkeypatch, caplog):
             assert ongoing.json() == {"speech": True, "complete": False}
             reader.recognize.assert_not_called()
             state.return_value = (True, True)
+            long_line = "another word " * 22 + "at the end."
+            reader.recognize.return_value = long_line
+            preview = await client.post(
+                url, json=part | {"text": long_line, "feedback": "preview"}
+            )
+            assert preview.json()["matched"]
             reader.recognize.return_value = "Private"
             assert not (await client.post(url, json=part)).json()["complete"]
             scorer.supports_ending.assert_not_called()

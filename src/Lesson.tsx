@@ -19,6 +19,7 @@ import { useViewSetting } from './useViewSetting'
 import { reviewTake } from './DailyPractice'
 import { SectionHeading } from './SectionHelp'
 import { chapterAt } from './exercises'
+import { maxTranscriptChars } from './sentenceCuts'
 import { clock, rate, seconds, type Line } from './original'
 import type { Span } from './scripts'
 import type { Practice } from './usePractice'
@@ -377,13 +378,24 @@ export function LessonDialog({
     range[1] - range[0] <= 45
   const problem = !valid
     ? 'Choose a clip between 0.2 and 45 seconds within the video.'
-    : !/[a-z0-9]/i.test(text) || text.trim().length > 240
-      ? 'Enter up to 240 characters of spoken English.'
+    : !/[a-z0-9]/i.test(text) || text.trim().length > maxTranscriptChars
+      ? 'Enter up to ' + maxTranscriptChars + ' characters of spoken English.'
       : ''
   useEffect(() => {
     const node = modal.current!
     node.showModal()
-    if (panel === 'transcript')
+    // For podcasts the practice lines are the transcript. An older media
+    // file may still have the pre-repair cuts. Guided lessons need the full
+    // source, including the instructor's explanations.
+    if (panel === 'transcript' && !p.guided) {
+      setTranscript(
+        p.lines.flatMap((text, i) => {
+          if (p.course!.exercises[i].group === 'My exercises') return []
+          const [start, end] = source.ranges[i]
+          return [{ text, start, end }]
+        }),
+      )
+    } else if (panel === 'transcript')
       p.source!.load()
         .then((m) => setTranscript(m.transcript ?? []))
         .catch((e) => setError(audioError(e)))

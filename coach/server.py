@@ -32,7 +32,8 @@ ORIGINAL = "original"
 
 
 class ScriptText(BaseModel):
-    text: str = Field(min_length=1, max_length=240)
+    # Timed transcripts are bounded by the audio length as well as text.
+    text: str = Field(min_length=1, max_length=480)
 
     @field_validator("text")
     @classmethod
@@ -45,6 +46,11 @@ class ScriptText(BaseModel):
 class Sentence(ScriptText):
     voice: str = Field(max_length=60)
     speed: float = Field(ge=0.65, le=1.25, allow_inf_nan=False)
+
+
+class GeneratedSentence(Sentence):
+    # Keep the existing synthesis budget for typed scripts.
+    text: str = Field(min_length=1, max_length=240)
 
 
 class Audio(BaseModel):
@@ -241,7 +247,7 @@ def create_app(providers: Providers | None = None):
         return describe_reference(samples, 16000, source.text, "en-US")
 
     @app.post("/api/reference")
-    def reference(sentence: Sentence):
+    def reference(sentence: GeneratedSentence):
         services = app.state.providers
         voice = next((v for v in services.voice.voices if v.id == sentence.voice), None)
         if not voice:

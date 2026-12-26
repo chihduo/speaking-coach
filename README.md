@@ -371,8 +371,13 @@ selected. The host contacts YouTube when you start the import.
 
 Preview each line before choosing **Start practice**. Check names, fast speech
 and sentence endings. Correct any words or adjust the **From** and **to** times
-in seconds. Lines must be 0.2–45 seconds long, contain at most 240 characters
-and have no overlap.
+in seconds. Imported lines must be 0.2–45 seconds long, contain at most 480
+characters and have no overlap. Automatic cuts keep up to 30 seconds of speech
+together so you can still shadow the line at 0.7×.
+
+When you reopen a podcast, the app rejoins clear continuations caused by the
+old 230-character cutoff. It skips joins that would move or replace a saved
+recording or bookmark.
 
 - Place the cursor between words and select **Split**. The app uses nearby
   word times when available. If you changed the word count, check the cut by ear.

@@ -1,6 +1,7 @@
 import type { Chapter, Course, Exercise, Span } from './scripts'
 import type { PlaylistMode } from './practiceModes'
 import type { Line } from './original'
+import { maxTranscriptChars } from './sentenceCuts'
 
 const key = (text: string) =>
   text
@@ -262,7 +263,7 @@ export function extractExercises(
       if (
         line.end - line.start < 0.2 ||
         line.end - line.start > 45 ||
-        line.text.length > 240 ||
+        line.text.length > maxTranscriptChars ||
         line.end > duration
       )
         continue

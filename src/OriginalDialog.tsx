@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { audio, audioError } from './audio'
 import { readSegment } from './syncMedia'
+import { maxTranscriptChars } from './sentenceCuts'
 import {
   clock,
   fromOriginal,
@@ -27,7 +28,7 @@ import type { Practice } from './usePractice'
 function issue(lines: Line[], i: number, duration: number) {
   const { text, start, end } = lines[i]
   if (!/[A-Za-z0-9]/.test(text)) return 'Enter the spoken English text.'
-  if (text.trim().length > 240) return 'Split this sentence into shorter lines.'
+  if (text.trim().length > maxTranscriptChars) return 'Split this sentence into shorter lines.'
   if (!Number.isFinite(start + end) || start < 0 || end > duration || end - start < 0.2)
     return 'Check both times. Use at least 0.2 seconds within the source.'
   if (i && start < lines[i - 1].end) return 'This overlaps the preceding sentence.'

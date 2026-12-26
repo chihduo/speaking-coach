@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { same } from './same'
 import { library, maxLines, type Original, type PracticeScript } from './scripts'
+import { maxTranscriptChars } from './sentenceCuts'
 import type { Phrase } from './takeArchive'
 import type { Scores, Settings, Summary, WordTarget } from './session'
 
@@ -273,7 +274,12 @@ function restoreSession(sessions: Session[], saved: SavedSession) {
     Array.isArray(lines) &&
     lines.length > 0 &&
     (id.startsWith('original-') || lines.length <= maxLines) &&
-    lines.every((line) => typeof line === 'string' && /[a-z0-9]/i.test(line) && line.length <= 240)
+    lines.every(
+      (line) =>
+        typeof line === 'string' &&
+        /[a-z0-9]/i.test(line) &&
+        line.length <= (id.startsWith('original-') ? maxTranscriptChars : 240),
+    )
   ) {
     if (id.startsWith('original-')) {
       if (!validOriginal(saved.original, lines.length)) return

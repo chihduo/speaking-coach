@@ -1,5 +1,6 @@
 import { pcm64 } from './audio'
 import { api, request } from './session'
+import { maxSentenceSeconds, maxTranscriptChars } from './sentenceCuts'
 import type { Chapter, Media, Original } from './scripts'
 
 type Word = { text: string; start: number; end: number }
@@ -68,8 +69,8 @@ function sentences(words: Word[], duration: number) {
     if (
       current &&
       (word.start - current.end >= 0.9 ||
-        word.end - current.start > 30 ||
-        current.text.length + space.length + word.text.length > 230 ||
+        word.end - current.start > maxSentenceSeconds ||
+        current.text.length + space.length + word.text.length > maxTranscriptChars ||
         (/[.?!…]["'’”)]*$/.test(current.text) &&
           !/\b(?:Mr|Mrs|Ms|Dr|Prof|St|[A-Z])\.$/.test(current.text)) ||
         (current.end - current.start > 12 && /[,;:]$/.test(current.text)))

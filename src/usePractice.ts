@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { markOnset } from './phraseTiming'
+import { repairSentenceCuts } from './sentenceCuts'
 import {
   AutoStop,
   readRecordingPreferences,
@@ -508,9 +509,11 @@ export function usePractice(settings: Settings, navigation: Navigation) {
   // that course's checkpoint on entry, never on an idle sync of the same lesson.
   useEffect(() => {
     if (module?.kind !== 'playlist' || !daily || !course) return
-    if (latestLesson(lessonsFor(sessions, module.id))?.id !== id)
+    const repair = module.strategy === 'sentences' && repairSentenceCuts(session)
+    if (repair) updateCurrent(repair)
+    else if (latestLesson(lessonsFor(sessions, module.id))?.id !== id)
       updateCurrent({ daily: { ...daily, opened: Date.now() } })
-  }, [navigation.route])
+  }, [navigation.route, id])
 
   // A correction affects only this exercise. Other indices must stay stable
   // so bookmarks and recordings still refer to the same demonstration.
