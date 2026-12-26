@@ -15,7 +15,8 @@ Open **Home** to see your current script, lesson and review queue side by side.
 Choose **Continue** on the relevant card or use the tabs to switch modes.
 The progress bars count distinct sentences or exercises with a recording.
 Moving to a later sentence changes your position without marking skipped lines
-as practiced. The example above uses a short demonstration lesson.
+as practiced. In the example above, the studio is on sentence 39 of a podcast
+and Daily Practice is on exercise 22 of Lesson 02.
 
 | Mode | Direct link | What you can resume |
 | --- | --- | --- |
@@ -51,22 +52,24 @@ The **?** at the right of the top bar opens **How to practice**, the full guide.
 3. Press **Record**, allow microphone access, repeat the line and press **Stop**.
    For hands-free stopping, turn on [auto-stop in Settings](#recording-settings).
    Each take has a 45-second limit.
-4. Press **Play** in **My recording** to hear yourself. Use **Play both** to hear the example
-   first or **Play together** to listen for a difference in timing.
+4. In **My recording**, press **Recorded** to hear yourself or **Reference** to hear
+   the speaker. Use **Together** to listen for differences in timing.
 5. Choose one suggestion under **Report**, then press **Retry**. Use the arrows
    beside the sentence to move on when you're ready.
 
-![Sentence 12 of 188 with navigation arrows and the word helpful selected](docs/screenshots/practice-sentence.png)
+The pronunciation and pitch examples use sentence 39 of *Talking about
+Hobbies*. Select *surfing* to compare the last word with the speaker’s version.
 
-After a take, **My recording** appears below the sentence. Drag the orange
-slider or jump five seconds in either direction to find a word. **Play**,
-**Pause** and **Resume** share one button. Press **Together** to hear the
-reference and your recording at the same time, just like **Play together** in
-**Pitch comparison**. Press **Stop** to end both tracks or **Retry** to record
-a new take. The circular arrow replays your recording from the beginning.
+![Sentence 39 of 107 with navigation arrows and the word surfing selected](docs/screenshots/practice-sentence.png)
+
+After a take, **My recording** appears below the sentence. Press **Recorded** or
+**Reference** again to pause or resume that voice. **Together** plays both
+voices at once. Press it again to stop both. Drag the orange slider to find
+a word in your recording, or use the circular arrow to replay it from the
+beginning. Press **Retry** to record a new take.
 
 The app saves a speech start point for each voice alongside the original
-audio. **Listen**, **Play**, **Play both** and **Together** skip the quiet
+audio. **Recorded**, **Reference**, **Together** and **Play both** skip the quiet
 lead-in, leaving up to 10 milliseconds before the detected sound to protect
 soft consonants. The app skips isolated noises before the first word and
 keeps pauses inside the sentence. Older takes get updated start points when
@@ -78,7 +81,7 @@ You can switch to the video or compare a word and then resume your recording
 where you left off. The recording position resets when you change sentences,
 replace the take or reload the page. The slider follows the trimmed audio.
 
-![My recording paused at 0.9 seconds with Together between Resume and Retry, five-second jumps, a circular replay arrow and volume at 150%](docs/screenshots/recording-controls.png)
+![My recording with Recorded, Reference, Together and Retry, a replay arrow and volume at 150%](docs/screenshots/recording-controls.png)
 
 - Set the example speed from **0.7× to 1.2×**. For imported audio, the app
   preserves pitch and recalculates the word timings.
@@ -146,7 +149,7 @@ The library sits beside the player on wide screens and below it on narrow
 screens. Choose a script to resume at its last selected sentence. **Sections**
 jumps to an activity or speaking role in a built-in script.
 
-![Practice scripts with two built-in scripts, an imported podcast and the Edit button](docs/screenshots/practice-scripts.png)
+![Practice scripts with two built-in scripts, two imported podcast episodes and Talking about Hobbies selected](docs/screenshots/practice-scripts.png)
 
 | Built-in script | Lines | Practice |
 | --- | ---: | --- |
@@ -208,7 +211,7 @@ either of two ways.
   **Shift + F10**. Choose **Add to favorites** in the popup. **Listen** plays
   the speaker's word. **Compare word** plays both versions.
 
-![Word menu for “think” with Listen, Compare word and Add to favorites](docs/screenshots/word-menu.png)
+<img src="docs/screenshots/word-menu.png" alt="Word menu for surfing with its IPA, a 9.2/10 grade, Listen, Compare word and Add to favorites" width="280">
 
 Open **My favorites → Words**. Each star saves the specific occurrence,
 independently of the sentence star. Words with the same spelling share a card.
@@ -216,7 +219,7 @@ Choose an example to see the original sentence and its latest grade and IPA.
 **My word** plays your recording. **Details** opens sound guidance and the
 grade history. Word playback requires matching timings for that example.
 
-![Word favorites with the selected word in context, sound guidance and grade history](docs/screenshots/word-favorites.png)
+![Saved word “don't” in its original sentence, with a possible /oʊ/ to /ɑ/ difference and three grades](docs/screenshots/word-favorites.png)
 
 **Suggested words** uses the latest reports and available sound counts.
 It flags a grade below 7, two consecutive grades below 8, recurring sound
@@ -236,11 +239,12 @@ You can bookmark the dashboard by adding `/#daily` to the site address.
 It has a separate list for the [Interactive English course](https://www.youtube.com/playlist?list=PL22PlEs4C28OQqfekW9KaLA454EI54JUZ).
 Your studio script, position and playback settings stay in place.
 
-![Course dashboard with lesson progress, filters and a suggested first lesson](docs/screenshots/daily-practice.png)
+![Daily Practice dashboard with lesson filters and a Continue button for Lesson 02, with 20 of 39 exercises practiced](docs/screenshots/daily-practice.png)
 
-1. Choose **Start lesson** to try the suggested American Accent Workout, or
-   search for another lesson and select **Start**. Only the selected video
-   is imported. Use videos you have permission to import. **Refresh playlist**
+1. Choose **Start lesson** for the suggested workout on your first visit or
+   **Continue** to resume a lesson. You can also search for another lesson
+   and select **Start**. The app imports only the selected video.
+   Use videos you have permission to import. **Refresh playlist**
    checks YouTube for changes and keeps your saved lessons available.
 2. Select an exercise. **Demonstration** restarts the selected example.
    **Loop** repeats it with a short pause. **Explanation** opens the surrounding
@@ -254,11 +258,11 @@ Your studio script, position and playback settings stay in place.
    a specific imported lesson, copy its address while it is open. A lesson link
    opens an existing import on that device and never starts a download.
 
-![Daily Practice with the video, demonstration controls and grouped exercises](docs/screenshots/daily-lesson.png)
+![Exercise 11 in Daily Practice with the speaker's video, demonstration controls, instructor comments and recording playback](docs/screenshots/daily-lesson.png)
 
 ### Instructor's comments
 
-![Lesson 02 comments on reductions, vowel sounds and stress timing](docs/screenshots/instructor-comments.png)
+![Lesson 02 comments on linking “get a few groceries”, reducing “going to” and clapping stressed beats](docs/screenshots/instructor-comments.png)
 
 Choose a topic below the video to hear the instructor explain the current
 phrase. **Play all** plays the related comments in order. **Show transcript**
@@ -412,7 +416,7 @@ The links below the recording controls take you to the relevant panels. Start wi
 
 ### Pitch overview
 
-![Pitch overview of five recorded sentences, with line 12 outlined and both voices overlaid](docs/screenshots/pitch-overview.png)
+![Pitch overview for lines 35 through 42 with both voices overlaid and line 39 outlined](docs/screenshots/pitch-overview.png)
 
 The **green** reference curve appears as soon as the current sentence is
 ready, before you press Play. Follow the moving cursor as you listen.
@@ -433,7 +437,7 @@ Tap an underlined word in the practice sentence to jump to its exact
 occurrence in **Passage IPA**, even if the same word occurs twice. You can
 also select the word from the menu and use **Compare word**.
 
-![Pronunciation menu with helpful selected, its previous and current grade of 9.7 and Compare word](docs/screenshots/word-comparison.png)
+![Pronunciation with surfing selected, a grade change from 8.1 to 9.2, Save word and Compare word](docs/screenshots/word-comparison.png)
 
 #### Reading the IPA comparison
 
@@ -442,7 +446,7 @@ each word from **Expected** (the target) to **Detected** (the model's estimate).
 Tap either row to hear the reference word followed by your take. This works
 across recorded sentences in the current script.
 
-![Passage IPA for line 12 with expected and detected sounds for each word and helpful highlighted](docs/screenshots/passage-ipa.png)
+![Passage IPA for line 39 with expected and detected sounds, question marks on uncertain words and surfing highlighted](docs/screenshots/passage-ipa.png)
 
 - An orange underline marks a possible sound difference.
 - A raised **?** means at least one sound was uncertain. **?** in the
@@ -450,21 +454,21 @@ across recorded sentences in the current script.
 - A dash means sound feedback is missing. Word playback requires matching
   audio timings. A retry replaces that sentence's IPA entry.
 
-![Sound comparison for helpful with a possible /ə/ to /ɔ/ difference and an articulation tip](docs/screenshots/sound-feedback.png)
+![Expected /sɝfɪŋ/ and detected /sɝvɪŋ/ for surfing, highlighting the difference between /f/ and /v/](docs/screenshots/sound-feedback.png)
 
-In this example, *helpful* scored **9.7/10** as a whole word. The model
-still heard a possible difference in the unstressed vowel. Tap a sound
-to see a tip or drill. For /ə/, try the first vowel of *about*, then say
-*helpful* again with a short, relaxed final vowel.
+Here, *surfing* earned a word grade of **9.2/10**. The model heard a
+possible /v/ in place of /f/. Select **Compare word** to listen for a buzz.
+Try alternating *van* and *fan*, then say *surfing* with steady airflow
+and no buzz on the /f/.
 
-<img src="docs/screenshots/word-stress.png" alt="Word stress marks the first of two syllables in helpful" width="315">
+<img src="docs/screenshots/word-stress.png" alt="Word stress marks /sɝ/ as the first of two syllables in surfing" width="277">
 
-The larger dot marks the stressed syllable. In *helpful*, emphasize the
+The larger dot marks the stressed syllable. In *surfing*, emphasize the
 first syllable. Listen to the whole word again before retrying the sentence.
 
 ## Practice report
 
-![Sentence assessment for take 5 of line 12, with a 7.9 overall grade and 100% completeness](docs/screenshots/sentence-assessment.png)
+![Sentence assessment for take 6 of sentence 39, with a 7.9 overall grade and 100% completeness](docs/screenshots/sentence-assessment.png)
 
 For original audio and US voices, Pronunciada estimates **Overall**,
 **Accuracy**, **Fluency** and **Prosody** out of ten. **Completeness** estimates
@@ -477,17 +481,17 @@ match to the script can leave some scores unavailable.
 
 ### For your next take
 
-![Practice tips for the vowel in helpful and the duration of natural, with buttons to hear both examples](docs/screenshots/next-take.png)
+![Practice tips for /f/ in surfing and the duration of try, with buttons to hear each word](docs/screenshots/next-take.png)
 
 Play one suggested example and change just that part on your next try.
-Here, *natural* lasted **437 ms** in the take and **920 ms** in the reference.
-Select **Hear “natural”**, listen for the stressed vowel and try holding it
+Here, *try* lasted **295 ms** in the take and **585 ms** in the reference.
+Select **Hear “try”**, listen for the stressed vowel and try holding it
 a little longer in the full sentence. Check suggested omissions by ear too.
 The model can miss a quickly spoken word.
 
 ### Rhythm and stress
 
-![Rhythm and stress control showing ten cues](docs/screenshots/rhythm-stress.png)
+![Expanded Rhythm and stress panel with eight cues and paired timing, pitch and level measurements for the first five words](docs/screenshots/rhythm-stress.png)
 
 Expand **Rhythm & stress** to compare each aligned word. The reference is
 above your take. The rows show word length in milliseconds, pitch in
@@ -497,7 +501,7 @@ the comparison.
 
 ### Score history
 
-![Score history control for five takes](docs/screenshots/score-history.png)
+![Score history showing the latest five of six takes, with the overall grade rising from 7.0 to 7.9 on the latest retry](docs/screenshots/score-history.png)
 
 After a retry, open **Score history** to compare grades, voice, speed,
 duration and recording time. The latest take replaces the previous audio pair
@@ -505,7 +509,7 @@ and full report for that sentence. Earlier scores remain in the history.
 
 ### Pronunciation profile
 
-![Pronunciation profile control with no takes currently counted](docs/screenshots/pronunciation-profile.png)
+![Pronunciation profile across 168 takes showing four recurring sound differences and an example to replay](docs/screenshots/pronunciation-profile.png)
 
 **Profile** shows up to four recurring sound differences across scripts and
 retries. Each pattern must occur in at least two distinct takes. The profile
@@ -519,11 +523,12 @@ history and the profile count can differ.
 
 ## Pitch comparison
 
-![Word-level pitch comparison with helpful highlighted at different positions on the reference and take curves](docs/screenshots/pitch-comparison.png)
+![End of the pitch chart with surfing highlighted on both rising curves](docs/screenshots/pitch-comparison.png)
 
 Praat estimates how far each speaker's pitch rises or falls from their median
 in that clip. Each curve fits its own speech from start to end. Gaps indicate
-that pitch was unclear. The example shows *helpful* starting later in the take.
+that pitch was unclear. In the example, both voices rise on *surfing*.
+The orange curve rises more steeply near the end of the word.
 Use the duration readouts to compare elapsed seconds.
 
 **Show words** adds labels when word timings are available. The teal bars
@@ -563,7 +568,7 @@ The slider shows the two voices side by side for **In sequence** and
 stacked for **Together**. Simultaneous playback preserves each clip's pace.
 Playback time includes short margins and the gap between sequential clips.
 
-![Feedback on pace and pitch range above the Timing and pitch details control](docs/screenshots/timing-and-pitch.png)
+![A suggestion to shorten a pause and the expanded timing table comparing speaking time, pauses, pitch range and ending pitch](docs/screenshots/timing-and-pitch.png)
 
 Expand **Timing and pitch details** for speaking time, longest pause, pitch
 range and final pitch change. Speaking time spans the first detected sound
@@ -586,7 +591,7 @@ A different delivery can still sound natural.
 
 ## Resuming and clearing practice
 
-![Five of 188 sentences practiced, with the checked current line and the next sentence in the library](docs/screenshots/progress.png)
+![41 of 107 sentences practiced, with the current line about surfing highlighted and two more checked sentences below it](docs/screenshots/progress.png)
 
 Reopen the same site in the same browser profile. Select a checked sentence
 to restore the latest recording, its matching reference, pitch, IPA and
