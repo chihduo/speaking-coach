@@ -39,6 +39,186 @@
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
+.videoControls {
+  --track: var(--teal);
+}
+.phraseControls {
+  padding: 2px var(--pad) 14px;
+}
+.phraseControls .seek {
+  margin: 0;
+  gap: 8px;
+}
+.controls:has(+ .takeControls) {
+  grid-template-columns: 1fr auto 1fr;
+  padding-block: 12px;
+  border-bottom: 1px solid var(--edge);
+}
+.controls:has(+ .takeControls) .transport {
+  grid-area: auto;
+}
+.takeControls strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 620;
+}
+.takeControls strong::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--track);
+}
+.phraseControls .seek span {
+  min-width: 0;
+}
+.phraseControls .rails > div {
+  width: 100%;
+}
+.phraseActions {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  column-gap: 8px;
+}
+.videoSettings {
+  display: flex;
+  align-items: center;
+  justify-self: end;
+  gap: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.sentenceTransport,
+.withVideo .controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sentenceTransport {
+  gap: 6px;
+}
+.sentenceTransport button {
+  border-radius: 10px;
+  height: 42px;
+  min-width: 42px;
+  gap: 5px;
+  padding: 0 9px;
+  font-size: 13px;
+}
+.sentenceTransport .solid {
+  width: 106px;
+  font-size: 14px;
+}
+.sentenceTransport button:not(.solid):enabled:hover {
+  background: var(--soft);
+}
+.withVideo .controls {
+  padding-block: 16px;
+}
+@container (max-width: 680px) {
+  .withVideo .controls .transport {
+    flex: 1;
+    max-width: 162px;
+  }
+  .withVideo .controls .transport:has(button:nth-child(2)) {
+    max-width: 260px;
+  }
+}
+@container (max-width: 650px) {
+  .phraseControls {
+    padding: 0 12px 11px;
+  }
+  .videoSettings {
+    gap: 12px;
+  }
+  .phraseActions .picker {
+    gap: 4px;
+    font-size: 13px;
+  }
+  .sentenceTransport {
+    gap: 2px;
+  }
+  .sentenceTransport button {
+    padding-inline: 6px;
+  }
+  .sentenceTransport .solid {
+    width: 92px;
+  }
+}
+@container (min-width: 461px) and (max-width: 560px) {
+  .phraseActions .sourceName {
+    width: 34px;
+  }
+  .phraseActions .sourceName span,
+  .phraseActions .speed > svg:first-child {
+    display: none;
+  }
+}
+@container (max-width: 560px) {
+  .takeControls .phraseActions {
+    grid-template-columns: 1fr auto;
+    row-gap: 3px;
+  }
+  .takeControls .sentenceTransport {
+    grid-area: 1 / 1 / 2 / -1;
+    justify-content: space-evenly;
+  }
+}
+@container (max-width: 460px) {
+  .controls:has(+ .takeControls) {
+    padding: 7px 12px;
+  }
+  .controls:has(+ .takeControls) .transport button {
+    min-width: 84px;
+    padding-inline: 6px;
+  }
+  .controls:has(+ .takeControls) .picker {
+    gap: 4px;
+    font-size: 13px;
+  }
+  .videoControls {
+    padding-bottom: 2px;
+  }
+  .videoControls .phraseActions {
+    grid-template-columns: 1fr auto;
+    row-gap: 3px;
+  }
+  .videoControls .sentenceTransport {
+    grid-area: 1 / 1 / 2 / -1;
+    justify-content: space-evenly;
+  }
+}
+@container (max-width: 375px) {
+  .takeControls .sentenceTransport button {
+    min-width: 36px;
+    padding-inline: 0;
+    gap: 3px;
+  }
+  .takeControls .sentenceTransport .solid {
+    width: 80px;
+    font-size: 13px;
+  }
+  .takeControls .sentenceTransport .record {
+    width: 66px;
+  }
+}
+@container (max-width: 350px) {
+  .controls:has(+ .takeControls) .picker > svg:first-child {
+    display: none;
+  }
+}
+@container (max-width: 390px) {
+  .withVideo .controls {
+    padding-block: 12px;
+  }
+  .withVideo .controls .transport {
+    gap: 6px;
+  }
+}
 .player.withVideo .scene {
   min-height: 0;
   padding-block: 20px;

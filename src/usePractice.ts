@@ -1,18 +1,28 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { audio, audioError, encode, maxTime, record, type Recording } from './audio'
 import {
   api,
   differs,
+  matchesTarget,
   pairWords,
   References,
   type Clip,
   type Result,
   type Settings,
   type Take,
+  type WordTarget,
 } from './session'
-import { freshPractice, newSession, useSavedPractice } from './practiceStorage'
+import {
+  editedSession,
+  freshPractice,
+  newSession,
+  useSavedPractice,
+  wordKey,
+} from './practiceStorage'
 import {
   describeTake,
+  eraseExercise,
   eraseTakes,
   readScript,
   readMedia,
@@ -21,17 +31,55 @@ import {
   saveTake,
   type Phrase,
 } from './takeArchive'
-import type { Media, Original, PracticeScript } from './scripts'
+import type { Exercise, Media, Original, PracticeScript, Span } from './scripts'
 import { usePlayback } from './usePlayback'
 import { useSoundProfile } from './useSoundProfile'
 
 type Mode = 'idle' | 'requesting' | 'recording' | 'analyzing'
 
-export function usePractice(settings: Settings) {
+export type Favorite = { scriptIndex: number; index: number; target?: WordTarget }
+export type LessonView = { id: string; review: boolean }
+type Queue = {
+  items: Favorite[]
+  cursor: number
+  voice: string
+  speed: number
+  videoProgress: number
+}
+
+export function usePractice(settings: Settings, initialLesson?: LessonView) {
   const { practice, setPractice, storageWarning } = useSavedPractice(settings)
-  const { sessions, activeScript, speed, takeVolume } = practice
-  const { id, script, index, takes: records, history, restored } = sessions[activeScript]
-  const voice = script.original ? 'original' : practice.voice
+  const { sessions } = practice
+  // A lesson overlays the studio selection. Leave its script, favorites queue
+  // and playback preferences exactly where the learner left them.
+  const [courseId, setCourseId] = useState(initialLesson?.id)
+  const [reviewCourse, setReviewCourse] = useState(initialLesson?.review ?? false)
+  const courseIndex = sessions.findIndex((s) => s.id === courseId && s.script.original?.course)
+  const daily = courseIndex >= 0 ? sessions[courseIndex].daily : undefined
+  const { takeVolume, videoVolume, showWords } = daily ?? practice
+  // Favorites borrow a script's recordings, but have their own navigation
+  // and playback settings. Normal practice positions stay intact even on reload.
+  const [savedQueue, setQueue] = useState<Queue>()
+  const queue = courseIndex >= 0 ? undefined : savedQueue
+  const item = queue?.items[queue.cursor]
+  const target = item?.target
+  const activeScript = courseIndex >= 0 ? courseIndex : (item?.scriptIndex ?? practice.activeScript)
+  const {
+    id,
+    script,
+    favorites,
+    wordFavorites,
+    takes: records,
+    history,
+    restored,
+  } = sessions[activeScript]
+  const index = item?.index ?? sessions[activeScript].index
+  const videoProgress = queue?.videoProgress ?? sessions[activeScript].videoProgress
+  const speed = daily?.speed ?? queue?.speed ?? practice.speed
+  const course = courseIndex >= 0 ? script.original?.course : undefined
+  const voice = script.original ? 'original' : (queue?.voice ?? practice.voice)
+  const count = sessions.reduce((n, session) => n + session.favorites.size, 0)
+  const wordCount = sessions.reduce((n, s) => n + s.wordFavorites.size, 0)
   const source = useMemo(() => {
     if (!script.original) return
     let cached: Promise<Media> | undefined
@@ -74,11 +122,12 @@ export function usePractice(settings: Settings) {
     () =>
       new Map(
         Array.from(records).filter(([i]) => {
+          if (item && i !== item.index) return false
           const saved = history.get(i)
           return saved?.voice === voice && saved.speed === speed
         }),
       ),
-    [records, history, voice, speed],
+    [records, history, voice, speed, item],
   )
   const soundProfile = useSoundProfile(id)
   const last = history.get(index)
@@ -111,10 +160,34 @@ export function usePractice(settings: Settings) {
   // sound contrast, or simply preview the first scored word on a clean take.
   const contrastIndex = words?.findIndex((w) => w?.sounds?.some(differs)) ?? -1
   const preview = contrastIndex >= 0 ? contrastIndex : (words?.findIndex(Boolean) ?? -1)
-  const wordIndex = selectedWord ?? review?.focus ?? (preview < 0 ? undefined : preview)
+  // During focused practice, keep the selected occurrence even when the
+  // model suggests a different word. A missing word has no comparison.
+  const defaultWord = target
+    ? matchesTarget(target, words?.[target.word])
+      ? target.word
+      : undefined
+    : (review?.focus ?? (preview < 0 ? undefined : preview))
+  const wordIndex = selectedWord ?? defaultWord
   const word = wordIndex === undefined ? undefined : review?.words?.[wordIndex]
   const wordPair = wordIndex === undefined ? undefined : (take?.pairs?.[wordIndex] ?? undefined)
-  const player = usePlayback(clip, take, takeVolume, busy, setError, wordPair)
+  const bookmark = source?.metadata.video
+    ? {
+        fraction: videoProgress,
+        save: (fraction: number) => {
+          const progress = fraction > 0 && fraction < 1 ? fraction : 0
+          if (progress === videoProgress) return
+          if (item) {
+            setQueue((current) =>
+              current?.items[current.cursor] === item
+                ? { ...current, videoProgress: progress }
+                : current,
+            )
+          } else updateCurrent({ videoProgress: progress })
+        },
+      }
+    : undefined
+  const volumes = { take: takeVolume, reference: source?.metadata.video ? videoVolume : undefined }
+  const player = usePlayback(clip, take, volumes, busy, setError, wordPair, bookmark)
 
   async function compareWord(sentence: number, position: number) {
     const target = takes.get(sentence)
@@ -194,7 +267,7 @@ export function usePractice(settings: Settings) {
   useEffect(() => {
     if (!restored) return
     function prepareNext() {
-      if (index + 1 < lines.length && !takes.has(index + 1))
+      if (!item && index + 1 < lines.length && !takes.has(index + 1))
         void refs.get(index + 1).catch(() => {})
     }
     if (take) {
@@ -233,12 +306,13 @@ export function usePractice(settings: Settings) {
     return () => {
       valid = false
     }
-  }, [refs, index, reload, lines, takes, take, phrase, restored])
+  }, [refs, index, reload, lines, takes, take, phrase, restored, item])
 
   useEffect(() => {
     const leave = () => {
       if (mic.current || mode === 'requesting') cancel()
-      else player.pause()
+      // Commit the last audio position before the browser freezes or discards the tab.
+      else flushSync(player.pause)
     }
     window.addEventListener('pagehide', leave)
     const hidden = () => {
@@ -274,17 +348,175 @@ export function usePractice(settings: Settings) {
     }))
   }
 
+  function preferences(
+    next: Partial<Pick<typeof practice, 'videoVolume' | 'takeVolume' | 'showWords' | 'speed'>>,
+  ) {
+    if (daily) updateCurrent({ daily: { ...daily, ...next } })
+    else setPractice((current) => ({ ...current, ...next }))
+  }
+
+  function openCourse(id?: string, reviewIndex?: number) {
+    if (busy || courseId === id) return
+    prepareReference()
+    setCourseId(id)
+    setReviewCourse(reviewIndex !== undefined)
+    if (!id) return
+    setPractice((current) => ({
+      ...current,
+      sessions: current.sessions.map((s) =>
+        s.id === id
+          ? {
+              ...s,
+              ...(reviewIndex !== undefined && reviewIndex !== s.index
+                ? { index: reviewIndex, videoProgress: 0 }
+                : {}),
+              daily: {
+                speed: 1,
+                videoVolume: 100,
+                takeVolume: 100,
+                showWords: true,
+                ...s.daily,
+                opened: Date.now(),
+              },
+            }
+          : s,
+      ),
+    }))
+  }
+
+  // A correction affects only this exercise. Other indices must stay stable
+  // so bookmarks and recordings still refer to the same demonstration.
+  async function saveExercise(text: string, range: Span, exercise: Exercise, append: boolean) {
+    if (!course || busy || !script.original) return
+    const target = append ? lines.length : index
+    const nextLines = lines.slice(),
+      ranges = script.original.ranges.slice(),
+      exercises = course.exercises.slice()
+    nextLines[target] = text
+    ranges[target] = range
+    exercises[target] = exercise
+    const nextHistory = new Map(history),
+      nextRecords = new Map(records),
+      nextWords = new Map(wordFavorites)
+    const changed =
+      !append && (text !== lines[index] || String(range) !== String(script.original.ranges[index]))
+    if (changed) {
+      if (nextHistory.has(target)) {
+        setWriting(true)
+        try {
+          await eraseExercise(id, target)
+        } finally {
+          setWriting(false)
+        }
+        nextHistory.delete(target)
+        nextRecords.delete(target)
+      }
+      if (text !== lines[index])
+        for (const [key, w] of nextWords) if (w.index === target) nextWords.delete(key)
+    }
+    prepareReference()
+    updateCurrent({
+      index: target,
+      videoProgress: 0,
+      history: nextHistory,
+      takes: nextRecords,
+      wordFavorites: nextWords,
+      script: {
+        ...script,
+        lines: nextLines,
+        original: { ...script.original, ranges, course: { ...course, exercises } },
+      },
+    })
+  }
+
   function change(next: { index?: number; speed?: number; voice?: string }) {
     prepareReference()
-    if (next.index !== undefined) updateCurrent({ index: next.index })
+    if (queue) {
+      setQueue(
+        (current) =>
+          current && {
+            ...current,
+            voice: next.voice ?? current.voice,
+            speed: next.speed ?? current.speed,
+          },
+      )
+      return
+    }
+    if (next.index !== undefined && next.index !== index)
+      updateCurrent({ index: next.index, videoProgress: 0 })
     // Leave progress intact, but never replay a take beside a different reference.
     if (next.voice || next.speed) {
+      if (daily) {
+        if (next.speed) preferences({ speed: next.speed })
+        return
+      }
       setPractice((current) => ({
         ...current,
         voice: source ? current.voice : (next.voice ?? current.voice),
         speed: next.speed ?? current.speed,
       }))
     }
+  }
+
+  function practiceFavorites(items: Favorite[], cursor = 0) {
+    if (busy || !items[cursor]) return
+    const { scriptIndex, index } = items[cursor]
+    const saved = sessions[scriptIndex].history.get(index)
+    prepareReference()
+    setQueue({
+      items,
+      cursor,
+      voice: settings.voices.find((v) => v.id === saved?.voice)?.id ?? practice.voice,
+      speed: saved?.speed ?? practice.speed,
+      videoProgress: 0,
+    })
+  }
+
+  function exitFavorites() {
+    if (!queue || busy) return
+    prepareReference()
+    setQueue(undefined)
+  }
+
+  function toggleFavorite(scriptIndex = activeScript, sentence = index) {
+    if (busy) return
+    const marked = new Map(sessions[scriptIndex].favorites)
+    if (!marked.delete(sentence)) marked.set(sentence, Date.now())
+    setPractice((current) => ({
+      ...current,
+      sessions: current.sessions.map((s, i) =>
+        i === scriptIndex ? { ...s, favorites: marked } : s,
+      ),
+    }))
+    if (queue && !target) {
+      const remaining = queue.items.filter((entry) => entry !== item)
+      if (remaining.length)
+        practiceFavorites(remaining, Math.min(queue.cursor, remaining.length - 1))
+      else exitFavorites()
+    }
+  }
+
+  function toggleWordFavorite(mark: WordTarget, scriptIndex = activeScript, sentence = index) {
+    if (busy) return
+    const key = wordKey(sentence, mark.word)
+    const marked = new Map(sessions[scriptIndex].wordFavorites)
+    if (!marked.delete(key))
+      marked.set(key, { index: sentence, word: mark.word, text: mark.text, added: Date.now() })
+    setPractice((current) => ({
+      ...current,
+      sessions: current.sessions.map((s, i) =>
+        i === scriptIndex ? { ...s, wordFavorites: marked } : s,
+      ),
+    }))
+  }
+
+  const position = queue?.cursor ?? index
+  const length = queue?.items.length ?? lines.length
+  function step(offset: number) {
+    const target = position + offset
+    if (busy || target < 0 || target >= length) return
+    if (queue) practiceFavorites(queue.items, target)
+    else change({ index: target })
   }
 
   function selectScript(i: number) {
@@ -332,7 +564,7 @@ export function usePractice(settings: Settings) {
       } else {
         if (!(await clearArchive(id))) return false
         soundProfile.clearScript()
-        updateCurrent(newSession(custom, id))
+        updateCurrent(editedSession(sessions[activeScript], custom))
       }
     } else {
       const newId = 'custom-' + crypto.getRandomValues(new Uint32Array(3)).join('-')
@@ -361,10 +593,21 @@ export function usePractice(settings: Settings) {
         setWriting(false)
       }
       const session = newSession(updated, newId)
+      if (original.course) {
+        session.daily = {
+          opened: Date.now(),
+          speed: 1,
+          videoVolume: 100,
+          takeVolume: 100,
+          showWords: true,
+        }
+        setCourseId(newId)
+        setReviewCourse(false)
+      }
       setPractice((current) => ({
         ...current,
         sessions: [...current.sessions, session],
-        activeScript: current.sessions.length,
+        activeScript: original.course ? current.activeScript : current.sessions.length,
       }))
     } else {
       const changed =
@@ -373,7 +616,7 @@ export function usePractice(settings: Settings) {
       if (changed) {
         if (!(await clearArchive(id))) throw new Error('Couldn’t update saved practice.')
         soundProfile.clearScript()
-        updateCurrent(newSession(updated, id))
+        updateCurrent(editedSession(sessions[activeScript], updated))
       } else updateCurrent({ script: updated })
     }
     prepareReference()
@@ -383,10 +626,27 @@ export function usePractice(settings: Settings) {
     if (!source || !(await clearArchive(id, true))) return false
     prepareReference()
     soundProfile.clearScript()
+    if (course) {
+      setCourseId(undefined)
+      setQueue((q) => {
+        if (!q) return
+        const items = q.items
+          .filter((item) => item.scriptIndex !== activeScript)
+          .map((item) =>
+            item.scriptIndex > activeScript ? { ...item, scriptIndex: item.scriptIndex - 1 } : item,
+          )
+        const before = q.items
+          .slice(0, q.cursor)
+          .filter((item) => item.scriptIndex === activeScript).length
+        return items.length
+          ? { ...q, items, cursor: Math.min(q.cursor - before, items.length - 1) }
+          : undefined
+      })
+    }
     setPractice((current) => ({
       ...current,
       sessions: current.sessions.filter((s) => s.id !== id),
-      activeScript: 0,
+      activeScript: course ? current.activeScript - Number(current.activeScript > activeScript) : 0,
     }))
     return true
   }
@@ -395,7 +655,7 @@ export function usePractice(settings: Settings) {
     if (!(await clearArchive(id))) return
     prepareReference()
     soundProfile.clearScript()
-    updateCurrent(newSession(script, id))
+    updateCurrent({ ...newSession(script, id), favorites, wordFavorites })
   }
 
   async function clearSession() {
@@ -445,6 +705,7 @@ export function usePractice(settings: Settings) {
         const profile = soundProfile.add(next) ?? soundProfile
         const summary = {
           attempt,
+          ...(script.original?.course ? { recordedAt: Date.now() } : {}),
           voice,
           speed,
           summary: result.profile.summary,
@@ -480,7 +741,8 @@ export function usePractice(settings: Settings) {
         })
         // Follow a new suggestion, or keep practicing the same word across retries.
         setSelectedWord(
-          next?.focus == null &&
+          !target &&
+            next?.focus == null &&
             wordIndex !== undefined &&
             (selectedWord !== undefined || review?.focus != null || contrastIndex >= 0) &&
             previousGrades?.[wordIndex] != null
@@ -542,6 +804,27 @@ export function usePractice(settings: Settings) {
 
   return {
     sessions,
+    course,
+    lessonView: course ? { id, review: reviewCourse } : undefined,
+    openCourse,
+    reviewCourse,
+    setReviewCourse,
+    saveExercise,
+    queue,
+    step,
+    position,
+    length,
+    practiceFavorites,
+    exitFavorites,
+    favoriteCount: count + wordCount,
+    phraseCount: count,
+    wordCount,
+    target,
+    wordFavorites,
+    isWordFavorite: (position: number) => wordFavorites.has(wordKey(index, position)),
+    toggleWordFavorite,
+    favorites,
+    toggleFavorite,
     storageWarning: archiveWarning || storageWarning,
     syncWarning:
       storageWarning ||
@@ -553,14 +836,17 @@ export function usePractice(settings: Settings) {
     voiceNames: source
       ? [{ id: 'original', name: 'Original audio', locale: 'en-US' }]
       : settings.voices,
+    defaultVoice: practice.voice,
     source,
     video: picture?.id === id ? picture.file : undefined,
     saveOriginal,
     removeOriginal,
     takeVolume,
-    setTakeVolume: (takeVolume: number) => setPractice((current) => ({ ...current, takeVolume })),
-    showWords: practice.showWords,
-    setShowWords: (showWords: boolean) => setPractice((current) => ({ ...current, showWords })),
+    setTakeVolume: (takeVolume: number) => preferences({ takeVolume }),
+    videoVolume,
+    setVideoVolume: (videoVolume: number) => preferences({ videoVolume }),
+    showWords,
+    setShowWords: (showWords: boolean) => preferences({ showWords }),
     history,
     clearHistory,
     soundProfile,

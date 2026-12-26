@@ -3,7 +3,12 @@ import { audio, audioError } from './audio'
 import type { Clip, Take, WordPair } from './session'
 
 type Part = 'reference' | 'take'
-export type Playback = Part | 'both' | 'together' | 'endings' | 'word'
+export type WordPlayback = 'word' | 'referenceWord' | 'takeWord'
+export type Playback = Part | 'both' | 'together' | 'endings' | WordPlayback
+export function isWordPlayback(mode: string) {
+  return mode === 'word' || mode === 'referenceWord' || mode === 'takeWord'
+}
+export type SeekAction = 'preview' | 'pause' | 'play'
 type Track = Clip & { part: Part; delay: number; offset: number; length: number }
 type Transport = {
   mode: Playback
@@ -13,10 +18,11 @@ type Transport = {
 type Active = {
   controller: AbortController
   time: () => number
-  voice?: WaveShaperNode
+  remember?: () => void
+  shapers: Partial<Record<Part, WaveShaperNode>>
 }
 
-// Apply gain to the learner's playback only. Round the loudest peaks toward
+// Apply gain to each voice before mixing. Round the loudest peaks toward
 // full scale to avoid hard clipping. A null curve passes the samples through.
 function volumeCurve(percent: number) {
   if (percent === 100) return null
@@ -39,7 +45,8 @@ const initial: Transport = { mode: 'reference', time: 0, status: 'ready' }
 // Map each clip's original audio onto a common playback clock, in seconds.
 function timeline(mode: Playback, reference?: Clip, take?: Clip, wordPair?: WordPair) {
   const tracks: Track[] = []
-  if (!reference || (mode !== 'reference' && !take) || (mode === 'word' && !wordPair))
+  const wordMode = isWordPlayback(mode)
+  if (!reference || (mode !== 'reference' && !take) || (wordMode && !wordPair))
     return { tracks, duration: 0 }
 
   const together = mode === 'together'
@@ -48,7 +55,7 @@ function timeline(mode: Playback, reference?: Clip, take?: Clip, wordPair?: Word
   function add(part: Part, { buffer, profile }: Clip) {
     let offset = 0
     let end = buffer.duration
-    if (mode === 'word' && wordPair) {
+    if (wordMode && wordPair) {
       // Both alignments refer to untrimmed audio, including any leading silence.
       offset = wordPair[part].start
       end = Math.min(end, wordPair[part].end)
@@ -60,62 +67,107 @@ function timeline(mode: Playback, reference?: Clip, take?: Clip, wordPair?: Word
     const delay = !together && tracks.length ? tracks[0].length + 0.3 : 0
     tracks.push({ part, buffer, profile, delay, offset, length: end - offset })
   }
-  if (mode !== 'take') add('reference', reference)
-  if (mode !== 'reference' && take) add('take', take)
+  if (mode !== 'take' && mode !== 'takeWord') add('reference', reference)
+  if (mode !== 'reference' && mode !== 'referenceWord' && take) add('take', take)
   return { tracks, duration: Math.max(...tracks.map((t) => t.delay + t.length)) }
 }
 
 export function usePlayback(
   reference: Clip | undefined,
   take: Clip | undefined,
-  takeVolume: number,
+  volumes: { take: number; reference?: number },
   busy: boolean,
   report: (message: string) => void,
   wordPair?: WordPair,
+  bookmark?: { fraction: number; save: (fraction: number) => void },
 ) {
-  const [state, setState] = useState(initial)
+  // Until the user operates the player, use the saved position. The clip can
+  // arrive asynchronously or be regenerated at a different speaking speed.
+  const [transport, setState] = useState<Transport>()
+  const referenceDuration = reference?.buffer.duration ?? 0
+  const savedTime = (bookmark?.fraction ?? 0) * referenceDuration
+  // Keep the place in this take while listening to the speaker or a word.
+  // A replacement recording has its own timing, even for the same sentence.
+  const [savedTakeTime, setSavedTakeTime] = useState(0)
+  useEffect(() => setSavedTakeTime(0), [take])
+  const takePlan = useMemo(() => timeline('take', reference, take), [reference, take])
+  const state: Transport =
+    transport ?? (savedTime ? { mode: 'reference', time: savedTime, status: 'paused' } : initial)
   const active = useRef<Active | undefined>(undefined)
-  const curve = useRef<ReturnType<typeof volumeCurve>>(null)
+  const curves = useRef<Record<Part, ReturnType<typeof volumeCurve>>>({
+    take: null,
+    reference: null,
+  })
   useEffect(() => {
-    curve.current = volumeCurve(takeVolume)
-    if (active.current?.voice) active.current.voice.curve = curve.current
-  }, [takeVolume])
+    for (const part of ['reference', 'take'] as const) {
+      const curve = volumeCurve(volumes[part] ?? 100)
+      curves.current[part] = curve
+      const shaper = active.current?.shapers[part]
+      if (shaper) shaper.curve = curve
+    }
+  }, [volumes.take, volumes.reference])
   const { mode, status, time } = state
   const playing = status === 'playing'
   const schedule = useMemo(
-    () => timeline(mode, reference, take, wordPair),
-    [mode, reference, take, wordPair],
+    () => (mode === 'take' ? takePlan : timeline(mode, reference, take, wordPair)),
+    [mode, reference, take, wordPair, takePlan],
   )
   const { tracks, duration } = schedule
 
-  function release() {
+  function planFor(target: Playback) {
+    if (target === mode) return schedule
+    if (target === 'take') return takePlan
+    return timeline(target, reference, take, wordPair)
+  }
+
+  function positionFor(target: Playback) {
+    if (target === mode) return time
+    if (target === 'reference') return savedTime
+    return target === 'take' ? savedTakeTime : 0
+  }
+
+  function remember(target: Playback, at: number, length: number) {
+    const position = at < length ? at : 0
+    if (target === 'reference') bookmark?.save(length ? position / length : 0)
+    if (target === 'take') setSavedTakeTime(position)
+  }
+
+  function release(savePosition = false) {
+    if (savePosition) active.current?.remember?.()
     active.current?.controller.abort()
     active.current = undefined
   }
   useEffect(() => release, [])
 
   function select(mode: Playback) {
+    release(true)
+    if (mode === 'reference') setState(undefined)
+    else if (mode === 'take' && savedTakeTime)
+      setState({ mode, time: savedTakeTime, status: 'paused' })
+    else setState({ ...initial, mode })
+  }
+
+  function stop() {
     release()
+    remember(mode, 0, duration)
     setState({ ...initial, mode })
   }
 
   function pause() {
     if (!active.current) return
     const time = active.current.time()
-    release()
-    setState((s) => ({ mode: s.mode, time, status: 'paused' }))
+    release(true)
+    setState((s) => ({ mode: s?.mode ?? 'reference', time, status: 'paused' }))
   }
 
-  async function start(
-    target: Playback,
-    from: number,
-    plan = target === mode ? schedule : timeline(target, reference, take, wordPair),
-  ) {
+  async function start(target: Playback, from: number, plan = planFor(target)) {
     if (busy || !plan.duration) return
-    release()
+    release(target !== mode)
     const position = from >= plan.duration ? 0 : from
     const controller = new AbortController()
-    const run: Active = { controller, time: () => position }
+    const run: Active = { controller, time: () => position, shapers: {} }
+    // Save only at pause or interruption, never on animation frames.
+    run.remember = () => remember(target, run.time(), plan.duration)
     active.current = run
     setState({ mode: target, time: position, status: 'playing' })
     try {
@@ -128,7 +180,7 @@ export function usePlayback(
       let frame = 0
       controller.signal.addEventListener('abort', () => {
         cancelAnimationFrame(frame)
-        run.voice?.disconnect()
+        for (const shaper of Object.values(run.shapers)) shaper.disconnect()
         output.disconnect()
         for (const source of sources) {
           source.onended = null
@@ -147,15 +199,17 @@ export function usePlayback(
         if (skip >= length) continue
         const source = ctx.createBufferSource()
         source.buffer = buffer
-        if (part === 'take') {
-          run.voice = ctx.createWaveShaper()
-          run.voice.curve = curve.current
-          source.connect(run.voice).connect(output)
+        if (volumes[part] !== undefined) {
+          const shaper = ctx.createWaveShaper()
+          run.shapers[part] = shaper
+          shaper.curve = curves.current[part]
+          source.connect(shaper).connect(output)
         } else source.connect(output)
         source.onended = () => {
           remaining--
           if (controller.signal.aborted || remaining > 0) return
           release()
+          remember(target, 0, plan.duration)
           setState({ mode: target, time: plan.duration, status: 'ended' })
         }
         source.start(when + Math.max(0, delay - position), offset + skip, length - skip)
@@ -175,21 +229,49 @@ export function usePlayback(
     }
   }
 
-  function seek(value: number, resume = playing) {
+  function seek(
+    value: number,
+    action: SeekAction = playing ? 'play' : 'pause',
+    target: Playback = mode,
+  ) {
+    const plan = planFor(target)
+    const length = plan.duration
+    if (!length || busy) return
     // A range input rounds its value to decimal digits. Snap the last microsecond
     // to the end so pressing Play there starts a full replay.
-    const next = duration - value < 1e-6 ? duration : Math.max(0, value)
-    if (resume && next < duration) void start(mode, next)
+    const next = length - value < 1e-6 ? length : Math.max(0, value)
+    if (action === 'play' && next < length) void start(target, next, plan)
     else {
-      release()
-      const status = next >= duration ? 'ended' : state.status === 'paused' ? 'paused' : 'ready'
-      setState({ mode, time: next, status })
+      release(target !== mode)
+      if (action !== 'preview') remember(target, next, length)
+      const paused =
+        target === 'take' || (bookmark && target === 'reference')
+          ? next > 0
+          : state.status === 'paused'
+      setState({
+        mode: target,
+        time: next,
+        status: next >= length ? 'ended' : paused ? 'paused' : 'ready',
+      })
     }
   }
 
   function play(target: Playback) {
-    if (target === mode && playing) select(mode)
-    else void start(target, target === mode ? time : 0)
+    if (target === mode && playing) stop()
+    else void start(target, positionFor(target))
+  }
+
+  function controlsFor(part: Part) {
+    const running = playing && mode === part
+    const position = positionFor(part)
+    return {
+      duration: part === 'reference' ? referenceDuration : takePlan.duration,
+      time: position,
+      playing: running,
+      toggle: () => (running ? pause() : start(part, position)),
+      seek: (value: number, action: SeekAction = running ? 'play' : 'pause') =>
+        seek(value, action, part),
+    }
   }
 
   const positions: Partial<Record<Part, number>> = {}
@@ -205,11 +287,14 @@ export function usePlayback(
   return {
     mode,
     playing,
+    ended: status === 'ended',
     paused: status === 'paused',
     time,
     duration,
     tracks,
     positions,
+    reference: controlsFor('reference'),
+    take: controlsFor('take'),
     select,
     play,
     // Begin inside the click gesture, before React commits the new word and sentence.
@@ -218,14 +303,15 @@ export function usePlayback(
     seek,
     pause,
     reset: () => select(initial.mode),
-    stop: () => select(mode),
+    stop,
     replay: (target: Playback) => start(target, 0),
     playFromReference: (from: number) => start('reference', from),
     cueReference: (fraction: number) => {
       if (busy || !reference) return
-      release()
+      release(mode !== 'reference')
       const { start, summary } = reference.profile
       const time = Math.min(reference.buffer.duration, start + fraction * summary.duration)
+      bookmark?.save(time / reference.buffer.duration)
       setState({ mode: 'reference', status: 'ready', time })
     },
     toggle: () => (playing ? pause() : start(mode, time)),

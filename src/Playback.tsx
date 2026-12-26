@@ -1,6 +1,18 @@
-import { useRef } from 'react'
-import { ChevronDown, Pause, Play, RotateCcw, Square } from 'lucide-react'
-import type { Playback } from './usePlayback'
+import { useRef, type ReactNode } from 'react'
+import { clock } from './original'
+import {
+  ChevronDown,
+  FastForward,
+  LoaderCircle,
+  Pause,
+  Play,
+  Rewind,
+  RotateCcw,
+  Square,
+  Volume2,
+} from 'lucide-react'
+import { volumeLevels } from './practiceStorage'
+import { isWordPlayback, type Playback, type SeekAction } from './usePlayback'
 import type { Practice } from './usePractice'
 
 const labels: Record<Playback, string> = {
@@ -10,14 +22,16 @@ const labels: Record<Playback, string> = {
   together: 'Together',
   endings: 'Endings',
   word: 'Word pair',
+  referenceWord: 'Reference word',
+  takeWord: 'My word',
 }
 
 export function PlaybackControls({ p }: { p: Practice }) {
   const { player } = p
   const { time, duration, playing, paused, mode, tracks } = player
-  const resumeAfterDrag = useRef(false)
   const disabled = p.busy || !duration
-  const onTake = mode === 'take' || (tracks[1]?.delay > 0 && time >= tracks[1].delay)
+  const onTake =
+    mode === 'take' || mode === 'takeWord' || (tracks[1]?.delay > 0 && time >= tracks[1].delay)
   const Icon = playing ? Pause : Play
   return (
     <div className={'playback ' + mode} role="group" aria-label="Playback controls">
@@ -34,7 +48,7 @@ export function PlaybackControls({ p }: { p: Practice }) {
               onChange={(e) => player.select(e.target.value as Playback)}
             >
               {Object.entries(labels)
-                .filter(([id]) => id !== 'word' || p.canCompareWord)
+                .filter(([id]) => !isWordPlayback(id) || p.canCompareWord)
                 .map(([id, label]) => (
                   <option key={id} value={id}>
                     {label}
@@ -85,42 +99,219 @@ export function PlaybackControls({ p }: { p: Practice }) {
               </div>
             ))}
           </div>
-          <input
+          <SeekInput
+            label="Playback position"
             className={onTake ? 'take' : undefined}
-            aria-label="Playback position"
-            aria-valuetext={time.toFixed(2) + ' of ' + duration.toFixed(2) + ' seconds'}
-            type="range"
-            min={0}
-            max={duration || 1}
-            step="any"
-            value={time}
+            time={time}
+            duration={duration}
             disabled={disabled}
-            onChange={(e) => player.seek(e.currentTarget.valueAsNumber)}
-            onPointerDown={(e) => {
-              if (!e.isPrimary || e.button !== 0) return
-              e.currentTarget.setPointerCapture(e.pointerId)
-              resumeAfterDrag.current = playing
-              if (playing) player.pause()
-            }}
-            onPointerUp={(e) => {
-              if (resumeAfterDrag.current && e.isPrimary) {
-                resumeAfterDrag.current = false
-                player.seek(e.currentTarget.valueAsNumber, true)
-              }
-            }}
-            onPointerCancel={() => {
-              resumeAfterDrag.current = false
-            }}
-            onKeyDown={(e) => {
-              if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
-              e.preventDefault()
-              const step = e.shiftKey ? 0.01 : 0.05
-              player.seek(time + (e.key === 'ArrowLeft' ? -step : step))
-            }}
+            playing={playing}
+            pause={player.pause}
+            seek={player.seek}
           />
         </div>
         <span>{duration.toFixed(2)}s</span>
       </div>
     </div>
   )
+}
+
+function SeekInput({
+  label,
+  className,
+  time,
+  duration,
+  disabled,
+  playing,
+  pause,
+  seek,
+}: {
+  label: string
+  className?: string
+  time: number
+  duration: number
+  disabled: boolean
+  playing: boolean
+  pause: () => void
+  seek: (value: number, action?: SeekAction) => void
+}) {
+  // Render each drag position, but persist only the destination.
+  const afterDrag = useRef<SeekAction | undefined>(undefined)
+  return (
+    <input
+      className={className}
+      aria-label={label}
+      aria-valuetext={time.toFixed(2) + ' of ' + duration.toFixed(2) + ' seconds'}
+      type="range"
+      min={0}
+      max={duration || 1}
+      step="any"
+      value={time}
+      disabled={disabled}
+      onChange={(e) => seek(e.currentTarget.valueAsNumber, afterDrag.current && 'preview')}
+      onPointerDown={(e) => {
+        if (!e.isPrimary || e.button !== 0) return
+        e.currentTarget.setPointerCapture(e.pointerId)
+        afterDrag.current = playing ? 'play' : 'pause'
+        if (playing) pause()
+      }}
+      onPointerUp={(e) => {
+        if (afterDrag.current && e.isPrimary) {
+          seek(e.currentTarget.valueAsNumber, afterDrag.current)
+          afterDrag.current = undefined
+        }
+      }}
+      onPointerCancel={(e) => {
+        if (afterDrag.current && e.isPrimary) {
+          seek(e.currentTarget.valueAsNumber, 'pause')
+          afterDrag.current = undefined
+        }
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+        e.preventDefault()
+        const step = e.shiftKey ? 0.01 : 0.05
+        seek(time + (e.key === 'ArrowLeft' ? -step : step))
+      }}
+    />
+  )
+}
+
+function VolumePicker({ p, track }: { p: Practice; track: 'video' | 'take' }) {
+  const video = track === 'video'
+  const label = video ? 'Video volume' : 'My volume'
+  const value = video ? p.videoVolume : p.takeVolume
+  const change = video ? p.setVideoVolume : p.setTakeVolume
+  return (
+    <label className={'picker ' + track + 'Volume'} title={label + ' · 100% is the original level'}>
+      <Volume2 size={18} />
+      {value}%<ChevronDown size={14} />
+      <select
+        aria-label={label}
+        disabled={p.busy}
+        value={value}
+        onChange={(event) => change(Number(event.target.value))}
+      >
+        {volumeLevels.map((level) => (
+          <option key={level} value={level}>
+            {level}%
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
+// The video bar shows original seconds at any speaking speed. The recording
+// bar measures the trimmed audio. Each one controls only its own clip.
+type PhraseProps = { p: Practice } & (
+  { source: ReactNode; speed: ReactNode } | { retry: ReactNode }
+)
+
+export function PhraseControls(props: PhraseProps) {
+  const { p } = props
+  const { player } = p
+  const recording = 'retry' in props
+  const track = recording ? player.take : player.reference
+  const { playing, duration: length } = track
+  const [start, end] = recording ? [0, length] : p.source!.metadata.ranges[p.index]
+  const duration = end - start
+  const time = length ? (track.time / length) * duration : 0
+  const action = playing ? 'Pause' : time > 0 && time < duration ? 'Resume' : 'Play'
+  const label = action + (recording ? ' recording' : ' sentence')
+  const disabled = p.busy || !length
+  const Icon = playing ? Pause : Play
+  function seek(value: number, action?: SeekAction) {
+    if (duration) track.seek((value / duration) * length, action)
+  }
+
+  return (
+    <div
+      className={'phraseControls ' + (recording ? 'takeControls' : 'videoControls')}
+      role="group"
+      aria-label={recording ? 'Recording playback' : 'Video playback'}
+    >
+      <div className="seek">
+        <span>{elapsed(time)}</span>
+        <div className="seekBar">
+          <div className="rails" aria-hidden="true">
+            <div className={recording ? 'take' : undefined}>
+              <i style={{ width: (duration ? time / duration : 0) * 100 + '%' }} />
+            </div>
+          </div>
+          <SeekInput
+            label={recording ? 'Recording position' : 'Sentence position'}
+            time={time}
+            duration={duration}
+            disabled={disabled}
+            playing={playing}
+            pause={player.pause}
+            seek={seek}
+          />
+        </div>
+        <span>{elapsed(duration)}</span>
+      </div>
+      <div className="phraseActions">
+        {recording ? <strong>My recording</strong> : props.source}
+        <div className="sentenceTransport">
+          <button
+            type="button"
+            disabled={disabled || time === 0}
+            onClick={() => seek(time - 5)}
+            aria-label={recording ? 'Recording back 5 seconds' : 'Back 5 seconds'}
+            title="Back 5 seconds"
+          >
+            <Rewind size={16} /> 5s
+          </button>
+          <button
+            type="button"
+            className="solid"
+            disabled={disabled}
+            onClick={track.toggle}
+            aria-label={label}
+            title={label + ' (Space)'}
+          >
+            {p.loading ? (
+              <LoaderCircle className="spin" size={16} />
+            ) : (
+              <Icon size={16} fill="currentColor" />
+            )}
+            {action}
+          </button>
+          {recording && props.retry}
+          <button
+            type="button"
+            disabled={disabled || time >= duration}
+            onClick={() => seek(time + 5)}
+            aria-label={recording ? 'Recording forward 5 seconds' : 'Forward 5 seconds'}
+            title="Forward 5 seconds"
+          >
+            5s <FastForward size={16} />
+          </button>
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => player.replay(recording ? 'take' : 'reference')}
+            aria-label={recording ? 'Replay my recording' : 'Restart sentence'}
+            title={recording ? 'Replay my recording from the start' : 'Restart sentence'}
+          >
+            <RotateCcw size={18} />
+          </button>
+        </div>
+        {recording ? (
+          <VolumePicker p={p} track="take" />
+        ) : (
+          <div className="videoSettings">
+            <VolumePicker p={p} track="video" />
+            {props.speed}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function elapsed(seconds: number) {
+  const tenths = Math.round(seconds * 10)
+  return clock(tenths / 10) + '.' + (tenths % 10)
 }
