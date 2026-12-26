@@ -11,12 +11,16 @@ Use public course metadata only. The file is bundled with the client.
    letters, numbers and hyphens, starting with a letter. Keep the keys
    `studio`, `daily`, `favorites`, `home` and `youtube` reserved.
    Changing an existing course ID disconnects its saved lessons from the tab.
-2. Set `title`, `description`, `publisher` and `playlistId`. Use the value
-   of the YouTube URL’s `list` parameter. An optional `firstLesson` is a
-   video ID to suggest before any lessons have been opened.
-3. Choose `studio` or `conversation` for the cover. To draw another cover,
-   extend the cover choices in [practiceModes.ts](../src/practiceModes.ts)
-   and [ModeCover.tsx](../src/ModeCover.tsx) and the registry test.
+2. Set `title`, `shortTitle` for narrow tab bars, `description` and
+   `publisher`. Supply an ordered `playlists` array. Each object needs an
+   `id` from the YouTube URL’s `list` parameter and a `title` for the source
+   link. The optional `firstLesson` is a video ID to suggest before the
+   learner opens any lessons.
+3. Choose `studio`, `conversation`, `classroom` or `podcast` for the cover.
+   To draw another cover, extend [practiceModes.ts](../src/practiceModes.ts),
+   [ModeCover.tsx](../src/ModeCover.tsx), the icon map in
+   [Home.tsx](../src/Home.tsx) and the registry test. Add help under the
+   course title in [SectionHelp.tsx](../src/SectionHelp.tsx).
 4. Choose how to split each video using the table below. Use
    `"enabled": false` to keep an entry out of Home, navigation and the
    server’s playlist lookup until it has been checked.
@@ -29,6 +33,7 @@ Use public course metadata only. The file is bundled with the client.
 | Strategy | Suitable material | Practice behavior |
 | --- | --- | --- |
 | `sentences` | Podcasts, interviews and continuous speech | Retains every Studio transcript segment in order, including repetitions. Chapters organize the sidebar. |
+| `shadowing` | Repeat-after-me lessons with short replies | Looks for nearby repetitions of complete phrases, including a repeat split by punctuation. Also matches longer examples within the timed words. |
 | `demonstrations` | Guided repetition and pronunciation lessons | Groups demonstrations within chapters and offers alternate examples, explanation, looping and editing. Instructor comments require separate cue data. |
 
 [prepareLesson](../src/exercises.ts) receives the caption or Whisper
@@ -37,24 +42,28 @@ processor can return a different selection of lines and the matching course
 metadata. Keep one exercise and one time range per line, with a valid
 chapter index. Existing imports keep their saved ranges and local corrections.
 
-Daily Practice includes an [offline starting list](../src/dailyCatalog.ts).
-Other courses request their index on first open and cache it by mode.
-`GET /api/playlists?module=<id>` accepts enabled course names and checks up
-to 500 playlist entries. It returns video IDs, titles and durations.
+## Catalogs and refresh
+
+Daily Practice has a [starting list](../src/dailyCatalog.ts). Claire and
+English Podcast use [bundled catalogs](../src/courseCatalogs.json). These
+contain public video IDs, titles and durations only. To ship a list with a
+new course, use the course ID as the key in the bundled catalogs and the
+array from `GET /api/playlists?module=<id>` as its value. A course without
+a bundled catalog requests its list on first open.
+
+The server accepts enabled module IDs only. It checks up to 500 entries
+per playlist, in registry order. When the same video appears several times,
+the first occurrence supplies its position and title. An unavailable source
+fails the whole refresh so the last complete list remains in the browser.
+Saved lessons remain accessible even if a refresh drops their video IDs.
 Thumbnails load as their rows become visible. Starting a lesson imports
 only that video. Older clients can still use the `/api/daily` routes.
 
-## Candidate courses
-
-| Course | Current status |
+| Course | Sources and processing |
 | --- | --- |
-| [Shadowing Practice by English Teacher Claire](https://youtube.com/playlist?list=PLadPPSeVr0LJ_feBf1Kr-R0bFrLbteDTT) | Disabled. The demonstration strategy is a starting point. Check how the teacher introduces examples, repeats them and adds commentary before enabling it. |
-| [How To… by BeeLikeNative](https://www.youtube.com/playlist?list=PLUAaYG4y3cyw) | Disabled. Uses the sentence strategy for continuous speech. |
-
-The initial check loaded 26 teaching videos and 4 podcast episodes. A
-temporary build used both live indexes with synthetic audio, video and timed
-captions to test importing and resuming. This check did not assess the
-quality of the actual captions, cuts or instructor comments.
+| Daily Practice | [Interactive English](https://www.youtube.com/playlist?list=PL22PlEs4C28OQqfekW9KaLA454EI54JUZ) uses `demonstrations` with a separate instructor comment index. |
+| Claire's Shadowing Practice | [English Teacher Claire](https://www.youtube.com/playlist?list=PLadPPSeVr0LJ_feBf1Kr-R0bFrLbteDTT) uses `shadowing` with chapter context and editable examples. The starting catalog contains 26 lessons. |
+| English Podcast | BeeLikeNative’s [English Podcast](https://www.youtube.com/playlist?list=PLbBGtioDdd3U) followed by [How To…](https://www.youtube.com/playlist?list=PLUAaYG4y3cyw) uses `sentences`. The starting catalog contains nine episodes. |
 
 ## How resume works
 
@@ -74,6 +83,6 @@ quality of the actual captions, cuts or instructor comments.
   the URL. Search fields, list filters and tab destinations use browser
   session storage. Applying a remote revision does not move the active
   device to another tab.
-- `/#studio`, `/#daily`, `/#daily/<video-id>`, `/#favorites` and
-  `/#favorites/review` can be bookmarked. The existing `/#youtube=<video-id>`
-  link opens the Studio importer with a video selected.
+- Bookmark `/#studio`, `/#daily`, `/#claire`, `/#podcasts`, `/#favorites`
+  or `/#favorites/review`. A course lesson uses `/#<module-id>/<video-id>`.
+  The existing `/#youtube=<video-id>` link opens the Studio importer with a video selected.

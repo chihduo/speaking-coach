@@ -5,9 +5,9 @@ then compare the two voices and pick one change to try. You can use a local AI
 voice, an audio or video file, or a YouTube lesson. The speech models run on
 your computer or private host without a paid service or API key.
 
-[Run locally](#run-locally) · [Practice](#practice) · [Daily Practice](#daily-practice) · [Import a lesson](#practice-with-original-audio) · [Pitch](#pitch-overview) · [Pronunciation](#pronunciation) · [Report](#practice-report) · [Playback](#playback-controls) · [Device sync](#continue-on-a-phone) · [All screenshots](docs/screenshots)
+[Run locally](#run-locally) · [Practice](#practice) · [Daily Practice](#daily-practice) · [Claire and English Podcast](#claire-and-english-podcast) · [Import a lesson](#practice-with-original-audio) · [Pitch](#pitch-overview) · [Pronunciation](#pronunciation) · [Report](#practice-report) · [Playback](#playback-controls) · [Device sync](#continue-on-a-phone) · [All screenshots](docs/screenshots)
 
-![Home with separate progress and Continue controls for Studio, Daily Practice and Favorites](docs/screenshots/home.png)
+![Home with Shadowing Studio, Daily Practice, Claire's Shadowing Practice, English Podcast and My favorites](docs/screenshots/home.png)
 
 ## Home
 
@@ -21,6 +21,8 @@ as practiced. The example above uses a short demonstration lesson.
 | --- | --- | --- |
 | Shadowing Studio | `/#studio` | Your script or imported media, sentence, video position, voice and playback settings. **Browse scripts** jumps to the library. |
 | Daily Practice | `/#daily` | **Continue** on Home reopens your most recent lesson at the saved exercise. **All lessons** opens the course list. Each lesson keeps its own playback settings. |
+| Claire's Shadowing Practice | `/#claire` | Repeat Claire’s examples, try another demonstration or return to a saved exercise. |
+| English Podcast | `/#podcasts` | Continue the last episode across two BeeLikeNative playlists. Each episode also remembers its own sentence and video position. |
 | My favorites | `/#favorites` | **Continue review** restores the saved phrase or word queue, including shuffled order, the current item and playback settings. **View favorites** opens the shared list. |
 
 The tabs remember the last view of each mode in this browser tab. Select
@@ -283,8 +285,33 @@ repetitions. Automatic text and timing can be wrong, especially with fast speech
 - **Remove lesson** deletes the lesson, its media, bookmarks and practice
   history. Linked devices receive these changes through private sync.
 
-Daily Practice prefers 720p and accepts public lessons up to 65 minutes
+All playlist courses prefer 720p and accept public lessons up to 65 minutes
 and 512 MB. **Original audio** keeps its separate one-hour limit.
+
+## Claire and English Podcast
+
+Choose **Claire's Shadowing Practice** on Home, or **Claire** in the compact
+tab bar, for [English Teacher Claire’s playlist](https://www.youtube.com/playlist?list=PLadPPSeVr0LJ_feBf1Kr-R0bFrLbteDTT).
+The suggested first lesson is the conversational phrases video. You can
+also start with the introductory lesson at the top of the list. The app
+looks for repeated lines, including short replies. A single exchange can
+produce several practice lines. Use **Loop** to shadow an example,
+**Explanation** to hear the surrounding lesson and **Edit** to choose
+another repetition or adjust timing. **Full transcript** lets you add any
+line the automatic grouping missed.
+
+Choose **English Podcast** or the compact **Podcast** tab for BeeLikeNative’s
+[English Podcast](https://www.youtube.com/playlist?list=PLbBGtioDdd3U) and
+[How To…](https://www.youtube.com/playlist?list=PLUAaYG4y3cyw) series. Both
+appear in one searchable list, in that order. Each video appears once.
+The player uses the Studio sentence boundaries and keeps repeated lines.
+**Refresh playlists** checks both lists. If either source fails, your
+previous list stays available.
+
+Both courses import only the video you start. The app tries English captions
+first and uses local Whisper when captions are unavailable. A long episode can
+take a few minutes to prepare. You can switch between courses and return with
+**Continue** on Home or **Resume** beside a saved lesson.
 
 ## Practice with original audio
 
@@ -564,7 +591,7 @@ corresponding data on the host and other linked devices when they sync.
 
 <img src="docs/screenshots/clear-session.png" alt="Clear session below the library" width="156">
 
-**Clear session** removes all imports including Daily Practice lessons, custom scripts, favorites, recordings, history
+**Clear session** removes all imports including course lessons, custom scripts, favorites, recordings, history
 and sound counts. It restores studio defaults for voice, speed, playback and
 pitch display. The two built-in scripts and this browser’s auto-stop preference remain.
 
@@ -646,7 +673,7 @@ The browser and the computer running the coach may be different devices.
 | Browser | `localStorage` holds scripts, favorites, transcript timings, progress, preferences, numeric summaries and optional sound counts. IndexedDB holds reports, score history, recordings and imported media or their synced references. |
 | Speech host | The browser requests the current and upcoming text references. For imports it sends individual audio segments and reviewed text for analysis. Local transcription sends short mono chunks to Whisper. Each take sends mono audio and, when pronunciation is enabled, the sentence, voice and speed. The speech endpoints process requests in memory. |
 | Smart auto-stop | During a pause, the browser sends the script line and audio so far to the private speech host. These checks run in memory, even if you later discard the take. They create no saved take, grade or sync entry. Manual and Silence modes only send the completed take. |
-| YouTube | Daily Practice requests visible thumbnails through the host. Refresh requests the playlist index. Starting an import requests the selected video, audio and captions. The importer sends no practice recordings, scripts or browser cookies to YouTube and has no persistent media cache. |
+| YouTube | Playlist courses request visible thumbnails through the host. Refresh requests the course’s playlist indexes. Starting an import requests the selected video, audio and captions. The importer sends no practice recordings, scripts or browser cookies to YouTube and has no persistent media cache. |
 | Optional sync | The private host stores a copy of practice data, including saved recordings and imported media. See [storage and recovery](docs/private-access.md#storage-and-recovery) for file locations and backups. |
 
 Anyone using the same browser profile can replay saved takes. Use a private
