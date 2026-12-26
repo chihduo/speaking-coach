@@ -58,8 +58,10 @@ export function useSync(
     let timer = 0,
       running = false,
       queued = false,
-      dirty = false,
-      pendingStorage = false
+      dirty = false
+    // A tab may have saved edits while sync was paused. Reconcile browser
+    // storage on connection, even if another tab already uploaded those edits.
+    let pendingStorage = true
     let resolution: Choice | undefined
     function progress(detail: string) {
       if (!signal.aborted) setStatus({ label: 'Syncing', detail })
@@ -104,7 +106,7 @@ export function useSync(
           }
           current.current.applySync()
         }
-        if (!dirty) setStatus({ label: 'Saved' })
+        if (!dirty) setStatus((s) => (s.label === 'Saved' ? s : { label: 'Saved' }))
       } catch (error) {
         if (signal.aborted) return
         if (error instanceof Retry) schedule(500)

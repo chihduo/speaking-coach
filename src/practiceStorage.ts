@@ -451,9 +451,9 @@ export function useSavedPractice(settings: Settings) {
 
   function applyStoredPractice() {
     const next = load(settings)
+    retainMedia(practice.sessions, next.sessions)
     const value = snapshot(next, settings)
     if (value === persisted.current) return practice
-    retainMedia(practice.sessions, next.sessions)
     // The sync transaction already saved this revision. Applying it or
     // restoring reports must not publish it back to the server or other tabs.
     persisted.current = value
@@ -464,7 +464,7 @@ export function useSavedPractice(settings: Settings) {
   useEffect(() => {
     try {
       const value = snapshot(practice, settings)
-      if (value === persisted.current) return
+      if (value === persisted.current && !storageWarning) return
       if (value !== localStorage.getItem(storageKey)) {
         if (value === null) localStorage.removeItem(storageKey)
         else localStorage.setItem(storageKey, value)

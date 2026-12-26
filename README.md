@@ -587,7 +587,10 @@ The direct HTTP address and downloaded HTML client do not offer sync.
    can stream from the private host.
 
 The URL, current tab and list searches stay local to each browser tab.
-Syncing another device leaves your open lesson on screen.
+Background sync updates the open module in place. A bookmark or volume change
+on another device leaves your paused audio and video, selected word and
+search focus intact. If the sentence or recording itself changes, the player
+loads the updated one.
 
 Wait for **Saved** before switching devices. The other browser checks on
 opening, when you return to the tab and every 15 seconds while visible.

@@ -298,6 +298,7 @@ test('private sync migrates an existing movie, transfers a take, and reconciles 
 test('incoming sync and changes from another tab update bookmarks without restarting practice', async ({
   page,
 }) => {
+  await page.clock.install()
   const context = page.context()
   await context.setExtraHTTPHeaders(owner)
   let version = 0,
@@ -340,7 +341,7 @@ test('incoming sync and changes from another tab update bookmarks without restar
     expect(requests).toHaveLength(2)
     await saved(page)
   }
-  const remoteEdit = async (change) => {
+  const remoteEdit = async (change, trigger = () => focus(page)) => {
     const next = structuredClone(data)
     change(next.practice)
     data = next
@@ -348,12 +349,15 @@ test('incoming sync and changes from another tab update bookmarks without restar
     const response = page.waitForResponse(
       (r) => r.url().includes('/api/sync?') && r.status() === 200,
     )
-    await focus(page)
+    await trigger()
     await response
   }
+  // Let the normal 15-second poll discover the new bookmark with no click
+  // or focus change. Repeated idle checks must not reload audio either.
+  const tick = () => page.clock.fastForward(15000)
   await remoteEdit((practice) => {
     practice.sessions[1].favorites = [[0, Date.now()]]
-  })
+  }, tick)
   await expect(button(page, 'My favorites (1)')).toBeVisible()
   await stillPracticing()
   // A different property order is not a new edit on this device.
@@ -374,9 +378,23 @@ test('incoming sync and changes from another tab update bookmarks without restar
   await saved(other)
   await stillPracticing()
   await expect.poll(() => writes).toBe(2)
-  const polls = reads
-  await focus(page)
-  await expect.poll(() => reads).toBeGreaterThan(polls)
+  for (let i = 0; i < 2; i++) {
+    const polls = reads
+    await tick()
+    await expect.poll(() => reads).toBeGreaterThan(polls)
+    await stillPracticing()
+    expect(writes).toBe(2)
+  }
+
+  // Both tabs share browser storage, even while server sync is paused.
+  await status(other).click()
+  await button(other, 'Pause sync').click()
+  await expect(status(page)).toHaveText('Paused')
+  await button(other, 'Remove from favorites').click()
+  await status(other).click()
+  await button(other, 'Resume sync').click()
+  await saved(other)
+  await expect(button(page, 'My favorites (1)')).toBeVisible()
   await stillPracticing()
-  expect(writes).toBe(2)
+  expect(writes).toBe(3)
 })
