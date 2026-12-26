@@ -118,13 +118,6 @@ svg.lucide {
   justify-content: space-between;
   gap: 12px;
 }
-.top {
-  background: white;
-  border-bottom: 1px solid var(--edge);
-}
-.top .wrap {
-  min-height: 76px;
-}
 .brand {
   display: flex;
   align-items: center;
@@ -163,23 +156,6 @@ nav .syncButton span {
 }
 .syncDialog footer {
   flex-wrap: wrap;
-}
-@media (max-width: 720px) {
-  .top nav {
-    gap: 8px;
-  }
-  .top .syncButton {
-    font-size: 13px;
-    gap: 4px;
-  }
-}
-@media (max-width: 390px) {
-  .top .brand {
-    font-size: 16px;
-  }
-  .top .syncButton svg {
-    display: none;
-  }
 }
 nav .shortcuts svg {
   width: 20px;
@@ -938,9 +914,6 @@ footer {
   li button {
     min-height: 62px;
   }
-  .top .wrap {
-    min-height: 66px;
-  }
   .title {
     padding: 25px 0 20px;
   }
@@ -971,9 +944,6 @@ footer {
   h2 {
     font-size: 17px;
   }
-  .top .wrap {
-    min-height: 61px;
-  }
   .brand {
     font-size: 18px;
     gap: 8px;
@@ -982,15 +952,6 @@ footer {
     width: 32px;
     height: 32px;
     border-radius: 10px;
-  }
-  nav button span {
-    display: none;
-  }
-  nav button {
-    width: 36px;
-  }
-  nav button svg {
-    width: 20px;
   }
   .title {
     padding: 21px 0 16px;
@@ -1186,9 +1147,6 @@ footer {
   text-underline-offset: 2px;
 }
 @media (min-width: 851px) and (max-height: 840px) {
-  .top .wrap {
-    min-height: 64px;
-  }
   .title {
     padding: 21px 0 18px;
   }

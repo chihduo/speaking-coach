@@ -28,6 +28,10 @@ export type LastAttempt = {
   grades?: (number | null)[]
 }
 
+export function lessonSettings(opened: number): LessonSettings {
+  return { opened, speed: 1, takeVolume: 100, videoVolume: 100, showWords: true }
+}
+
 export function newSession(script: PracticeScript, id: string = script.kind) {
   return {
     id,
@@ -35,7 +39,8 @@ export function newSession(script: PracticeScript, id: string = script.kind) {
     index: 0,
     // Fraction of the selected video sentence, independent of playback speed.
     videoProgress: 0,
-    daily: undefined as DailySettings | undefined,
+    // Keep the original field name for existing local and synced libraries.
+    daily: script.original?.course ? lessonSettings(0) : undefined,
     // Keep the date a sentence was starred independently of its recordings.
     favorites: new Map<number, number>(),
     wordFavorites: wordMap(),
@@ -44,7 +49,7 @@ export function newSession(script: PracticeScript, id: string = script.kind) {
     restored: true,
   }
 }
-export type DailySettings = {
+export type LessonSettings = {
   opened: number
   review?: boolean
   speed: number
@@ -57,7 +62,7 @@ export type Session = ReturnType<typeof newSession>
 // Queue order is significant (including shuffled reviews). IDs survive imports,
 // sync and deletion of unrelated scripts. The star date follows sentence edits.
 type ReviewItem = { id: string; index: number; target?: WordTarget; added?: number }
-export type ReviewQueue = Omit<DailySettings, 'review'> & {
+export type ReviewQueue = Omit<LessonSettings, 'review'> & {
   items: ReviewItem[]
   cursor: number
   voice: string
@@ -245,7 +250,7 @@ export type SavedSession = {
   id: string
   index: number
   videoProgress?: number
-  daily?: DailySettings
+  daily?: LessonSettings
   title?: string
   original?: Original
   lines?: string[]

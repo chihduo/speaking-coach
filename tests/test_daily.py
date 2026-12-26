@@ -1,6 +1,7 @@
 """Daily course metadata stays separate from the single-video importer."""
 
 import json
+import re
 from types import SimpleNamespace
 
 import pytest
@@ -48,8 +49,14 @@ def test_playlist_registry(monkeypatch):
         key = mode["id"]
         assert key not in ids and key not in {"home", "youtube"}
         ids.add(key)
+        assert re.fullmatch(r"[a-z][a-z0-9-]*", key)
+        assert mode["title"] and mode["description"]
+        assert mode["kind"] in {"studio", "favorites", "playlist"}
+        assert mode["cover"] in {"studio", "conversation", "favorites"}
         if mode["kind"] != "playlist":
             continue
+        assert mode["publisher"]
+        assert re.fullmatch(r"[A-Za-z0-9_-]+", mode["playlistId"])
         assert mode["strategy"] in {"demonstrations", "sentences"}
         if not mode.get("enabled", True):
             with pytest.raises(HTTPException) as exc:

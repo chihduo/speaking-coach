@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { prepareLesson } from '../src/exercises.ts'
-import { latestLesson, lessonsFor } from '../src/practiceModes.ts'
+import { latestLesson, lessonsFor, modes } from '../src/practiceModes.ts'
 
 test('sentence courses retain the full Studio transcript and chapter boundaries', () => {
   const lines = [
@@ -50,27 +50,22 @@ test('Home lists enabled modes without preparing any speech, video or microphone
   })
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Choose your practice')
-  await expect(page.locator('.modeGrid h2')).toHaveText([
-    'Shadowing Studio',
-    'Daily Practice',
-    'My favorites',
-  ])
-  await expect(page.locator('.modeGrid svg.modeArt')).toHaveCount(2)
+  await expect(page.locator('.modeGrid h2')).toHaveText(modes.map((m) => m.title))
+  await expect(page.locator('.modeGrid svg.modeArt')).toHaveCount(
+    modes.filter((m) => m.kind !== 'favorites').length,
+  )
   await expect(button(page, 'Home')).toHaveAttribute('aria-current', 'page')
-  await expect(page.locator('.modeTabs button')).toHaveCount(4)
+  await expect(page.locator('.modeTabs button')).toHaveCount(modes.length + 1)
   await page.keyboard.press('r')
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('Space')
   for (const width of [320, 390, 768, 1024, 1360]) {
     await page.setViewportSize({ width, height: 800 })
-    expect(
-      await page.evaluate(
-        () =>
-          document.body.scrollWidth <= innerWidth &&
-          document.querySelector('.modeTabs').scrollWidth <=
-            document.querySelector('.modeTabs').clientWidth,
-      ),
-    ).toBe(true)
+    expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
+    if (modes.length <= 3)
+      expect(
+        await page.locator('.modeTabs').evaluate((el) => el.scrollWidth <= el.clientWidth),
+      ).toBe(true)
   }
   expect(requests).toEqual(['/api/settings'])
   expect(await page.evaluate(() => window.mics)).toBe(0)
@@ -92,6 +87,10 @@ test('Studio and review positions survive Home, history navigation and removed b
   await button(page, 'Practice all').click()
   await button(page, 'Next favorite').click()
   await page.getByLabel('Speaking speed').selectOption('0.7')
+  await button(page, 'Settings').click()
+  await expect(page.getByRole('dialog')).toContainText('Favorites')
+  await page.getByLabel('Video volume').selectOption('300')
+  await button(page, 'Save settings').click()
   await button(page, 'Home').click()
   await expect(page.getByRole('article', { name: 'Shadowing Studio' })).toContainText(
     'Sentence 3 of 80 · 0 practiced',
@@ -106,7 +105,13 @@ test('Studio and review positions survive Home, history navigation and removed b
   await page.reload()
   await button(page, 'Continue review').click()
   await expect(page.getByLabel('Speaking speed')).toHaveValue('0.7')
+  await button(page, 'Settings').click()
+  await expect(page.getByLabel('Video volume')).toHaveValue('300')
+  await button(page, 'Cancel').click()
   await button(page, 'Shadowing Studio').click()
+  await button(page, 'Settings').click()
+  await expect(page.getByLabel('Video volume')).toHaveValue('100')
+  await button(page, 'Cancel').click()
   await expect(page.locator('.sentenceLabel')).toContainText('Sentence 3 of 80')
   await expect(page.getByLabel('Speaking speed')).toHaveValue('1')
   await button(page, 'My favorites (2)').click()
@@ -118,7 +123,7 @@ test('Studio and review positions survive Home, history navigation and removed b
   await expect(page.getByRole('article', { name: 'My favorites' })).toContainText(
     'Phrase 1 of 1 · Can you hear',
   )
-  await button(page, 'Continue').click()
+  await button(page.getByRole('article', { name: 'Shadowing Studio' }), 'Continue').click()
   await expect(page.locator('.sentenceLabel')).toContainText('Sentence 3 of 80')
 })
 

@@ -51,10 +51,18 @@ import './DailyPractice.css'
 import './preferences.css'
 import './Home.css'
 
-function Platform({ settings, refresh }: { settings: Settings; refresh: () => void }) {
+function Platform({
+  settings,
+  refresh,
+  afterSync,
+}: {
+  settings: Settings
+  refresh: () => void
+  afterSync: boolean
+}) {
   const navigation = useNavigation()
   const { module, navigate, route } = navigation
-  const p = usePractice(settings, navigation)
+  const p = usePractice(settings, navigation, afterSync)
   const [dailyImport, setDailyImport] = useState(false)
   const [lessonPanel, setLessonPanel] = useState<LessonPanel>()
   function lessonDialog(panel: LessonPanel) {
@@ -720,6 +728,7 @@ function App() {
   return (
     <Platform
       key={generation}
+      afterSync={generation > 0}
       settings={settings}
       refresh={() => refresh((previous) => previous + 1)}
     />

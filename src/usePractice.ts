@@ -22,6 +22,7 @@ import {
 import {
   editedSession,
   freshPractice,
+  lessonSettings,
   newSession,
   resolveReview,
   type ReviewQueue,
@@ -51,7 +52,7 @@ import { useSoundProfile } from './useSoundProfile'
 type Mode = 'idle' | 'requesting' | 'recording' | 'analyzing'
 
 export type Favorite = { scriptIndex: number; index: number; target?: WordTarget }
-export function usePractice(settings: Settings, navigation: Navigation) {
+export function usePractice(settings: Settings, navigation: Navigation, afterSync: boolean) {
   const { module, detail, navigate } = navigation
   const { practice, setPractice, storageWarning } = useSavedPractice(settings)
   const { sessions } = practice
@@ -381,9 +382,19 @@ export function usePractice(settings: Settings, navigation: Navigation) {
   }
 
   function updateCurrent(next: Partial<(typeof sessions)[number]>) {
+    // Taking action on a lesson after another device opened a different one
+    // makes it current again. Restoring a report or reviewing a star does not.
+    const practiced =
+      course && (next.index !== undefined || next.videoProgress !== undefined || next.history)
+    const opened = practiced ? Date.now() : undefined
     setPractice((current) => ({
       ...current,
-      sessions: current.sessions.map((s, i) => (i === activeScript ? { ...s, ...next } : s)),
+      sessions: current.sessions.map((s, i) => {
+        if (i !== activeScript) return s
+        const updated = { ...s, ...next }
+        if (opened && updated.daily) updated.daily = { ...updated.daily, opened }
+        return updated
+      }),
     }))
   }
 
@@ -423,11 +434,7 @@ export function usePractice(settings: Settings, navigation: Navigation) {
                 ? { index: reviewIndex, videoProgress: 0 }
                 : {}),
               daily: {
-                speed: 1,
-                videoVolume: 100,
-                takeVolume: 100,
-                showWords: true,
-                ...s.daily,
+                ...s.daily!,
                 ...(reviewIndex !== undefined ? { review: true } : {}),
                 opened: Date.now(),
               },
@@ -440,7 +447,10 @@ export function usePractice(settings: Settings, navigation: Navigation) {
 
   // A bookmark or browser Back may open an older lesson directly. Only advance
   // that course's checkpoint on entry, never on an idle sync of the same lesson.
+  const lastRoute = useRef(afterSync ? navigation.route : undefined)
   useEffect(() => {
+    if (lastRoute.current === navigation.route) return
+    lastRoute.current = navigation.route
     if (module?.kind !== 'playlist' || !daily || !course) return
     if (latestLesson(lessonsFor(sessions, module.id))?.id !== id)
       updateCurrent({ daily: { ...daily, opened: Date.now() } })
@@ -555,6 +565,13 @@ export function usePractice(settings: Settings, navigation: Navigation) {
     navigate('studio')
   }
 
+  function removeReviewItem() {
+    if (!queue) return
+    const remaining = queue.items.filter((entry) => entry !== item)
+    if (remaining.length) practiceFavorites(remaining, Math.min(queue.cursor, remaining.length - 1))
+    else exitFavorites()
+  }
+
   function toggleFavorite(scriptIndex = activeScript, sentence = index) {
     if (busy) return
     const marked = new Map(sessions[scriptIndex].favorites)
@@ -565,19 +582,15 @@ export function usePractice(settings: Settings, navigation: Navigation) {
         i === scriptIndex ? { ...s, favorites: marked } : s,
       ),
     }))
-    if (queue && !target) {
-      const remaining = queue.items.filter((entry) => entry !== item)
-      if (remaining.length)
-        practiceFavorites(remaining, Math.min(queue.cursor, remaining.length - 1))
-      else exitFavorites()
-    }
+    if (queue && !target) removeReviewItem()
   }
 
   function toggleWordFavorite(mark: WordTarget, scriptIndex = activeScript, sentence = index) {
     if (busy) return
     const key = wordKey(sentence, mark.word)
     const marked = new Map(sessions[scriptIndex].wordFavorites)
-    if (!marked.delete(key))
+    const removed = marked.delete(key)
+    if (!removed)
       marked.set(key, { index: sentence, word: mark.word, text: mark.text, added: Date.now() })
     setPractice((current) => ({
       ...current,
@@ -585,6 +598,7 @@ export function usePractice(settings: Settings, navigation: Navigation) {
         i === scriptIndex ? { ...s, wordFavorites: marked } : s,
       ),
     }))
+    if (removed && target?.word === mark.word) removeReviewItem()
   }
 
   const position = queue?.cursor ?? index
@@ -671,13 +685,7 @@ export function usePractice(settings: Settings, navigation: Navigation) {
       }
       const session = newSession(updated, newId)
       if (original.course) {
-        session.daily = {
-          opened: Date.now(),
-          speed: 1,
-          videoVolume: 100,
-          takeVolume: 100,
-          showWords: true,
-        }
+        session.daily = lessonSettings(Date.now())
         navigate(lessonRoute(session))
       }
       setPractice((current) => ({

@@ -220,6 +220,9 @@ test('Lesson 02 stays open through sync after Continue and Resume', async ({ pag
   await page.locator('.syncButton').click()
   await button(page, 'Turn on sync').click()
   await expect(page.locator('.syncButton')).toHaveText('Saved')
+  expect(await page.locator('.syncButton').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  )
   const refresh = async () => {
     version++
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
@@ -243,6 +246,29 @@ test('Lesson 02 stays open through sync after Continue and Resume', async ({ pag
   await reopen('Continue', 150)
   await button(page, 'All lessons').click()
   await reopen('Resume', 200)
+
+  // The other device opens a different lesson. Applying its revision must
+  // leave this tab open without writing back a competing last-opened time.
+  await page.route('**/api/sync/files/words-original-other', (r) => r.fulfill({ json: [] }))
+  const here = data.practice.sessions.find((s) => s.original?.course)
+  const other = structuredClone(here)
+  other.id = 'original-other'
+  other.original.youtube.id = 'rjCwER1Cy7Y'
+  other.daily.opened = Date.now()
+  data.practice.sessions.push(other)
+  await refresh()
+  await expect.poll(async () => (await state(page)).sessions.at(-1).id).toBe('original-other')
+  await expect(page.locator('.syncButton')).toHaveText('Saved')
+  await expect(page.locator('.sentence p')).toHaveText(second)
+  const saved = (await state(page)).sessions.find((s) => s.id === here.id)
+  expect(saved.daily.opened).toBe(here.daily.opened)
+  const beforePractice = version
+  await button(page, 'Previous exercise').click()
+  await expect.poll(() => version).toBeGreaterThan(beforePractice)
+  await expect(page.locator('.syncButton')).toHaveText('Saved')
+  expect((await state(page)).sessions.find((s) => s.id === here.id).daily.opened).toBeGreaterThan(
+    other.daily.opened,
+  )
   data.practice.sessions = data.practice.sessions.filter((s) => !s.original?.course)
   await refresh()
   await expect(button(page, 'Start lesson')).toBeVisible()
@@ -392,7 +418,7 @@ test('Home continues each mode independently including pre-registry lessons and 
   await button(page, 'Next sentence').click()
   await page.getByLabel('Speaking speed').selectOption('0.9')
   await button(page, 'Home').click()
-  await button(page, 'Browse lessons').click()
+  await button(page.getByRole('article', { name: 'Daily Practice' }), 'Browse lessons').click()
   await page.getByLabel('Find a lesson').fill('Workout')
   await button(page, 'Start lesson').click()
   await expect(page).toHaveURL(new RegExp('#daily/' + lesson + '$'))

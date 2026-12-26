@@ -37,9 +37,6 @@
 .modeTabs button:focus-visible {
   outline-offset: -3px;
 }
-.modeTabs button span {
-  display: inline;
-}
 .modeTabs button[aria-current] {
   color: var(--teal);
 }
@@ -69,6 +66,7 @@
   width: 20px;
 }
 .appTools .syncButton {
+  width: auto;
   padding: 0 8px;
   margin-right: 2px;
   font-size: 13px;
@@ -294,8 +292,7 @@
   }
 }
 @media (max-width: 625px) {
-  .modeTabs button,
-  nav .modeTabs .favoritesNav {
+  .modeTabs button {
     font-size: 12px;
     flex-direction: column;
     gap: 4px;
@@ -356,8 +353,7 @@
   .appTools .syncButton {
     width: 31px;
   }
-  .modeTabs button,
-  nav .modeTabs .favoritesNav {
+  .modeTabs button {
     font-size: 11px;
   }
   .modeTabs {
@@ -375,8 +371,7 @@
   }
 }
 @media (max-width: 355px) {
-  .modeTabs button,
-  nav .modeTabs .favoritesNav {
+  .modeTabs button {
     font-size: 10px;
   }
   .modeTabs {

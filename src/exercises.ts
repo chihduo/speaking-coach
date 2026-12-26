@@ -1,4 +1,5 @@
 import type { Chapter, Course, Exercise, Span } from './scripts'
+import type { PlaylistMode } from './practiceModes'
 import type { Line } from './original'
 
 const key = (text: string) =>
@@ -226,7 +227,7 @@ export function extractExercises(
 // Ordinary speech keeps the Studio segmentation, including non-repeated lines.
 // Course metadata only adds chapter navigation and an isolated progress record.
 export function prepareLesson(
-  mode: Pick<import('./practiceModes').PlaylistMode, 'id' | 'strategy'>,
+  mode: Pick<PlaylistMode, 'id' | 'strategy'>,
   draft: { lines: Line[]; words?: Line[]; duration: number },
   chapters: Chapter[],
 ): { course: Course; lines: Line[] } {

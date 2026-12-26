@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react'
 import { ArrowRight, AudioLines, CalendarDays, House, ListVideo, Star } from 'lucide-react'
 import { loadCatalog } from './DailyPractice'
 import { latestLesson, lessonsFor, modes, type PracticeMode } from './practiceModes'
@@ -14,8 +15,20 @@ type Props = {
 
 export function ModuleTabs({ p, navigation, visit, blocked }: Props & { blocked: boolean }) {
   const active = navigation.module
+  const strip = useRef<HTMLDivElement>(null)
+  // The tab strip can scroll horizontally as more courses are enabled.
+  useLayoutEffect(() => {
+    const tabs = strip.current!
+    const current = tabs.querySelector<HTMLElement>('[aria-current]')
+    if (current && tabs.scrollWidth > tabs.clientWidth) {
+      const tab = current.getBoundingClientRect()
+      const bounds = tabs.getBoundingClientRect()
+      if (tab.left < bounds.left) tabs.scrollLeft += tab.left - bounds.left
+      else if (tab.right > bounds.right) tabs.scrollLeft += tab.right - bounds.right
+    }
+  }, [active])
   return (
-    <div className="modeTabs">
+    <div className="modeTabs" ref={strip}>
       <button
         aria-current={!active ? 'page' : undefined}
         disabled={blocked}
@@ -105,7 +118,9 @@ function ModeCard({ mode, p, visit }: { mode: PracticeMode; p: Practice; visit: 
     if (!playlist)
       requestAnimationFrame(() => {
         const library = document.querySelector<HTMLElement>('.library')
-        library?.querySelector('button')?.focus({ preventScroll: true })
+        library
+          ?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')
+          ?.focus({ preventScroll: true })
         library?.scrollIntoView({ block: 'center' })
       })
   }

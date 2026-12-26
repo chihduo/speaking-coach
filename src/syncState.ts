@@ -5,7 +5,7 @@ import {
   wordMap,
   savedWords,
   type SavedSession,
-  type DailySettings,
+  type LessonSettings,
 } from './practiceStorage'
 import type { Settings } from './session'
 import {
@@ -82,10 +82,14 @@ function mergeBookmarks<K, V>(
 
 // A new last-opened time or review filter on one device can coincide with
 // a playback change on another. Merge each setting independently.
-function mergeLessonSettings(base?: DailySettings, local?: DailySettings, remote?: DailySettings) {
+function mergeLessonSettings(
+  base?: LessonSettings,
+  local?: LessonSettings,
+  remote?: LessonSettings,
+) {
   if (!base || !local || !remote) return same(local, base) ? remote : local
   const result = { ...remote }
-  for (const key of Object.keys(local) as (keyof DailySettings)[]) {
+  for (const key of Object.keys(local) as (keyof LessonSettings)[]) {
     if (local[key] !== base[key]) Object.assign(result, { [key]: local[key] })
   }
   result.opened = Math.max(local.opened, remote.opened)

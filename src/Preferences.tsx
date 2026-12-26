@@ -102,7 +102,7 @@ export function Preferences({ p, close }: { p: Practice; close: () => void }) {
         )}
         <h3>
           <SlidersHorizontal size={17} /> Playback &amp; pitch{' '}
-          <small>{p.course ? 'This lesson' : 'Studio'}</small>
+          <small>{p.course ? 'This lesson' : p.queue ? 'Favorites' : 'Studio'}</small>
         </h3>
         {(['takeVolume', 'videoVolume'] as const).map((field) => (
           <label className="preferenceRow" key={field}>
