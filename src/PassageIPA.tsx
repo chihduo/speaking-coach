@@ -34,14 +34,12 @@ function IPA({ sounds, row }: { sounds: Sound[]; row: 'expected' | 'detected' })
   )
 }
 
-function recordedLines(takes: Map<number, Phrase>) {
-  return Array.from(takes)
-    .filter(
-      ([, take]) =>
-        take.pronunciation?.status === 'ready' &&
-        take.pronunciation.words?.some((w) => w?.sounds?.length),
-    )
-    .sort(([a], [b]) => a - b)
+function recordedLines(takes: Phrase[]) {
+  return takes.filter(
+    (take) =>
+      take.pronunciation?.status === 'ready' &&
+      take.pronunciation.words?.some((w) => w?.sounds?.length),
+  )
 }
 
 // Switching sentences can resize the banner above the passage. Chrome usually
@@ -66,7 +64,7 @@ function holdWord(button: HTMLElement, top: number) {
 }
 
 export function PassageIPA({ p }: { p: Practice }) {
-  const { index, wordIndex, takes, player } = p
+  const { index, wordIndex, takesByRecency, player } = p
   const list = useRef<HTMLDivElement>(null)
   const clicked = useRef<{ button: HTMLButtonElement; top: number } | null>(null)
   const compare = useRef(p.compareWord)
@@ -76,7 +74,7 @@ export function PassageIPA({ p }: { p: Practice }) {
   // Playback updates the cursor every frame. Keep the passage markup stable.
   const lines = useMemo(
     () =>
-      recordedLines(takes).map(([sentence, take]) => (
+      recordedLines(takesByRecency).map(({ sentence, pronunciation, reference, pairs }) => (
         <div
           className="passageLine"
           key={sentence}
@@ -89,10 +87,10 @@ export function PassageIPA({ p }: { p: Practice }) {
             <span className="detected">Detected</span>
           </div>
           <div className="passageWords">
-            {take.pronunciation?.words?.map((word, position) => {
+            {pronunciation?.words?.map((word, position) => {
               const sounds = word?.sounds
-              const label = word?.text ?? take.reference.words?.[position]?.text ?? '…'
-              const playable = !!sounds?.length && !!take.pairs?.[position]
+              const label = word?.text ?? reference.words?.[position]?.text ?? '…'
+              const playable = !!sounds?.length && !!pairs?.[position]
               const selected = sentence === index && position === wordIndex
               const name = label + ', sentence ' + (sentence + 1) + ', word ' + (position + 1)
               return (
@@ -144,7 +142,7 @@ export function PassageIPA({ p }: { p: Practice }) {
           </div>
         </div>
       )),
-    [takes, index, wordIndex],
+    [takesByRecency, index, wordIndex],
   )
 
   useLayoutEffect(() => {

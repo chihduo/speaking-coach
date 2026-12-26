@@ -1018,7 +1018,7 @@ test('passage IPA compares the chosen occurrence across recorded sentences', asy
     return { reference: reference.words, take: pronunciation.words }
   }
 
-  // Practicing out of order still produces a passage in script order.
+  // Recording line 1 last puts it first, even after a reload.
   await button(page, 'Next sentence').click()
   const second = await recordLine(1)
   await button(page, 'Previous sentence').click()
@@ -1182,8 +1182,9 @@ test('long Passage IPA lines keep the clicked word under the pointer during comp
     await page.getByLabel('Word to practice').selectOption('33')
     await expect(button(page, 'Compare time, sentence 2, word 34')).toBeInViewport({ ratio: 0.99 })
   }
-  // The shorter sentence reduces the banner height while the page is at the top.
-  await page.setViewportSize({ width: 920, height: 1300 })
+  // Show the entire IPA panel at scroll position zero. The shorter sentence
+  // is now last, and selecting it reduces the banner height above the panel.
+  await page.setViewportSize({ width: 920, height: 1600 })
   await page.evaluate(() => window.scrollTo(0, 0))
   await hit('Compare about, sentence 1, word 6', 5, false)
   await hit('Compare end, sentence 2, word 3', 2, false)
@@ -1629,8 +1630,10 @@ test('pitch overview shows newest recordings first and opens the requested point
       await expect(active.locator('path.' + part)).toHaveAttribute('d', segments.join(' '))
     }
   }
+  const ipaLabels = page.locator('.passageLabels > :first-child')
   const newestFirst = ['Line 3', 'Line 1', 'Line 2']
   await expect(labels).toHaveText(newestFirst)
+  await expect(ipaLabels).toHaveText(newestFirst)
   await page.setViewportSize({ width: 320, height: 740 })
   const grid = overview.locator('.overviewLines')
   await expect.poll(() => grid.evaluate((e) => e.scrollTop)).toBe(0)
@@ -1638,6 +1641,7 @@ test('pitch overview shows newest recordings first and opens the requested point
   await page.locator('.script ol button').nth(1).click()
   await expect.poll(() => grid.evaluate((e) => e.scrollTop)).toBeGreaterThan(0)
   await expect(labels).toHaveText(newestFirst)
+  await expect(ipaLabels).toHaveText(newestFirst)
   await button(page, 'Show all 3 lines').click()
   expect(
     await grid.evaluate((e) => e.scrollHeight <= e.clientHeight && e.scrollWidth <= e.clientWidth),
@@ -1669,8 +1673,10 @@ test('pitch overview shows newest recordings first and opens the requested point
   })
   const afterRetry = ['Line 2', 'Line 3', 'Line 1']
   await expect(labels).toHaveText(afterRetry)
+  await expect(ipaLabels).toHaveText(afterRetry)
   await page.reload()
   await expect(labels).toHaveText(afterRetry)
+  await expect(ipaLabels).toHaveText(afterRetry)
   await expect(plots.locator('path.take')).toHaveCount(3)
   expect(await page.pageErrors()).toEqual([])
 })

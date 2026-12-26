@@ -42,13 +42,10 @@ export function PitchOverview({ p }: { p: Practice }) {
   const preview = useMemo(() => {
     if (!p.phrase && p.clip) return { sentence: p.index, text: p.lines[p.index], reference: p.clip }
   }, [p.phrase, p.clip, p.index, p.lines])
-  const plots = useMemo(() => {
-    const recordedAt = (take: Phrase) => take.attempts.at(-1)?.recordedAt ?? 0
-    const saved = Array.from(p.takes.values()).sort(
-      (a, b) => recordedAt(b) - recordedAt(a) || a.sentence - b.sentence,
-    )
-    return preview ? [preview, ...saved] : saved
-  }, [p.takes, preview])
+  const plots = useMemo(
+    () => (preview ? [preview, ...p.takesByRecency] : p.takesByRecency),
+    [p.takesByRecency, preview],
+  )
 
   useLayoutEffect(() => {
     const box = list.current!

@@ -449,8 +449,9 @@ also select the word from the menu and use **Compare word**.
 
 The International Phonetic Alphabet (IPA) represents speech sounds. Read
 each word from **Expected** (the target) to **Detected** (the model's estimate).
-Tap either row to hear the reference word followed by your take. This works
-across recorded sentences in the current script.
+Tap either row to hear the reference word followed by your take.
+**Passage IPA** lists recorded sentences newest first, just like **Pitch
+overview**. Retrying a sentence moves it to the top. Words stay in reading order.
 
 ![Passage IPA for line 39 with expected and detected sounds, question marks on uncertain words and surfing highlighted](docs/screenshots/passage-ipa.png)
 

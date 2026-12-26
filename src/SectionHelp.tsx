@@ -79,7 +79,7 @@ const sections = {
   },
   'Passage IPA': {
     description:
-      'The International Phonetic Alphabet (IPA) represents speech sounds. Expected shows the US English target. Detected estimates what the model heard. An orange underline marks a possible difference. A ? means the model was unsure.',
+      'The International Phonetic Alphabet (IPA) represents speech sounds. Recordings appear newest first, just like Pitch overview. Expected shows the US English target. Detected estimates what the model heard. An orange underline marks a possible difference. A ? means the model was unsure.',
     tip: 'Tap either row of a word to hear the reference followed by your take. Listen for the underlined sound. A dash means sound feedback is unavailable.',
   },
   'Word stress': {

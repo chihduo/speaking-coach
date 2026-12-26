@@ -200,6 +200,14 @@ export function usePractice(settings: Settings, navigation: Navigation) {
       ),
     [records, history, voice, speed, item?.index],
   )
+  // Pitch overview and Passage IPA share one order. Keep original sentence
+  // numbers for navigation and as a tie-breaker for older undated takes.
+  const takesByRecency = useMemo(() => {
+    const recordedAt = (take: Phrase) => take.attempts.at(-1)?.recordedAt ?? 0
+    return Array.from(takes.values()).sort(
+      (a, b) => recordedAt(b) - recordedAt(a) || a.sentence - b.sentence,
+    )
+  }, [takes])
   const soundProfile = useSoundProfile(id)
   const last = history.get(index)
   const previous = last?.voice === voice && last.speed === speed ? last : undefined
@@ -1028,6 +1036,7 @@ export function usePractice(settings: Settings, navigation: Navigation) {
     clip,
     take,
     takes,
+    takesByRecency,
     mode,
     busy,
     storing,
