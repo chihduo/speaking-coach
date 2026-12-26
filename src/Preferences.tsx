@@ -59,7 +59,7 @@ export function Preferences({ p, close }: { p: Practice; close: () => void }) {
               <span id="smartDescription">
                 <strong>Smart</strong>
                 {p.smartAvailable
-                  ? 'Stop about a second after a clear ending. Wait for 3 seconds of quiet if unsure.'
+                  ? 'Check the words and last sound at a pause. Wait up to 3 seconds if unsure.'
                   : 'Phrase checking is unavailable on this host. Smart uses 3 seconds of quiet.'}
               </span>
             </label>
@@ -78,11 +78,26 @@ export function Preferences({ p, close }: { p: Practice; close: () => void }) {
               </span>
             </label>
             {smart ? (
-              <p className="snapshotNotice">
-                Smart checks the words you’ve said against the script. It sends partial audio and
-                text to your private server during pauses, even if you discard the take. These
-                checks aren’t saved.
-              </p>
+              p.smartAvailable && (
+                <>
+                  <label className="preferenceRow">
+                    <span>Live transcript</span>
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      checked={recording.live}
+                      aria-describedby="snapshotNotice"
+                      onChange={(e) => setRecording({ ...recording, live: e.target.checked })}
+                    />
+                  </label>
+                  <p id="snapshotNotice" className="snapshotNotice">
+                    {recording.live
+                      ? 'See words as you speak. They may change. Smart sends partial audio and the sentence to your private server while you speak and when you pause.'
+                      : 'Smart sends partial audio and the sentence to your private server at pauses. Turn on Live transcript to see words while you speak.'}{' '}
+                    Checks run even if you discard the take. Transcripts aren’t saved.
+                  </p>
+                </>
+              )
             ) : (
               <label className="preferenceRow">
                 <span>Quiet time</span>

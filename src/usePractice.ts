@@ -6,6 +6,7 @@ import {
   readRecordingPreferences,
   saveRecordingPreferences,
   type RecordingPreferences,
+  type StopStatus,
 } from './autoStop'
 import { audio, audioError, encode, maxTime, record, type Recording } from './audio'
 import {
@@ -121,7 +122,7 @@ export function usePractice(settings: Settings, navigation: Navigation) {
   const [recordingPrefs, setRecordingPrefs] = useState(() =>
     readRecordingPreferences(!!settings.smartStop),
   )
-  const [stopHint, setStopHint] = useState('')
+  const [stopStatus, setStopStatus] = useState<StopStatus>()
   const monitor = useRef<AutoStop | undefined>(undefined)
   const {
     session,
@@ -885,15 +886,18 @@ export function usePractice(settings: Settings, navigation: Navigation) {
   function keepRecording() {
     monitor.current?.cancel()
     monitor.current = undefined
-    setStopHint('')
+    setStopStatus(undefined)
   }
 
-  function finish() {
+  function finish(status?: StopStatus) {
     const recording = mic.current
     if (!recording) return
     // Claim the take once, before the worklet flush or any asynchronous checks.
     mic.current = undefined
     keepRecording()
+    // The mic may close on the same frame as a positive decision. Keep the
+    // reason visible during analysis, separate from the saved take and scores.
+    if (status?.stopped && recordingPrefs.method === 'smart') setStopStatus(status)
     void analyze(recording.finish())
   }
 
@@ -912,9 +916,9 @@ export function usePractice(settings: Settings, navigation: Navigation) {
         (rms, time) => {
           if (signal.aborted || !mic.current) return
           setMeter({ rms, time })
-          const hint = monitor.current?.observe(rms, time, mic.current)
-          if (time >= maxTime || hint === 'stop') finish()
-          else if (hint) setStopHint(hint)
+          const status = monitor.current?.observe(rms, time, mic.current)
+          if (time >= maxTime || status?.stopped) finish(status)
+          else if (status) setStopStatus(status)
         },
         recordingPrefs.enabled && recordingPrefs.method === 'smart',
       )
@@ -925,7 +929,7 @@ export function usePractice(settings: Settings, navigation: Navigation) {
       mic.current = recording
       if (recordingPrefs.enabled) {
         monitor.current = new AutoStop(recordingPrefs, lines[index], !!settings.smartStop)
-        setStopHint('Waiting for speech')
+        setStopStatus({ hint: 'Waiting for speech' })
       }
       timeout.current = window.setTimeout(finish, maxTime * 1000)
       setMode('recording')
@@ -1036,7 +1040,7 @@ export function usePractice(settings: Settings, navigation: Navigation) {
     recordingPrefs,
     smartAvailable: !!settings.smartStop,
     saveSettings,
-    stopHint,
+    stopStatus,
     keepRecording,
   }
 }

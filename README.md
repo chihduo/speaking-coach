@@ -94,12 +94,19 @@ Open **Settings** using the gear in the navigation bar. Turn on
 off. This choice stays in the current browser for all practice, including
 Daily Practice. Each device and site address has its own recording preference.
 
-<img src="docs/screenshots/recording-settings.png" alt="Settings with Smart auto-stop selected, the Silence option and playback and pitch controls" width="420">
+<img src="docs/screenshots/recording-settings.png" alt="Settings with Smart auto-stop and Live transcript enabled, the Silence option and playback and pitch controls" width="420">
 
-- **Smart** listens for a pause, then checks the spoken words and final sound
-  against the English sentence. A clear ending can stop the take after about a
-  second. An uncertain ending or unavailable check allows three seconds of
-  quiet. Recognition can miss a word or guess an ending, especially in noise.
+- **Smart** checks the spoken words and final sound after 0.4 seconds of
+  quiet. It stops once the ending is confirmed and at least 0.8 seconds of
+  quiet have passed. Otherwise it allows three seconds of quiet. The result
+  shows why the microphone stopped and how long the pause lasted. Scoring
+  happens afterward.
+- **Live transcript** is optional in Smart mode. Turn it on and press **Save
+  settings** to see the words Whisper hears as you speak. The first reading
+  can be incomplete. Words update roughly once a second on short phrases and
+  may change. **Possible ending** means the words look close. **Ending
+  detected** means the pause and final sound also passed the check. With the
+  switch off, Smart checks words only at pauses.
 - **Silence** waits for a pause of 0.8, 1.2, 2, 3 or 4 seconds after it hears
   activity. It uses the microphone level in your browser. Background sounds
   can start or reset the timer.
@@ -683,7 +690,7 @@ The browser and the computer running the coach may be different devices.
 | --- | --- |
 | Browser | `localStorage` holds scripts, favorites, transcript timings, progress, preferences, numeric summaries and optional sound counts. IndexedDB holds reports, score history, recordings and imported media or their synced references. |
 | Speech host | The browser requests the current and upcoming text references. For imports it sends individual audio segments and reviewed text for analysis. Local transcription sends short mono chunks to Whisper. Each take sends mono audio and, when pronunciation is enabled, the sentence, voice and speed. The speech endpoints process requests in memory. |
-| Smart auto-stop | During a pause, the browser sends the script line and audio so far to the private speech host. These checks run in memory, even if you later discard the take. They create no saved take, grade or sync entry. Manual and Silence modes only send the completed take. |
+| Smart auto-stop | At a pause, the browser sends the script line and audio so far to the private speech host. Enabling **Live transcript** also sends snapshots while you speak. Checks run in memory even if you later discard the take. The transcript stays out of saved takes, grades and sync. Manual and Silence modes only send the completed take. |
 | YouTube | Playlist courses request visible thumbnails through the host. Refresh requests the course’s playlist indexes. Starting an import requests the selected video, audio and captions. The importer sends no practice recordings, scripts or browser cookies to YouTube and has no persistent media cache. |
 | Optional sync | The private host stores a copy of practice data, including saved recordings and imported media. See [storage and recovery](docs/private-access.md#storage-and-recovery) for file locations and backups. |
 

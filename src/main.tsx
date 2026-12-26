@@ -28,6 +28,7 @@ import { OriginalDialog } from './OriginalDialog'
 import { SyncedVideo } from './SyncedVideo'
 import { Landscape } from './Landscape'
 import { Pitch } from './Pitch'
+import { RecordingStatus } from './RecordingStatus'
 import { PhraseControls } from './Playback'
 import { PitchOverview } from './PitchOverview'
 import { PracticeSentence, WordFeedback } from './Pronunciation'
@@ -562,20 +563,13 @@ function Platform({ settings }: { settings: Settings }) {
                     {!videoLesson && speedPicker}
                   </div>
                 )}
-                {mode === 'recording' && p.stopHint && (
-                  <div className="autoStatus">
-                    <span>
-                      {p.recordingPrefs.method === 'smart' ? 'Smart auto-stop' : 'Auto-stop'} ·{' '}
-                      {p.stopHint}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={p.keepRecording}
-                      title="Turn off auto-stop for this take"
-                    >
-                      Keep recording
-                    </button>
-                  </div>
+                {p.stopStatus && (
+                  <RecordingStatus
+                    smart={p.recordingPrefs.method === 'smart'}
+                    live={p.recordingPrefs.live && p.smartAvailable}
+                    status={p.stopStatus}
+                    close={p.keepRecording}
+                  />
                 )}
                 {showRecording && <PhraseControls p={p} retry={recordButton} />}
                 {!p.error && !p.busy && (

@@ -5,13 +5,19 @@ import { api } from './session'
 // Do not copy it through practice sync or enable it by migrating old settings.
 const key = 'speaking-coach.recording.v1'
 export const quietTimes = [0.8, 1.2, 2, 3, 4]
-export type RecordingPreferences = { enabled: boolean; method: 'smart' | 'silence'; quiet: number }
+export type RecordingPreferences = {
+  enabled: boolean
+  method: 'smart' | 'silence'
+  quiet: number
+  live: boolean
+}
 
 export function readRecordingPreferences(smart: boolean): RecordingPreferences {
   const defaults: RecordingPreferences = {
     enabled: false,
     method: smart ? 'smart' : 'silence',
     quiet: 2,
+    live: false,
   }
   try {
     const raw = localStorage.getItem(key)
@@ -23,7 +29,12 @@ export function readRecordingPreferences(smart: boolean): RecordingPreferences {
       !quietTimes.includes(value.quiet)
     )
       return defaults
-    return { enabled: value.enabled, method: value.method, quiet: value.quiet }
+    return {
+      enabled: value.enabled,
+      method: value.method,
+      quiet: value.quiet,
+      live: value.live === true,
+    }
   } catch {
     return defaults
   }
@@ -33,10 +44,22 @@ export function saveRecordingPreferences(value: RecordingPreferences) {
   localStorage.setItem(key, JSON.stringify(value))
 }
 
-type Evidence = { speech: boolean; complete: boolean }
+type Evidence = {
+  speech: boolean
+  complete: boolean
+  heard: string
+  matched: boolean
+  quiet: boolean
+}
 
-// The live level meter finds candidate pauses. Only Smart mode sends one
-// snapshot per pause for speech detection, recognition and a final sound check.
+export type StopStatus = {
+  hint: string
+  heard?: string
+  detail?: string
+  confirmed?: boolean
+  stopped?: boolean
+}
+
 export class AutoStop {
   private levels: number[] = []
   private heard = 0
@@ -45,6 +68,11 @@ export class AutoStop {
   private pending?: AbortController
   private result?: Evidence
   private failed = false
+  private preview?: AbortController
+  private nextPreview = 0
+  private words = ''
+  private previewFailed = false
+  private matched = false
 
   constructor(
     private choice: RecordingPreferences,
@@ -52,35 +80,67 @@ export class AutoStop {
     private available: boolean,
   ) {}
 
-  cancel() {
+  private resetPause() {
     this.pending?.abort()
     this.pending = undefined
     this.result = undefined
     this.failed = false
   }
 
-  private async check(recording: Recording) {
+  cancel() {
+    this.resetPause()
+    this.preview?.abort()
+    this.preview = undefined
+  }
+
+  private async check(recording: Recording, feedback: 'preview' | 'ending') {
     const request = new AbortController()
-    this.pending = request
+    const preview = feedback === 'preview'
+    if (preview) this.preview = request
+    else {
+      // A pause takes priority over a live update, even over a slow connection.
+      this.preview?.abort()
+      this.pending = request
+    }
     try {
-      if (!this.available) {
-        this.failed = true
-        return
-      }
       const buffer = await recording.snapshot()
       request.signal.throwIfAborted()
       const pcm = await encode(buffer)
       request.signal.throwIfAborted()
-      const result = await api<Evidence>('completion', { pcm, text: this.text }, request.signal)
-      if (!request.signal.aborted) this.result = result
+      const result = await api<Evidence>(
+        'completion',
+        { pcm, text: this.text, feedback },
+        request.signal,
+      )
+      if (request.signal.aborted) return
+      if (preview) {
+        this.previewFailed = false
+        this.words = result.heard
+        this.matched = result.matched
+      } else {
+        this.result = result
+        if (result.quiet) this.words = result.heard
+      }
     } catch {
-      // A missing model, incomplete media container or offline host must never
-      // block manual Stop. Keep the patient timer on this pause.
-      if (!request.signal.aborted) this.failed = true
+      // A failed preview must not disable the independent pause check.
+      if (request.signal.aborted) return
+      if (preview) this.previewFailed = true
+      else this.failed = true
+    } finally {
+      if (this.preview === request) this.preview = undefined
     }
   }
 
-  observe(rms: number, time: number, recording: Recording) {
+  private verdict() {
+    if (this.failed || !this.available) return 'Check unavailable'
+    if (!this.result) return 'Check timed out'
+    if (this.result.complete) return 'Ending detected'
+    if (!this.result.quiet) return 'Pause not confirmed'
+    if (!this.result.heard) return 'No clear words'
+    return this.result.matched ? 'Final sound unclear' : 'Phrase not matched'
+  }
+
+  observe(rms: number, time: number, recording: Recording): StopStatus {
     const step = Math.min(0.08, time - this.previous)
     this.previous = time
     // Estimate steady background sound from the quietest recent frames.
@@ -92,22 +152,59 @@ export class AutoStop {
       if (time - this.last > 0.2 && this.heard < 0.18) this.heard = 0
       this.last = time
       this.heard += step
-      this.cancel()
+      if (this.pending) {
+        this.resetPause()
+        this.matched = false
+        this.nextPreview = time + 0.45
+      }
     }
-    if (this.heard < 0.18) return 'Waiting for speech'
+    if (this.heard < 0.18) return { hint: 'Waiting for speech' }
     const quiet = time - this.last
-    if (quiet < 0.4) return 'Listening'
     const smart = this.choice.method === 'smart'
-    if (smart && !this.pending) void this.check(recording)
+    if (quiet < 0.4) {
+      if (smart && this.available && this.choice.live && quiet < 0.1) {
+        // Allow the first word to form. Never queue previews, and space out
+        // snapshots for long takes as the amount of audio grows.
+        if (!this.nextPreview) this.nextPreview = time + 0.45
+        if (!this.preview && time >= this.nextPreview) {
+          this.nextPreview = time + Math.max(0.9, time / 10)
+          void this.check(recording, 'preview')
+        }
+      }
+      if (this.matched && !this.previewFailed) {
+        return { hint: 'Waiting for a pause', heard: this.words, detail: 'Possible ending' }
+      }
+      return {
+        hint: 'Listening',
+        heard: this.words,
+        detail: this.previewFailed ? 'Live words unavailable' : undefined,
+      }
+    }
+    if (smart && this.available && !this.pending) void this.check(recording, 'ending')
     if (this.result && !this.result.speech) {
       this.heard = 0
-      this.cancel()
-      return 'Waiting for speech'
+      this.nextPreview = 0
+      this.words = ''
+      this.matched = false
+      this.resetPause()
+      return { hint: 'Waiting for speech' }
     }
-    const delay = smart ? (this.result?.complete ? 0.8 : 3) : this.choice.quiet
-    if (quiet >= delay) return 'stop'
-    if (smart && !this.result && !this.failed) return 'Checking ending…'
+    const confirmed = this.result?.complete
+    const delay = smart ? (confirmed ? 0.8 : 3) : this.choice.quiet
+    const stopped = quiet >= delay
+    if (smart && this.available && !stopped && !this.result && !this.failed)
+      return { hint: 'Checking ending… ' + quiet.toFixed(1) + ' s of quiet', heard: this.words }
     const remaining = (Math.ceil((delay - quiet) * 10) / 10).toFixed(1)
-    return (this.failed ? 'Using silence · ' : '') + 'Stopping in ' + remaining + 's'
+    const fallback = smart && (this.failed || !this.available)
+    const hint = stopped
+      ? 'Stopped after ' + quiet.toFixed(1) + ' s of quiet'
+      : (fallback ? 'Using silence · ' : '') + 'Stopping in ' + remaining + 's'
+    return {
+      hint,
+      stopped,
+      heard: this.words,
+      detail: smart ? this.verdict() : undefined,
+      confirmed,
+    }
   }
 }

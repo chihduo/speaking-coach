@@ -164,3 +164,64 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+.smartStatus {
+  gap: 5px 14px;
+  border: 1px solid #d6e6e1;
+  background: #f5faf8;
+  padding: 10px 14px;
+  border-radius: 12px;
+  text-align: left;
+}
+.smartStatus .autoInfo {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.smartStatus button {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.smartStatus:has(button[aria-label]) {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+.smartStatus button[aria-label] {
+  min-width: 32px;
+}
+.heard {
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ink);
+  margin-bottom: 4px;
+  overflow-wrap: anywhere;
+}
+.heard strong {
+  color: var(--teal);
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 660;
+  margin-right: 5px;
+}
+.heard span {
+  font-size: 14px;
+  color: var(--muted);
+}
+.autoDecision,
+.autoDecision .confirmed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 9px;
+  line-height: 1.5;
+}
+.autoDecision span:empty {
+  display: none;
+}
+.autoDecision span:first-child {
+  font-weight: 630;
+  color: var(--ink);
+}
+.autoDecision .confirmed:first-child {
+  gap: 5px;
+  color: var(--teal);
+}

@@ -14,6 +14,14 @@ sound if speech and a quiet tail are present. Speaking again cancels that
 pause’s decision. The browser never waits past the three-second quiet limit
 for the server to reply.
 
+With **Live transcript** enabled in Smart mode, the browser also sends
+snapshots while you speak. Whisper returns provisional text without seeing
+the expected line as a prompt. A preview can show **Possible ending** but
+cannot trigger a stop. The browser allows one preview at a time and cancels
+it for a fresh ending check at a pause. The display keeps the last decision
+and elapsed quiet time visible through scoring. Dismiss it, retry, or switch
+sentences to clear it.
+
 The December 26, 2026 study below used generated speech on the local host.
 It simulated continuous Silero detection. Its timings are estimates for that
 experiment and may differ from microphone recordings over a network.
@@ -92,12 +100,12 @@ said, as the changed endings show.
    way to keep recording. Give the learner a chance to retry an uncertain
    ending before replacing a saved take.
 
-A production version could detect silence in the browser and send a snapshot
-to the user's private host once per pause. That changes when audio leaves the
-browser. A discarded take may already have been checked, so explain this
-before enabling the feature. Keep partial results in memory and separate from
-grading, archiving and sync. Only a finished take should enter the existing
-analysis flow. If recognition is disabled, a timer can still work. The existing
+Smart sends one snapshot per pause to the private host by default.
+The browser preference for additional live previews starts off, including
+for existing Smart users. Settings explains when audio leaves the browser.
+A discarded take may already have been checked. Partial results stay in
+memory, separate from grading, archiving and sync. Only a finished take
+enters the analysis flow. If recognition is disabled, a timer can still work. The existing
 US English alignment model needs validation for other accents.
 
 ## Reproduce the offline test

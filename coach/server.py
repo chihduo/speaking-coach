@@ -10,6 +10,7 @@ import secrets
 import subprocess
 import wave
 from contextlib import asynccontextmanager
+from typing import Literal
 
 import numpy as np
 from fastapi import FastAPI, HTTPException, Request
@@ -58,7 +59,8 @@ class Audio(BaseModel):
 
 
 class Completion(Audio, ScriptText):
-    pass
+    # Older clients ask only for a stop decision.
+    feedback: Literal["preview", "ending"] | None = None
 
 
 class Original(Audio, Sentence):
@@ -276,8 +278,8 @@ def create_app(providers: Providers | None = None):
 
     @app.post("/api/completion")
     def completion(part: Completion):
-        # A pause is provisional. Never run the grading pipeline or return the
-        # transcript, and keep recordings and scripts out of error logs.
+        # Only the requesting recorder sees the provisional transcript.
+        # No grades, storage, or logging of recognition inputs or results.
         services = app.state.providers
         reader, scorer = services.transcription, services.pronunciation
         if reader is None or scorer is None:
@@ -285,15 +287,20 @@ def create_app(providers: Providers | None = None):
         samples = part.samples()
         try:
             speech, quiet = ending.speech_state(samples)
+            preview = part.feedback == "preview"
+            heard = reader.recognize(samples) if speech and (preview or quiet) else ""
+            matched = ending.matches(part.text, heard)
+            # A partial transcript can guess an ending. Only a fresh pause
+            # snapshot with a confirmed final sound can end a recording early.
             complete = (
-                speech
-                and quiet
-                and ending.matches(part.text, reader.recognize(samples))
-                and scorer.supports_ending(samples, part.text)
+                not preview and quiet and matched and scorer.supports_ending(samples, part.text)
             )
         except Exception:  # noqa: BLE001 - never log private speech model inputs
             raise HTTPException(503, "Couldn’t check this pause.") from None
-        return {"speech": speech, "complete": complete}
+        result = {"speech": speech, "complete": complete}
+        if part.feedback:
+            result.update(heard=heard, matched=matched, quiet=quiet)
+        return result
 
     @app.post("/api/take")
     def assess(attempt: Attempt):

@@ -42,7 +42,7 @@ test('Settings is reachable on a phone, saves changes and discards drafts', asyn
 
 // Feed a reference through a real MediaStream and the recorder's AudioWorklet.
 // The test controls when speech starts, resumes and trails into silence.
-async function practice(page, request, method) {
+async function practice(page, request, method, live = false) {
   const res = await request.post('/api/reference', {
     data: { text: 'Good morning, everyone.', voice: 'af_bella', speed: 1 },
   })
@@ -57,9 +57,11 @@ async function practice(page, request, method) {
         )
         const out = ctx.createMediaStreamDestination()
         window.stream = out.stream
-        window.speak = () => {
+        window.speak = (loop = false) => {
           const src = ctx.createBufferSource()
           src.buffer = audio
+          src.loop = loop
+          window.quiet = () => src.stop()
           src.connect(out)
           src.start()
         }
@@ -79,6 +81,7 @@ async function practice(page, request, method) {
   await auto(page).check()
   await page.getByRole('radio', { name: method }).check()
   if (method === 'Silence') await page.getByLabel('Quiet time').selectOption('0.8')
+  if (live) await page.getByRole('switch', { name: 'Live transcript' }).check()
   await button(page, 'Save settings').click()
   await button(page, 'Record').click()
   await expect(button(page, 'Stop')).toBeVisible()
@@ -151,14 +154,27 @@ test('Smart cancels an incomplete ending on resumed speech and finishes on a mat
   let checks = 0
   await page.route('**/api/completion', (route) => {
     expect(route.request().postDataJSON().text).toBe('Good morning, everyone.')
-    return route.fulfill({ json: { speech: true, complete: ++checks === 2 } })
+    expect(route.request().postDataJSON().feedback).toBe('ending')
+    const matched = ++checks === 2
+    return route.fulfill({
+      json: {
+        speech: true,
+        quiet: true,
+        complete: matched,
+        matched,
+        heard: matched ? 'Good morning, everyone.' : 'Good morning.',
+      },
+    })
   })
   await page.evaluate(() => window.speak())
   await expect(page.getByText(/Stopping in/)).toBeVisible()
+  await expect(page.locator('.heard')).toContainText('Good morning.')
+  await expect(page.getByText('Phrase not matched')).toBeVisible()
   await page.evaluate(() => window.speak())
   await expect(page.getByText(/Smart auto-stop · Listening/)).toBeVisible()
   await recorded(page, calls)
   expect(calls.checks).toBe(2)
+  await expect(page.getByText('Ending detected')).toBeVisible()
 })
 
 test('Smart falls back to quiet time if the local speech provider fails', async ({
@@ -172,5 +188,156 @@ test('Smart falls back to quiet time if the local speech provider fails', async 
   await page.evaluate(() => window.speak())
   await expect(page.getByText(/Using silence/)).toBeVisible()
   await recorded(page, calls)
+  await expect(page.getByText('Check unavailable')).toBeVisible()
+  await expect(page.getByText(/Stopped after 3/)).toBeVisible()
   expect(calls.checks).toBe(1)
+})
+
+test('earlier Smart preferences stay pause-only until live transcription is enabled on this browser', async ({
+  page,
+}) => {
+  await page.goto('/#studio')
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'speaking-coach.recording.v1',
+      JSON.stringify({ enabled: true, method: 'smart', quiet: 2 }),
+    ),
+  )
+  await page.reload()
+  await button(page, 'Settings').click()
+  const live = page.getByRole('switch', { name: 'Live transcript' })
+  await expect(auto(page)).toBeChecked()
+  await expect(live).not.toBeChecked()
+  await live.check()
+  await expect(page.getByText(/while you speak and when you pause/)).toBeVisible()
+  await button(page, 'Save settings').click()
+  await page.reload()
+  await button(page, 'Settings').click()
+  await expect(live).toBeChecked()
+  await page.getByRole('radio', { name: 'Silence' }).check()
+  await expect(live).toHaveCount(0)
+})
+
+test('live words update during speech, but a full preview cannot finish the take', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 360, height: 720 })
+  const calls = await practice(page, request, 'Smart', true)
+  let previews = 0
+  let endings = 0
+  await page.route('**/api/completion', (route) => {
+    const { feedback } = route.request().postDataJSON()
+    const preview = feedback === 'preview'
+    if (preview) previews++
+    else endings++
+    const partial = preview && previews === 1
+    return route.fulfill({
+      json: {
+        speech: true,
+        quiet: !preview,
+        matched: !partial,
+        complete: !preview,
+        heard: partial
+          ? 'Good evening'
+          : preview
+            ? 'Good morning everyone'
+            : 'Good morning to everyone.',
+      },
+    })
+  })
+  await page.waitForTimeout(800)
+  expect(calls.checks).toBe(0)
+  await page.evaluate(() => window.speak(true))
+  const heard = page.locator('.heard')
+  await expect(heard).toContainText('Good evening')
+  await expect(heard).toContainText('Good morning everyone')
+  await expect(page.getByText('Possible ending')).toBeVisible()
+  await expect(button(page, 'Stop')).toBeEnabled()
+  expect(endings).toBe(0)
+  expect(calls.takes).toBe(0)
+  await page.evaluate(() => window.quiet())
+  await recorded(page, calls)
+  expect(endings).toBe(1)
+  await expect(heard).toContainText('Good morning to everyone.')
+  await expect(page.getByText('Ending detected')).toBeVisible()
+  await expect(page.getByText(/Stopped after/)).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(
+    'Good morning to everyone.',
+  )
+  await button(page, 'Dismiss auto-stop result').click()
+  await expect(heard).toHaveCount(0)
+  await button(page, 'Retry').click()
+  await expect(heard).toContainText('Words will appear here')
+  await button(page, 'Discard').click()
+  await expect(heard).toHaveCount(0)
+})
+
+test('a late preview cannot replace a pause check or keep the mic open', async ({
+  page,
+  request,
+}) => {
+  const calls = await practice(page, request, 'Smart', true)
+  let release
+  const gate = new Promise((resolve) => {
+    release = resolve
+  })
+  await page.route('**/api/completion', async (route) => {
+    const preview = route.request().postDataJSON().feedback === 'preview'
+    if (preview) await gate
+    await route.fulfill({
+      json: {
+        speech: true,
+        quiet: true,
+        matched: true,
+        complete: false,
+        heard: preview ? 'Stale words' : 'Good morning, everyone.',
+      },
+    })
+  })
+  await page.evaluate(() => window.speak())
+  await expect(page.getByText('Final sound unclear')).toBeVisible()
+  release()
+  await recorded(page, calls)
+  await expect(page.locator('.heard')).toContainText('Good morning, everyone.')
+  await expect(page.getByText(/Stale words/)).toHaveCount(0)
+  await expect(page.getByText(/Stopped after 3/)).toBeVisible()
+  await button(page, 'Next sentence').click()
+  await expect(page.locator('.autoStatus')).toHaveCount(0)
+})
+
+test('a failed live preview still allows the real pause check and Keep recording cancels live updates', async ({
+  page,
+  request,
+}) => {
+  const calls = await practice(page, request, 'Smart', true)
+  await page.route('**/api/completion', (route) =>
+    route.request().postDataJSON().feedback === 'preview'
+      ? route.fulfill({ status: 503, json: { detail: 'Preview unavailable' } })
+      : route.fulfill({
+          json: {
+            speech: true,
+            quiet: true,
+            matched: true,
+            complete: true,
+            heard: 'Good morning, everyone.',
+          },
+        }),
+  )
+  await page.evaluate(() => window.speak())
+  await expect(page.getByText('Live words unavailable')).toBeVisible()
+  await recorded(page, calls)
+  await expect(page.getByText('Ending detected')).toBeVisible()
+  await button(page, 'Retry').click()
+  // Wait for the new MediaStream before playing into it.
+  await expect(button(page, 'Stop')).toBeEnabled()
+  await page.evaluate(() => window.speak(true))
+  await expect(page.getByText('Live words unavailable')).toBeVisible()
+  await button(page, 'Keep recording').click()
+  const count = calls.checks
+  await page.waitForTimeout(1100)
+  expect(calls.checks).toBe(count)
+  await expect(page.locator('.autoStatus')).toHaveCount(0)
+  await button(page, 'Discard').click()
 })

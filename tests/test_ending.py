@@ -95,7 +95,44 @@ def test_completion_only_checks_pauses_and_returns_flags(monkeypatch, caplog):
                 assert result.json() == {"speech": True, "complete": supported}
                 assert result.headers["cache-control"] == "no-store"
             scorer.assess.assert_not_called()
+            # Live previews transcribe speech without a pause. Even if
+            # Whisper guesses the full sentence, they cannot finish a take.
+            scorer.supports_ending.reset_mock()
+            reader.recognize.reset_mock()
+            preview = part | {"feedback": "preview"}
+            final = part | {"feedback": "ending"}
+            state.return_value = (False, True)
+            assert (await client.post(url, json=preview)).json()["heard"] == ""
+            reader.recognize.assert_not_called()
+            for quiet_tail in (False, True):
+                state.return_value = (True, quiet_tail)
+                response = await client.post(url, json=preview)
+                assert response.headers["cache-control"] == "no-store"
+                assert response.json() == {
+                    "speech": True,
+                    "quiet": quiet_tail,
+                    "heard": phrase,
+                    "matched": True,
+                    "complete": False,
+                }
+            scorer.supports_ending.assert_not_called()
+            reader.recognize.return_value = "Different words."
+            mismatch = (await client.post(url, json=final)).json()
+            assert mismatch["heard"] == "Different words."
+            assert not mismatch["matched"] and not mismatch["complete"]
+            scorer.supports_ending.assert_not_called()
+            reader.recognize.return_value = phrase
+            for supported in (False, True):
+                scorer.supports_ending.return_value = supported
+                verdict = (await client.post(url, json=final)).json()
+                assert verdict["matched"] and verdict["heard"] == phrase
+                assert verdict["complete"] is supported
+            scorer.assess.assert_not_called()
+            invalid = await client.post(url, json=part | {"feedback": "unknown"})
+            assert invalid.status_code == 422
+            assert phrase not in invalid.text
             reader.recognize.side_effect = RuntimeError(phrase)
+            assert (await client.post(url, json=preview)).status_code == 503
             failure = await client.post(url, json=part)
             assert failure.status_code == 503
             assert phrase not in failure.text and phrase not in caplog.text

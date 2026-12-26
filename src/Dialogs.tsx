@@ -224,9 +224,12 @@ export function Dialog(props: DialogProps) {
             </p>
             <p>
               <b>2. Repeat.</b> Press Record, speak the line, then press Stop. You can turn on
-              <b> auto-stop</b> in Settings. Stop and R always work. Choose Keep recording to
-              disable auto-stop for just this take. If you see Upload, choose an audio file or open
-              the downloadable microphone version. Each take can be up to 45 seconds.
+              <b> auto-stop</b> in Settings. With Smart, enable <b>Live transcript</b> to see the
+              words the coach hears as you speak. They may change. <b>Ending detected</b> means the
+              coach confirmed both the words and the final sound after a pause. Stop and R always
+              work. Choose Keep recording to disable auto-stop for just this take. If you see
+              Upload, choose an audio file or open the downloadable microphone version. Each take
+              can be up to 45 seconds.
             </p>
             <p>
               In <b>My recording</b>, drag the orange slider or jump five seconds to find a word.
