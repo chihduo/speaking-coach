@@ -443,3 +443,9 @@ button.starButton:not(:disabled):hover {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.favoriteActions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}

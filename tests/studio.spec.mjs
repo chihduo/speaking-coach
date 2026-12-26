@@ -2033,6 +2033,31 @@ test('favorites work before recording and practice a filtered queue across scrip
   await expect(favorite).toBeEnabled()
 })
 
+test('a shuffled review has its own saved position, controls and order after reload', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await button(page, 'Add to favorites').click()
+  await button(page, 'Next sentence').click()
+  await button(page, 'Add to favorites').click()
+  await button(page, 'Next sentence').click()
+  await page.locator('.favoritesNav').click()
+  await button(page, 'Shuffle').click()
+  await button(page, 'Next favorite').click()
+  await page.getByLabel('Speaking speed').selectOption('0.8')
+  const queue = await page.locator('.favoriteQueue li').allTextContents()
+  const current = await page.locator('.sentence p').textContent()
+  await button(page, 'Exit favorites').click()
+  await expect(page.locator('.sentenceLabel')).toContainText('Sentence 3 of')
+  await expect(page.getByLabel('Speaking speed')).toHaveValue('1')
+  await page.reload()
+  await page.locator('.favoritesNav').click()
+  await button(page, 'Continue review · 2 of 2').click()
+  await expect(page.locator('.sentence p')).toHaveText(current)
+  await expect(page.locator('.favoriteQueue li')).toHaveText(queue)
+  await expect(page.getByLabel('Speaking speed')).toHaveValue('0.8')
+})
+
 test('favorite history shares the original take, pitch, scores and retry across reloads', async ({
   page,
   request,

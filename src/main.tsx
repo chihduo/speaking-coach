@@ -371,6 +371,12 @@ function Studio({
       ) : !dailyOpen && favoritesOpen ? (
         <Favorites
           initialWords={initialWords}
+          resume={() => {
+            setPreview(undefined)
+            p.resumeFavorites()
+            setFavoritesOpen(false)
+            window.scrollTo(0, 0)
+          }}
           p={p}
           voices={settings.voices}
           preview={preview}

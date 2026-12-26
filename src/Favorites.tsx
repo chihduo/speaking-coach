@@ -379,7 +379,11 @@ function FavoriteCard({
 
 type ListProps = FavoriteListProps & { voices: Voice[]; back: () => void }
 
-export function Favorites({ initialWords, ...props }: ListProps & { initialWords: boolean }) {
+export function Favorites({
+  initialWords,
+  resume,
+  ...props
+}: ListProps & { initialWords: boolean; resume: () => void }) {
   const { p, back, setPreview } = props
   const [words, setWords] = useState(initialWords)
   function start(items: Favorite[], cursor: number, shuffle = false) {
@@ -417,10 +421,17 @@ export function Favorites({ initialWords, ...props }: ListProps & { initialWords
     <main className="wrap favorites">
       <div className="title row">
         <SectionHeading as="h1" title="My favorites" />
-        <button className="outline returnStudio" onClick={back}>
-          <ArrowLeft size={16} />
-          Back to studio
-        </button>
+        <div className="favoriteActions">
+          {p.savedReview && (
+            <button className="solid" disabled={p.busy} onClick={resume}>
+              Continue review · {p.savedReview.cursor + 1} of {p.savedReview.items.length}
+            </button>
+          )}
+          <button className="outline returnStudio" onClick={back}>
+            <ArrowLeft size={16} />
+            Back to studio
+          </button>
+        </div>
       </div>
       {p.storageWarning && (
         <p role="alert" className="warning">

@@ -46,12 +46,84 @@ export function newSession(script: PracticeScript, id: string = script.kind) {
 }
 export type DailySettings = {
   opened: number
+  review?: boolean
   speed: number
   takeVolume: number
   videoVolume: number
   showWords: boolean
 }
 export type Session = ReturnType<typeof newSession>
+
+// Queue order is significant (including shuffled reviews). IDs survive imports,
+// sync and deletion of unrelated scripts. The star date follows sentence edits.
+type ReviewItem = { id: string; index: number; target?: WordTarget; added?: number }
+export type ReviewQueue = Omit<DailySettings, 'review'> & {
+  items: ReviewItem[]
+  cursor: number
+  voice: string
+  videoProgress: number
+}
+
+export function resolveReview(saved: ReviewQueue | undefined, sessions: Session[]) {
+  if (
+    !saved ||
+    !Array.isArray(saved.items) ||
+    !Number.isInteger(saved.cursor) ||
+    !saved.items[saved.cursor] ||
+    !Number.isSafeInteger(saved.opened) ||
+    !speeds.includes(saved.speed) ||
+    !volumeLevels.includes(saved.takeVolume) ||
+    !volumeLevels.includes(saved.videoVolume) ||
+    typeof saved.showWords !== 'boolean'
+  )
+    return
+  const byId = new Map(sessions.map((s) => [s.id, s]))
+  const items: ReviewItem[] = []
+  let cursor = 0
+  for (const [i, entry] of saved.items.entries()) {
+    const s = byId.get(entry?.id)
+    if (!s) continue
+    const { target, added } = entry
+    let index = entry.index
+    if (target !== undefined) {
+      if (!Number.isInteger(target?.word) || target.word < 0 || typeof target.text !== 'string')
+        continue
+      if (added !== undefined) {
+        const mark = s.wordFavorites.get(wordKey(index, target.word))
+        if (mark?.added !== added || mark.text !== target.text) {
+          const moved = Array.from(s.wordFavorites.values()).find(
+            (w) => w.added === added && w.word === target.word && w.text === target.text,
+          )
+          if (!moved) continue
+          index = moved.index
+        }
+      } else if (!s.history.has(index)) continue // Suggested word, without a star.
+    } else if (!added || s.favorites.get(index) !== added) {
+      const moved = Array.from(s.favorites).find(([, date]) => date === added)
+      if (!moved) continue
+      index = moved[0]
+    }
+    if (!validIndex(index, s.script.lines)) continue
+    if (i < saved.cursor) cursor++
+    items.push({ id: s.id, index, target, added })
+  }
+  if (!items.length) return
+  cursor = Math.min(cursor, items.length - 1)
+  const old = saved.items[saved.cursor]
+  const current = items[cursor]
+  const same =
+    current.id === old.id &&
+    current.index === old.index &&
+    current.target?.word === old.target?.word
+  const videoProgress =
+    same &&
+    Number.isFinite(saved.videoProgress) &&
+    saved.videoProgress > 0 &&
+    saved.videoProgress < 1
+      ? saved.videoProgress
+      : 0
+  return { ...saved, items, cursor, videoProgress }
+}
 
 // After editing, follow each unchanged sentence to its new position.
 // Repeated lines are matched by their occurrence in the script.
@@ -79,6 +151,7 @@ export function freshPractice({ voice, speed }: Settings) {
   return {
     sessions: library.map((script) => newSession(script)),
     activeScript: 0,
+    review: undefined as ReviewQueue | undefined,
     voice,
     speed,
     takeVolume: 100,
@@ -277,6 +350,8 @@ function load(settings: Settings) {
       (s) => s.id === data.active && !s.script.original?.course,
     )
     if (index >= 0) state.activeScript = index
+    if (data.review && settings.voices.some((v) => v.id === data.review.voice))
+      state.review = resolveReview(data.review, state.sessions)
     if (settings.voices.some((v) => v.id === data.voice)) state.voice = data.voice
     if (speeds.includes(data.speed)) state.speed = data.speed
     if (volumeLevels.includes(data.takeVolume)) state.takeVolume = data.takeVolume
@@ -316,6 +391,7 @@ function save(state: PracticeState, settings: Settings) {
 
 export function serialize(state: PracticeState) {
   const { sessions, activeScript, voice, speed, takeVolume, videoVolume, showWords } = state
+  const review = resolveReview(state.review, sessions)
   // Never serialize live takes, reference clips, pitch curves or audio buffers.
   const entries: SavedSession[] = sessions.map(
     ({ id, index, history, script, takes, videoProgress, favorites, wordFavorites, daily }) => ({
@@ -339,6 +415,7 @@ export function serialize(state: PracticeState) {
     takeVolume,
     videoVolume,
     showWords,
+    ...(review ? { review } : {}),
     sessions: entries,
   }
 }

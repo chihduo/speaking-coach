@@ -23,6 +23,8 @@ import {
   editedSession,
   freshPractice,
   newSession,
+  resolveReview,
+  type ReviewQueue,
   useSavedPractice,
   wordKey,
 } from './practiceStorage'
@@ -47,14 +49,6 @@ type Mode = 'idle' | 'requesting' | 'recording' | 'analyzing'
 
 export type Favorite = { scriptIndex: number; index: number; target?: WordTarget }
 export type LessonView = { id: string; review: boolean }
-type Queue = {
-  items: Favorite[]
-  cursor: number
-  voice: string
-  speed: number
-  videoProgress: number
-}
-
 export function usePractice(settings: Settings, initialLesson?: LessonView) {
   const { practice, setPractice, storageWarning } = useSavedPractice(settings)
   const { sessions } = practice
@@ -69,11 +63,28 @@ export function usePractice(settings: Settings, initialLesson?: LessonView) {
   const [reviewCourse, setReviewCourse] = useState(initialLesson?.review ?? false)
   const courseIndex = sessions.findIndex((s) => s.id === courseId && s.script.original?.course)
   const daily = courseIndex >= 0 ? sessions[courseIndex].daily : undefined
-  const { takeVolume, videoVolume, showWords } = daily ?? practice
-  // Favorites borrow a script's recordings, but have their own navigation
-  // and playback settings. Normal practice positions stay intact even on reload.
-  const [savedQueue, setQueue] = useState<Queue>()
-  const queue = courseIndex >= 0 ? undefined : savedQueue
+  const [reviewing, setReviewing] = useState(false)
+  const savedReview = useMemo(() => {
+    const review = resolveReview(practice.review, sessions)
+    if (!review) return
+    const byId = new Map(sessions.map((s, i) => [s.id, i]))
+    return {
+      ...review,
+      items: review.items.map(({ id, index, target }) => ({
+        scriptIndex: byId.get(id)!,
+        index,
+        target,
+      })),
+    }
+  }, [practice.review, sessions])
+  const queue = courseIndex < 0 && reviewing ? savedReview : undefined
+  const { takeVolume, videoVolume, showWords } = daily ?? queue ?? practice
+  function updateReview(next: Partial<ReviewQueue>) {
+    setPractice((current) => {
+      const review = resolveReview(current.review, current.sessions)
+      return review ? { ...current, review: { ...review, ...next } } : current
+    })
+  }
   const item = queue?.items[queue.cursor]
   const target = item?.target
   const activeScript = courseIndex >= 0 ? courseIndex : (item?.scriptIndex ?? practice.activeScript)
@@ -189,13 +200,8 @@ export function usePractice(settings: Settings, initialLesson?: LessonView) {
         save: (fraction: number) => {
           const progress = fraction > 0 && fraction < 1 ? fraction : 0
           if (progress === videoProgress) return
-          if (item) {
-            setQueue((current) =>
-              current?.items[current.cursor] === item
-                ? { ...current, videoProgress: progress }
-                : current,
-            )
-          } else updateCurrent({ videoProgress: progress })
+          if (item) updateReview({ videoProgress: progress })
+          else updateCurrent({ videoProgress: progress })
         },
       }
     : undefined
@@ -375,7 +381,8 @@ export function usePractice(settings: Settings, initialLesson?: LessonView) {
   function preferences(
     next: Partial<Pick<typeof practice, 'videoVolume' | 'takeVolume' | 'showWords' | 'speed'>>,
   ) {
-    if (daily) updateCurrent({ daily: { ...daily, ...next } })
+    if (queue) updateReview(next)
+    else if (daily) updateCurrent({ daily: { ...daily, ...next } })
     else setPractice((current) => ({ ...current, ...next }))
   }
 
@@ -470,14 +477,7 @@ export function usePractice(settings: Settings, initialLesson?: LessonView) {
   function change(next: { index?: number; speed?: number; voice?: string }) {
     prepareReference()
     if (queue) {
-      setQueue(
-        (current) =>
-          current && {
-            ...current,
-            voice: next.voice ?? current.voice,
-            speed: next.speed ?? current.speed,
-          },
-      )
+      updateReview({ voice: next.voice ?? queue.voice, speed: next.speed ?? queue.speed })
       return
     }
     if (next.index !== undefined && next.index !== index)
@@ -501,19 +501,40 @@ export function usePractice(settings: Settings, initialLesson?: LessonView) {
     const { scriptIndex, index } = items[cursor]
     const saved = sessions[scriptIndex].history.get(index)
     prepareReference()
-    setQueue({
-      items,
+    const previous = savedReview
+    const reviewingSameList = queue?.items === items
+    const review = {
+      items: items.map(({ scriptIndex, index, target }) => {
+        const s = sessions[scriptIndex]
+        const added = target
+          ? s.wordFavorites.get(wordKey(index, target.word))?.added
+          : s.favorites.get(index)
+        return { id: s.id, index, target, added }
+      }),
       cursor,
-      voice: settings.voices.find((v) => v.id === saved?.voice)?.id ?? practice.voice,
-      speed: saved?.speed ?? practice.speed,
-      videoProgress: 0,
-    })
+      opened: Date.now(),
+      voice:
+        settings.voices.find((v) => v.id === saved?.voice)?.id ?? previous?.voice ?? practice.voice,
+      speed: saved?.speed ?? previous?.speed ?? practice.speed,
+      takeVolume: previous?.takeVolume ?? practice.takeVolume,
+      videoVolume: previous?.videoVolume ?? practice.videoVolume,
+      showWords: previous?.showWords ?? practice.showWords,
+      videoProgress: reviewingSameList && cursor === queue.cursor ? queue.videoProgress : 0,
+    }
+    setPractice((current) => ({ ...current, review }))
+    setReviewing(true)
+  }
+
+  function resumeFavorites() {
+    if (!savedReview || busy) return
+    prepareReference()
+    setReviewing(true)
   }
 
   function exitFavorites() {
     if (!queue || busy) return
     prepareReference()
-    setQueue(undefined)
+    setReviewing(false)
   }
 
   function toggleFavorite(scriptIndex = activeScript, sentence = index) {
@@ -664,23 +685,7 @@ export function usePractice(settings: Settings, initialLesson?: LessonView) {
     if (!source || !(await clearArchive(id, true))) return false
     prepareReference()
     soundProfile.clearScript()
-    if (course) {
-      setCourseId(undefined)
-      setQueue((q) => {
-        if (!q) return
-        const items = q.items
-          .filter((item) => item.scriptIndex !== activeScript)
-          .map((item) =>
-            item.scriptIndex > activeScript ? { ...item, scriptIndex: item.scriptIndex - 1 } : item,
-          )
-        const before = q.items
-          .slice(0, q.cursor)
-          .filter((item) => item.scriptIndex === activeScript).length
-        return items.length
-          ? { ...q, items, cursor: Math.min(q.cursor - before, items.length - 1) }
-          : undefined
-      })
-    }
+    if (course) setCourseId(undefined)
     setPractice((current) => ({
       ...current,
       sessions: current.sessions.filter((s) => s.id !== id),
@@ -743,7 +748,7 @@ export function usePractice(settings: Settings, initialLesson?: LessonView) {
         const profile = soundProfile.add(next) ?? soundProfile
         const summary = {
           attempt,
-          ...(script.original?.course ? { recordedAt: Date.now() } : {}),
+          recordedAt: Date.now(),
           voice,
           speed,
           summary: result.profile.summary,
@@ -873,6 +878,8 @@ export function usePractice(settings: Settings, initialLesson?: LessonView) {
     position,
     length,
     practiceFavorites,
+    resumeFavorites,
+    savedReview,
     exitFavorites,
     favoriteCount: count + wordCount,
     phraseCount: count,

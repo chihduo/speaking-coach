@@ -160,6 +160,7 @@ export function merge(base: Library, local: Library, remote: Revision, choice?: 
   update('takeVolume')
   update('videoVolume')
   update('showWords')
+  if (same(local.practice.review, base.practice.review)) practice.review = server.practice.review
   if (!sessions.some((s) => s.id === practice.active)) practice.active = sessions[0].id
 
   let counts: Profiles | null
