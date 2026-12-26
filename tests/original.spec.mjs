@@ -267,7 +267,13 @@ test('video controls pause, seek and restore the original position across speeds
   await expect(button(bar, 'Resume sentence')).toBeEnabled()
   expect(await time()).toBeCloseTo(2.15, 2)
   await expect.poll(frame).toBeCloseTo(2.15, 1)
-  expect(Number(await page.getByLabel('Playback position').inputValue())).toBeCloseTo(2.15 / 0.8, 1)
+  // The video clock includes the silent intro. The comparison clock starts
+  // at speech. Both must have the same time left, adjusted for speed.
+  const comparison = page.getByLabel('Playback position')
+  const heard = Number(await comparison.inputValue())
+  const remaining = Number(await comparison.getAttribute('max')) - heard
+  expect(heard * 0.8).toBeLessThan(2.15 - 0.2)
+  expect(remaining * 0.8).toBeCloseTo(Number(await slider.getAttribute('max')) - 2.15, 1)
   await button(bar, 'Back 5 seconds').click()
   expect(await time()).toBe(0)
   await button(bar, 'Forward 5 seconds').click()

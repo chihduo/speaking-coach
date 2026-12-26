@@ -1,11 +1,13 @@
+import { speechWindow } from './phraseTiming'
 import type { Profile } from './session'
 
 function line(profile: Profile, limit: number) {
-  const { start, points, summary } = profile
+  const { points } = profile
+  const { start, duration } = speechWindow(profile)
   const segments: number[][][] = []
   // A small symmetric smoothing window reduces jitter without bridging silent gaps.
   points.forEach(([time, pitch], i) => {
-    const x = ((time - start) / summary.duration) * 1000
+    const x = ((time - start) / duration) * 1000
     if (i === 0 || time - points[i - 1][0] > 0.105) segments.push([])
     let total = pitch * 3,
       count = 3

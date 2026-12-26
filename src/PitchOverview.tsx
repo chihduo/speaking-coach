@@ -11,7 +11,11 @@ type PitchLine = Pick<Phrase, 'sentence' | 'text' | 'reference'> & { profile?: P
 
 // Each recording has its own speech boundaries. Keep the detailed chart's
 // relative time, shared pitch scale and breaks between voiced sounds.
-export const Contours = memo(function Contours({ phrase }: { phrase: PitchLine }) {
+export const Contours = memo(function Contours({
+  phrase,
+}: {
+  phrase: Pick<PitchLine, 'reference' | 'profile'>
+}) {
   const { ref, own } = pitchPaths(phrase.reference.profile, phrase.profile)
   return (
     <svg viewBox="0 0 1000 120" preserveAspectRatio="none" aria-hidden="true">
@@ -110,7 +114,7 @@ export function PitchOverview({ p }: { p: Practice }) {
               }}
             >
               <span className="overviewPlot">
-                <Contours phrase={phrase} />
+                <Contours phrase={current && p.take ? p.take : phrase} />
                 {current &&
                   Object.entries(p.player.positions).map(([part, position]) => (
                     <i key={part} className={part} style={{ left: position * 100 + '%' }} />

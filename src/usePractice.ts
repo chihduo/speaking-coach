@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
+import { markOnset } from './phraseTiming'
 import {
   AutoStop,
   readRecordingPreferences,
@@ -818,6 +819,7 @@ export function usePractice(settings: Settings, navigation: Navigation) {
         // The passage can replay any take, even after switching scripts.
         const recording = {
           ...result,
+          profile: markOnset(buffer, result.profile),
           buffer,
           reference: clip,
           pairs: pairWords(clip, next),

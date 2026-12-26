@@ -1,3 +1,4 @@
+import { markOnset } from './phraseTiming'
 import { pcm64 } from './audio'
 import { readSegment } from './syncMedia'
 import type { Media, Original } from './scripts'
@@ -14,7 +15,12 @@ export type Settings = {
   sync?: string
 }
 export type Summary = { duration: number; pause: number; spread: number; ending: number | null }
-export type Profile = { start: number; summary: Summary; points: [number, number][] }
+export type Profile = {
+  start: number
+  onset?: number
+  summary: Summary
+  points: [number, number][]
+}
 export type WordSpan = {
   text: string
   start: number
@@ -170,7 +176,8 @@ export class References {
         // Decode once so the full timeline is available before the first user gesture.
         const bytes = Uint8Array.from(atob(audio), (x) => x.charCodeAt(0))
         const decoder = new OfflineAudioContext(1, 1, 24000)
-        return { profile, words, buffer: await decoder.decodeAudioData(bytes.buffer) }
+        const buffer = await decoder.decodeAudioData(bytes.buffer)
+        return { profile: markOnset(buffer, profile), words, buffer }
       })
       .catch((error) => {
         this.clips.delete(index)

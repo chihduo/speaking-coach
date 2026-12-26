@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { audio, audioError } from './audio'
+import { leadIn, speechWindow } from './phraseTiming'
 import type { Clip, Take, WordPair } from './session'
 
 type Part = 'reference' | 'take'
@@ -51,7 +52,10 @@ function timeline(mode: Playback, reference?: Clip, take?: Clip, wordPair?: Word
 
   const together = mode === 'together'
   // Leave room for soft consonants. Simultaneous playback needs equal lead-ins.
-  const lead = together && take ? Math.min(0.05, reference.profile.start, take.profile.start) : 0.05
+  const lead =
+    together && take
+      ? Math.min(leadIn, speechWindow(reference.profile).start, speechWindow(take.profile).start)
+      : leadIn
   function add(part: Part, { buffer, profile }: Clip) {
     let offset = 0
     let end = buffer.duration
@@ -59,9 +63,11 @@ function timeline(mode: Playback, reference?: Clip, take?: Clip, wordPair?: Word
       // Both alignments refer to untrimmed audio, including any leading silence.
       offset = wordPair[part].start
       end = Math.min(end, wordPair[part].end)
-    } else if (part === 'take' || together || mode === 'endings') {
-      offset = Math.max(0, profile.start - lead)
-      end = Math.min(end, profile.start + profile.summary.duration + 0.1)
+    } else {
+      const speech = speechWindow(profile)
+      offset = Math.max(0, speech.start - lead)
+      // Keep the original video endpoint accessible on its sentence slider.
+      if (mode !== 'reference') end = Math.min(end, speech.end + 0.1)
       if (mode === 'endings') offset = Math.max(offset, end - 1.1)
     }
     const delay = !together && tracks.length ? tracks[0].length + 0.3 : 0
@@ -85,8 +91,12 @@ export function usePlayback(
   // Until the user operates the player, use the saved position. The clip can
   // arrive asynchronously or be regenerated at a different speaking speed.
   const [transport, setState] = useState<Transport>()
+  const referencePlan = useMemo(() => timeline('reference', reference), [reference])
   const referenceDuration = reference?.buffer.duration ?? 0
-  const savedTime = (bookmark?.fraction ?? 0) * referenceDuration
+  const referenceOffset = referencePlan.tracks[0]?.offset ?? 0
+  // The comparison player counts from the audible clip. Video bookmarks and
+  // the sentence slider use original media seconds, including any lead-in.
+  const savedTime = Math.max(0, (bookmark?.fraction ?? 0) * referenceDuration - referenceOffset)
   // Keep the place in this take while listening to the speaker or a word.
   // A replacement recording has its own timing, even for the same sentence.
   const [savedTakeTime, setSavedTakeTime] = useState(0)
@@ -109,14 +119,15 @@ export function usePlayback(
   }, [volumes.take, volumes.reference])
   const { mode, status, time } = state
   const playing = status === 'playing'
-  const schedule = useMemo(
-    () => (mode === 'take' ? takePlan : timeline(mode, reference, take, wordPair)),
-    [mode, reference, take, wordPair, takePlan],
-  )
+  const schedule = useMemo(() => {
+    if (mode === 'reference') return referencePlan
+    return mode === 'take' ? takePlan : timeline(mode, reference, take, wordPair)
+  }, [mode, reference, take, wordPair, takePlan, referencePlan])
   const { tracks, duration } = schedule
 
   function planFor(target: Playback) {
     if (target === mode) return schedule
+    if (target === 'reference') return referencePlan
     if (target === 'take') return takePlan
     return timeline(target, reference, take, wordPair)
   }
@@ -129,7 +140,8 @@ export function usePlayback(
 
   function remember(target: Playback, at: number, length: number) {
     const position = at < length ? at : 0
-    if (target === 'reference') bookmark?.save(length ? position / length : 0)
+    if (target === 'reference')
+      bookmark?.save(position ? (position + referenceOffset) / referenceDuration : 0)
     if (target === 'take') setSavedTakeTime(position)
   }
 
@@ -267,13 +279,14 @@ export function usePlayback(
   function controlsFor(part: Part) {
     const running = playing && mode === part
     const position = positionFor(part)
+    const offset = part === 'reference' ? referenceOffset : 0
     return {
       duration: part === 'reference' ? referenceDuration : takePlan.duration,
-      time: position,
+      time: position ? position + offset : 0,
       playing: running,
       toggle: () => (running ? pause() : start(part, position)),
       seek: (value: number, action: SeekAction = running ? 'play' : 'pause') =>
-        seek(value, action, part),
+        seek(value - offset, action, part),
     }
   }
 
@@ -282,7 +295,8 @@ export function usePlayback(
     for (const { part, profile, delay, offset, length } of tracks) {
       const elapsed = time - delay
       if (elapsed < 0 || elapsed > length) continue
-      const fraction = (offset + elapsed - profile.start) / profile.summary.duration
+      const speech = speechWindow(profile)
+      const fraction = (offset + elapsed - speech.start) / speech.duration
       positions[part] = Math.min(1, Math.max(0, fraction))
     }
   }
@@ -308,13 +322,14 @@ export function usePlayback(
     reset: () => select(initial.mode),
     stop,
     replay: (target: Playback) => start(target, 0),
-    playFromReference: (from: number) => start('reference', from),
+    playFromReference: (from: number) => start('reference', Math.max(0, from - referenceOffset)),
     cueReference: (fraction: number) => {
       if (busy || !reference) return
       release(mode !== 'reference')
-      const { start, summary } = reference.profile
-      const time = Math.min(reference.buffer.duration, start + fraction * summary.duration)
-      bookmark?.save(time / reference.buffer.duration)
+      const speech = speechWindow(reference.profile)
+      const at = Math.min(referenceDuration, speech.start + fraction * speech.duration)
+      const time = at - referenceOffset
+      bookmark?.save(at / referenceDuration)
       setState({ mode: 'reference', status: 'ready', time })
     },
     toggle: () => (playing ? pause() : start(mode, time)),

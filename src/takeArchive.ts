@@ -1,3 +1,4 @@
+import { markOnset } from './phraseTiming'
 import { guidance, rhythm, type Advice, type RhythmRow } from './assessment'
 import type { Media } from './scripts'
 import { fetchPair } from './syncMedia'
@@ -172,10 +173,19 @@ export async function readTake(phrase: Phrase): Promise<Take> {
       }
     }).catch(() => {}) // Playback still works if the local cache is full.
   }
+  // Older local and synced takes predate onset markers. Derive them on
+  // demand without rewriting shared reports or changing any grades.
+  const buffer = unpack(pair.learner)
+  const reference = unpack(pair.reference)
   return {
     ...phrase,
-    buffer: unpack(pair.learner),
-    reference: { ...phrase.reference, buffer: unpack(pair.reference) },
+    buffer,
+    profile: markOnset(buffer, phrase.profile),
+    reference: {
+      ...phrase.reference,
+      buffer: reference,
+      profile: markOnset(reference, phrase.reference.profile),
+    },
   }
 }
 

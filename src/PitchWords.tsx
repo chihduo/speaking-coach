@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { speechWindow } from './phraseTiming'
 import type { Profile, WordSpan } from './session'
 import type { Practice } from './usePractice'
 import { isWordPlayback } from './usePlayback'
@@ -9,7 +10,8 @@ type Mark = { index: number; text: string; left: number; right: number; from: nu
 type Track = Mark[]
 
 function marks(profile: Profile, words?: (WordSpan | null)[]): Track {
-  const at = (t: number) => Math.max(0, Math.min(1, (t - profile.start) / profile.summary.duration))
+  const { start, duration } = speechWindow(profile)
+  const at = (t: number) => Math.max(0, Math.min(1, (t - start) / duration))
   return (
     words?.flatMap((word, index) => {
       if (!word?.bounds) return []
@@ -145,12 +147,12 @@ export function usePitchWords(p: Practice, show: boolean) {
     const track = tracks[part]
     if (!enabled || !track.length) return null
     const current = active(part)
+    const { duration } = speechWindow((part === 'reference' ? clip! : take!).profile)
     const voice = part === 'reference' ? 'Reference' : 'Your take'
     return (
       <div className={'pitchWords ' + part} role="group" aria-label={voice + ' word timings'}>
         {track.map((mark) => {
           const { index, text, left, right } = mark
-          const duration = (part === 'reference' ? clip! : take!).profile.summary.duration
           const timing =
             (left * duration).toFixed(2) +
             '–' +

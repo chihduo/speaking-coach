@@ -65,10 +65,15 @@ reference and your recording at the same time, just like **Play together** in
 **Pitch comparison**. Press **Stop** to end both tracks or **Retry** to record
 a new take. The circular arrow replays your recording from the beginning.
 
+The app saves a speech start point for each voice alongside the original
+audio. **Listen**, **Play**, **Play both** and **Together** skip the quiet
+lead-in, leaving up to 10 milliseconds before the detected sound to protect
+soft consonants. Pauses inside the sentence stay intact. Older takes get
+their start points when you open them. You do not need to record again.
+
 You can switch to the video or compare a word and then resume your recording
 where you left off. The recording position resets when you change sentences,
-replace the take or reload the page. The slider follows the trimmed audio,
-including a small margin for consonants and pauses inside the sentence.
+replace the take or reload the page. The slider follows the trimmed audio.
 
 ![My recording paused at 0.9 seconds with Together between Resume and Retry, five-second jumps, a circular replay arrow and volume at 150%](docs/screenshots/recording-controls.png)
 
@@ -513,7 +518,10 @@ Use the duration readouts to compare elapsed seconds.
 
 **Show words** adds labels when word timings are available. The teal bars
 above the plot follow the reference. The orange bars below follow your
-recording. Each row keeps its own timing.
+recording. Each row keeps its own timing. The curves, words and cursors
+use the same speech start points as playback. The video slider and bookmarks
+keep their original video times. A quiet opening can make the video clock
+show a later time than the comparison player.
 
 - Hover over a word or focus it with Tab to highlight the same occurrence
   in both voices. Select it to hear both. A reference word without a matched

@@ -244,7 +244,13 @@ async function observePlayback(page) {
     AudioBufferSourceNode.prototype.start = function (when, offset, duration) {
       // Upload conversion uses an OfflineAudioContext before the review starts.
       if (this.context instanceof OfflineAudioContext) return start.apply(this, arguments)
-      const event = { when, offset, duration }
+      const rate = this.buffer.sampleRate
+      const from = Math.round(offset * rate)
+      const delay = this.buffer
+        .getChannelData(0)
+        .subarray(from)
+        .findIndex((x) => Math.abs(x) > 0.002)
+      const event = { when, offset, duration, firstSound: delay < 0 ? Infinity : delay / rate }
       window.starts.push(event)
       this.addEventListener('ended', () => {
         event.finished = this.context.currentTime
@@ -295,7 +301,11 @@ test('My take and Play both skip outer silence and keep a pause mid-sentence', a
   await button(page, 'Play both').click()
   await expect.poll(() => page.evaluate(() => window.starts.length)).toBe(3)
   const [, reference, own] = await page.evaluate(() => window.starts)
-  expect(reference.offset).toBe(0)
+  expect(solo.offset - reference.offset).toBeCloseTo(0.5, 2)
+  for (const clip of [reference, own, solo]) {
+    expect(clip.firstSound).toBeGreaterThanOrEqual(0)
+    expect(clip.firstSound).toBeLessThan(0.025)
+  }
   expect(own.offset).toBe(solo.offset)
   expect(own.duration).toBe(solo.duration)
 
@@ -314,6 +324,116 @@ test('My take and Play both skip outer silence and keep a pause mid-sentence', a
   for (const event of await page.evaluate(() => window.starts.slice(3))) {
     expect(event.offset).toBe(solo.offset)
     expect(event.duration).toBe(solo.duration)
+  }
+})
+
+test('speech starts stay aligned across a reload and when opening a legacy audio pair', async ({
+  page,
+  request,
+}) => {
+  await observePlayback(page)
+  const response = await request.post('/api/reference', {
+    data: { text: 'Good morning, everyone.', voice: 'af_bella', speed: 1 },
+  })
+  const ref = await response.json()
+  const wav = Buffer.from(ref.audio, 'base64')
+  const rate = wav.readUInt32LE(24)
+  const padded = (seconds) => {
+    const file = Buffer.concat([
+      wav.subarray(0, 44),
+      Buffer.alloc(Math.round(rate * seconds) * 2),
+      wav.subarray(44),
+    ])
+    file.writeUInt32LE(file.length - 8, 4)
+    file.writeUInt32LE(file.length - 44, 40)
+    return file
+  }
+  const shift = 0.8
+  // Preserve the absolute word ranges of an imported clip with a long lead-in.
+  await page.route('**/api/reference', (route) =>
+    route.fulfill({
+      json: {
+        audio: padded(shift).toString('base64'),
+        profile: {
+          ...ref.profile,
+          start: ref.profile.start + shift,
+          points: ref.profile.points.map(([t, y]) => [t + shift, y]),
+        },
+        words: ref.words.map(
+          (word) =>
+            word && {
+              ...word,
+              start: word.start + shift,
+              end: word.end + shift,
+              bounds: word.bounds?.map((t) => t + shift),
+            },
+        ),
+      },
+    }),
+  )
+  await page.goto('/#studio')
+  await button(page, 'Listen').click()
+  await expect.poll(() => page.evaluate(() => window.starts.length)).toBe(1)
+  const [original] = await page.evaluate(() => window.starts)
+  expect(original.offset).toBeGreaterThan(shift)
+  expect(original.firstSound).toBeLessThan(0.025)
+  await button(page, 'Stop playback').click()
+  await page
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'late.wav', mimeType: 'audio/wav', buffer: padded(1.7) })
+  await expect(button(page, 'Together')).toBeEnabled()
+  const saved = async (legacy = false) =>
+    page.evaluate(async (legacy) => {
+      const result = (request) =>
+        new Promise((ok, fail) => {
+          request.onsuccess = () => ok(request.result)
+          request.onerror = () => fail(request.error)
+        })
+      const db = await result(indexedDB.open('speaking-coach.takes'))
+      try {
+        const reports = db
+          .transaction('reports', legacy ? 'readwrite' : 'readonly')
+          .objectStore('reports')
+        const key = ['lecture', 0]
+        const report = await result(reports.get(key))
+        if (legacy) {
+          delete report.profile.onset
+          delete report.reference.profile.onset
+          await result(reports.put(report, key))
+        }
+        return [report.reference.profile.onset, report.profile.onset]
+      } finally {
+        db.close()
+      }
+    }, legacy)
+  const [reference, take] = await saved()
+  expect(reference).toBeCloseTo(original.offset + 0.01, 3)
+  expect(take - reference).toBeCloseTo(0.9, 2)
+  for (const legacy of [false, true]) {
+    if (legacy) await saved(true)
+    await page.reload()
+    await button(page, 'Together').click()
+    await expect.poll(() => page.evaluate(() => window.starts.length)).toBe(2)
+    const [a, b] = await page.evaluate(() => window.starts)
+    expect(a.when).toBe(b.when)
+    expect(a.offset).toBeCloseTo(original.offset, 4)
+    expect(b.offset - a.offset).toBeCloseTo(0.9, 2)
+    expect(a.firstSound).toBeLessThan(0.025)
+    expect(b.firstSound).toBeLessThan(0.025)
+    await button(page, 'Stop playback').click()
+    await page.getByLabel('Playback position').fill('0.3')
+    const cursors = await page
+      .locator('.cursor')
+      .evaluateAll((els) => els.map((el) => parseFloat(el.style.left)))
+    expect(cursors).toHaveLength(2)
+    expect(cursors[0]).toBeCloseTo(cursors[1], 0)
+    expect(cursors[0]).toBeGreaterThan(10)
+    await button(page, 'Reference, word 2, morning').click()
+    await expect.poll(() => page.evaluate(() => window.starts.length)).toBe(4)
+    expect(await page.evaluate(() => window.starts[2].offset)).toBeCloseTo(
+      ref.words[1].start + shift,
+      3,
+    )
   }
 })
 
@@ -554,17 +674,18 @@ test('seek before listening, pause precisely, resume and replay the reference', 
   await button(page, 'Replay').click()
   await expect.poll(() => page.evaluate(() => window.starts.length)).toBe(3)
   const [first, resumed, replay] = await page.evaluate(() => window.starts)
-  expect(first.offset).toBeCloseTo(0.44, 4)
-  expect(resumed.offset).toBeCloseTo(paused, 4)
+  expect(first.offset).toBeCloseTo(replay.offset + 0.44, 4)
+  expect(resumed.offset).toBeCloseTo(replay.offset + paused, 4)
   expect(resumed.duration + paused).toBeCloseTo(replay.duration, 4)
-  expect(replay.offset).toBe(0)
+  expect(replay.offset).toBeGreaterThan(0)
+  expect(replay.firstSound).toBeLessThan(0.025)
   await button(page, 'Stop playback').click()
   await expect(slider).toHaveValue('0')
   await expect(page.locator('.cursor')).toHaveCount(0)
   await slider.press('End')
   await button(page, 'Play').click()
   await expect.poll(() => page.evaluate(() => window.starts.length)).toBe(4)
-  expect(await page.evaluate(() => window.starts.at(-1).offset)).toBe(0)
+  expect(await page.evaluate(() => window.starts.at(-1).offset)).toBe(replay.offset)
   await button(page, 'Pause').click()
   await button(page, 'Next sentence').click()
   await expect(slider).toHaveValue('0')
@@ -1574,7 +1695,7 @@ test('pitch words follow each voice independently and compare the right repeated
 
   await page.mouse.move(0, 0)
   await page.getByLabel('Playback source').selectOption('together')
-  const lead = Math.min(0.05, reference.profile.start, take.profile.start)
+  const lead = Math.min(0.01, reference.profile.start, take.profile.start)
   const seek = page.getByRole('slider', { name: 'Playback position' })
   await seek.fill(String(lead + (rl + rw / 2) * reference.profile.summary.duration))
   await expect(top).toHaveAttribute('aria-current', 'true')

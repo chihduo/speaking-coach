@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { VolumeX } from 'lucide-react'
+import { speechWindow } from './phraseTiming'
 import { clock } from './original'
 import type { Practice } from './usePractice'
 
@@ -14,7 +15,7 @@ function frame(p: Practice, start: number, end: number) {
     speed = rate,
     run = false
   if (mode === 'recording') {
-    time = meter.time
+    time = (clip ? speechWindow(clip.profile).start : 0) + meter.time
     run = true
   } else if (!player.playing && !player.paused && player.reference.time > 0) {
     // Return to the bookmarked frame when a word or take finishes.
@@ -26,16 +27,25 @@ function frame(p: Practice, start: number, end: number) {
       player.mode === 'takeWord' && p.wordIndex != null
         ? p.take?.pairs?.[p.wordIndex]?.reference
         : undefined
-    const length = word
-      ? word.end - word.start
-      : (ref?.length ?? clip?.profile.summary.duration ?? mine.length)
-    const scale = length / mine.length
-    time =
-      (word?.start ?? ref?.offset ?? clip?.profile.start ?? 0) + (player.time - mine.delay) * scale
-    speed *= scale
+    const elapsed = player.time - mine.delay
+    if (clip && (player.mode === 'take' || player.mode === 'both')) {
+      const speaker = speechWindow(clip.profile)
+      const learner = speechWindow(mine.profile)
+      const scale = speaker.duration / learner.duration
+      time = speaker.start + (mine.offset + elapsed - learner.start) * scale
+      speed *= scale
+    } else {
+      const length = word ? word.end - word.start : (ref?.length ?? mine.length)
+      const scale = length / mine.length
+      time = (word?.start ?? ref?.offset ?? 0) + elapsed * scale
+      speed *= scale
+    }
     run = player.playing
   } else if (ref) {
-    time = ref.offset + Math.min(ref.length, player.time)
+    time =
+      player.mode === 'reference' && !player.playing
+        ? player.reference.time
+        : ref.offset + Math.min(ref.length, player.time)
     run = player.playing && player.time < ref.length
   }
   return {
