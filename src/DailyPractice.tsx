@@ -21,7 +21,7 @@ import { catalog } from './dailyCatalog'
 import courses from './courseCatalogs.json'
 import { latestLesson, lessonsFor, type PlaylistMode } from './practiceModes'
 import { useViewSetting } from './useViewSetting'
-import { SectionHeading } from './SectionHelp'
+import { CourseHeading } from './SectionHelp'
 import { clock, transcribe, youtubeMedia } from './original'
 import { prepareLesson } from './exercises'
 
@@ -270,11 +270,7 @@ export function PlaylistPractice({
   return (
     <main className="wrap daily">
       <div className="row title">
-        {mode.id === 'daily' ? (
-          <SectionHeading as="h1" title="Daily Practice" />
-        ) : (
-          <h1>{mode.title}</h1>
-        )}
+        <CourseHeading title={mode.title} />
         <button className="outline returnStudio" onClick={back} disabled={p.busy}>
           <ArrowLeft size={16} />
           Back to studio
@@ -427,7 +423,9 @@ export function PlaylistPractice({
           !shown.length && (
             <p className="dailyEmpty">
               {filter === 3
-                ? 'No matching exercises to review yet.'
+                ? sentences
+                  ? 'No matching sentences to review yet.'
+                  : 'No matching exercises to review yet.'
                 : 'No lessons match this filter.'}
             </p>
           )

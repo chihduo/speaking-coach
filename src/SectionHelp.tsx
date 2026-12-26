@@ -7,6 +7,16 @@ const sections = {
       'Choose a lesson from Interactive English. Start imports only that video. After the first recording, each exercise counts once toward progress. Resume returns to the exercise you last opened.',
     tip: 'Use Review to find lessons with an overall grade below 8 or a word below 7. Your studio script and playback settings stay where you left them.',
   },
+  "Claire's Shadowing Practice": {
+    description:
+      'Choose a lesson to practice Claire’s examples. The app groups repeated phrases into exercises and keeps the full transcript available.',
+    tip: 'Play the demonstration or loop it as you speak. Use Explanation to hear the surrounding lesson. Edit lets you choose a different repetition or adjust the cut.',
+  },
+  'English Podcast': {
+    description:
+      'Browse both BeeLikeNative playlists in one list. Each episode keeps the original audio and follows the transcript one sentence at a time.',
+    tip: 'Search for a topic or open a saved episode. Use Find a sentence to jump to a phrase. Continue returns to your last episode from either playlist.',
+  },
   "Instructor's comments": {
     description:
       'These clips come from the instructor’s original lesson. Pick a topic to hear it or play all the comments in order. A tip may apply to several exercises. Show transcript uses the saved captions, which can contain errors.',
@@ -111,6 +121,14 @@ const sections = {
 
 export type HelpTopic = keyof typeof sections
 export const SectionHelpContext = createContext<((topic: HelpTopic) => void) | null>(null)
+
+export function CourseHeading({ title }: { title: string }) {
+  return Object.hasOwn(sections, title) ? (
+    <SectionHeading as="h1" title={title as HelpTopic} />
+  ) : (
+    <h1>{title}</h1>
+  )
+}
 
 export function SectionHeading({
   title,

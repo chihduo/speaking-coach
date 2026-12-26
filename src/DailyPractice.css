@@ -60,6 +60,13 @@
 }
 .dailyIntro {
   margin: 28px 0 14px;
+  flex-wrap: wrap;
+}
+.dailyIntro strong {
+  font-weight: 660;
+}
+.daily .title {
+  flex-wrap: wrap;
 }
 .dailyIntro a {
   text-decoration: none;
@@ -465,8 +472,13 @@
     padding: 0 10px;
   }
   .dailyIntro > div {
-    gap: 4px;
-    display: grid;
+    gap: 6px 14px;
+  }
+  .dailyIntro > div strong {
+    width: 100%;
+  }
+  .dailyIntro > div span {
+    width: 100%;
   }
   .dailyIntro a {
     font-size: 15px;

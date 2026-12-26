@@ -1,5 +1,13 @@
 import { useLayoutEffect, useRef } from 'react'
-import { ArrowRight, AudioLines, CalendarDays, House, ListVideo, Star } from 'lucide-react'
+import {
+  ArrowRight,
+  AudioLines,
+  CalendarDays,
+  GraduationCap,
+  Headphones,
+  House,
+  Star,
+} from 'lucide-react'
 import { loadCatalog } from './DailyPractice'
 import { latestLesson, lessonsFor, modes, type PracticeMode } from './practiceModes'
 import type { Session } from './practiceStorage'
@@ -11,6 +19,14 @@ type Props = {
   p: Practice
   navigation: Navigation
   visit: (route: string) => void
+}
+
+const tabIcons = {
+  studio: AudioLines,
+  conversation: CalendarDays,
+  classroom: GraduationCap,
+  podcast: Headphones,
+  favorites: Star,
 }
 
 export function ModuleTabs({ p, navigation, visit, blocked }: Props & { blocked: boolean }) {
@@ -40,13 +56,7 @@ export function ModuleTabs({ p, navigation, visit, blocked }: Props & { blocked:
       {modes.map((mode) => {
         const selected = active?.id === mode.id
         const favorites = mode.kind === 'favorites'
-        const Icon = favorites
-          ? Star
-          : mode.kind === 'studio'
-            ? AudioLines
-            : mode.id === 'daily'
-              ? CalendarDays
-              : ListVideo
+        const Icon = tabIcons[mode.cover]
         return (
           <button
             key={mode.id}
@@ -57,7 +67,8 @@ export function ModuleTabs({ p, navigation, visit, blocked }: Props & { blocked:
             onClick={() => visit(selected ? mode.id : tabRoute(mode))}
           >
             <Icon fill={favorites && p.favoriteCount ? 'currentColor' : 'none'} />
-            <span>{mode.title}</span>
+            <span className="tabTitle">{mode.title}</span>
+            <span className="tabShort">{mode.shortTitle ?? mode.title}</span>
             {favorites && <b>{p.favoriteCount}</b>}
           </button>
         )

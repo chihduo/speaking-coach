@@ -1,6 +1,7 @@
 [
   {
     "id": "studio",
+    "shortTitle": "Studio",
     "kind": "studio",
     "title": "Shadowing Studio",
     "cover": "studio",
@@ -8,6 +9,7 @@
   },
   {
     "id": "daily",
+    "shortTitle": "Daily",
     "kind": "playlist",
     "title": "Daily Practice",
     "cover": "conversation",
@@ -24,6 +26,7 @@
   },
   {
     "id": "claire",
+    "shortTitle": "Claire",
     "kind": "playlist",
     "title": "Claire's Shadowing Practice",
     "cover": "classroom",
@@ -40,6 +43,7 @@
   },
   {
     "id": "podcasts",
+    "shortTitle": "Podcast",
     "kind": "playlist",
     "title": "English Podcast",
     "cover": "podcast",
@@ -60,6 +64,7 @@
   },
   {
     "id": "favorites",
+    "shortTitle": "Favorites",
     "kind": "favorites",
     "title": "My favorites",
     "cover": "favorites",

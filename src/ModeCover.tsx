@@ -204,6 +204,151 @@ function ConversationArt() {
   )
 }
 
+function ClassroomArt() {
+  return (
+    <>
+      <rect width="560" height="190" fill="#ffe7ad" />
+      <path fill="#fff3d1" d="M0 96Q49 11 172 17T386 9Q476-8 560 60V190H0Z" />
+      <path fill="#f6c37d" d="M0 122Q89 87 184 131T395 117Q486 68 560 91V190H0Z" />
+      <rect x="116" y="22" width="328" height="147" rx="11" fill="#ad633e" />
+      <rect x="116" y="17" width="328" height="147" rx="11" fill="#ec9859" />
+      <rect x="125" y="26" width="310" height="129" rx="6" fill="#174c49" />
+      <path fill="#20645b" d="M130 32H430V151H130Z" />
+      <path fill="#33776b" d="M133 32H254L170 151H132Z M270 32H309L225 151H186Z" />
+      <g strokeWidth="3.5" strokeLinecap="round" fill="none">
+        <path
+          stroke="#fff2b6"
+          d="M165 93q18 0 29-16t27 0q10 16 23 16t27-24q13-24 28 0t26 19q12-4 26-22t31-9l10 7m-3-12 4 13-15 2"
+        />
+        <path stroke="#aecfc3" strokeDasharray="3 9" strokeWidth="2" d="M165 110h226" />
+        <path stroke="#91c7af" d="M181 119h28m10 0h19m80 0h34m10 0h17" />
+      </g>
+      <rect x="341" y="144" width="32" height="7" rx="3" fill="#fff4de" />
+      <path fill="#ee9656" d="M0 164H560V190H0Z" />
+      <path fill="#c16d44" d="M0 179H560V190H0Z" />
+      <g transform="translate(50 122)">
+        <rect x="4" y="19" width="115" height="24" rx="7" fill="#bb5047" />
+        <path fill="#ffd9ac" d="M14 24H119v14H14a7 7 0 0 1 0-14Z" />
+        <rect x="20" width="110" height="22" rx="6" fill="#18756d" />
+        <path fill="#fff1c6" d="M20 5H119a6 6 0 0 1 0 12H20Z" />
+        <path stroke="#efa863" strokeWidth="2" d="M73 10H114M20 33H70" />
+      </g>
+      <g strokeLinecap="round" strokeLinejoin="round">
+        <path
+          fill="#993d32"
+          stroke="#993d32"
+          strokeWidth="7"
+          d="M175 167l10-22 95 7 93-10 13 25-96 4q-10 8-20 0Z"
+        />
+        <path fill="#ffdf99" d="M176 166l12-33 92 17 91-17 13 33q-56-10-104 5-49-15-104-5Z" />
+        <path
+          fill="#fff9dc"
+          d="M181 159l16-38q39-9 83 18 44-27 83-18l16 38q-54-11-99 12-46-23-99-12Z"
+        />
+        <path fill="#ffe4a2" d="M280 139q44-27 83-18-36-3-70 21l-13 29Z" />
+        <path
+          fill="none"
+          stroke="#e8ba7d"
+          strokeWidth="3"
+          d="M207 131q26-2 51 11m-54-1q25-3 53 10m47-9q22-12 49-11m-49 20q26-14 53-10"
+        />
+        <path fill="#e65b44" d="M316 148l14-4 10 30-9-3-6 8Z" />
+      </g>
+      <g transform="translate(470 112)">
+        <g strokeWidth="9" strokeLinecap="round">
+          <path stroke="#e56d4d" d="M-4 14l-19-61" />
+          <path stroke="#137c79" d="M6 18l23-67" />
+          <path stroke="#563b51" d="M0 12l3-73" />
+        </g>
+        <path fill="#176057" d="M-28-7H28L21 52H-21Z" />
+        <path fill="#38a498" d="M-28-7H17L10 52H-21Z" />
+        <path fill="none" stroke="#94dcc2" strokeWidth="4" d="M-22 2H12" />
+      </g>
+      <Sparkle x={73} y={54} r={13} />
+      <Sparkle x={92} y={79} r={6} />
+      <Sparkle x={522} y={49} r={10} />
+      <Sparkle x={148} y={63} r={6} />
+      <Sparkle x={398} y={95} r={7} />
+    </>
+  )
+}
+
+function PodcastArt() {
+  return (
+    <>
+      <rect width="560" height="190" fill="#7673bc" />
+      <circle cx="280" cy="142" r="176" fill="#9991d0" />
+      <circle cx="280" cy="143" r="126" fill="#c1ace5" />
+      <circle cx="280" cy="129" r="86" fill="#ffd9a4" />
+      <path fill="#685f9f" d="M0 125 70 84l34 17 47-24 85 64 110-18 42-31 33 8 78-44 61 48v86H0Z" />
+      {[false, true].map((right) => (
+        <g key={String(right)} transform={right ? 'translate(560) scale(-1 1)' : ''}>
+          <path
+            fill="#444379"
+            d="M0 190V89h37v21h16V63h13V53h9v10h10v52h19v-16h36v28h22v-13h23v76Z"
+          />
+          <path fill="#292e59" d="M0 190v-56h29v-15h26v38h24v-26h44v17h28v-12h27v40h41v14Z" />
+          <g fill="#ffce8f">
+            {[0, 1, 2, 3].map((i) => (
+              <path
+                key={i}
+                transform={'translate(' + i * 10 + ')'}
+                d="M84 138h5v6h-5ZM84 150h5v6h-5Z"
+              />
+            ))}
+            <path d="M60 70h6v6h-6Zm0 12h6v6h-6Zm11 0h6v6h-6Zm0 12h6v6h-6Zm-34 33h8v6h-8Zm0 12h8v6h-8Zm120 6h6v6h-6Zm9 12h6v6h-6Z" />
+          </g>
+        </g>
+      ))}
+      <path fill="#353762" d="M128 190q62-42 155-29t160 29Z" />
+      <g fill="none" strokeLinecap="round">
+        <path stroke="#252749" strokeWidth="23" d="M199 111V104a81 81 0 0 1 162 0v7" />
+        <path stroke="#f68f69" strokeWidth="13" d="M199 108V104a81 81 0 0 1 162 0v4" />
+        <path stroke="#ffe4a7" strokeWidth="5" d="M203 69a84 84 0 0 1 147-13" />
+        <path stroke="#242744" strokeWidth="4" d="M356 137c7 30 2 46-36 46h-30" />
+        <path stroke="#f59572" strokeWidth="5" d="M351 139c5 27-1 38-31 38h-19" />
+      </g>
+      {[false, true].map((right) => (
+        <g
+          key={String(right)}
+          transform={(right ? 'translate(560) scale(-1 1) ' : '') + 'rotate(-10 209 128)'}
+        >
+          <rect x="178" y="97" width="51" height="64" rx="22" fill="#272947" />
+          <rect x="182" y="101" width="39" height="54" rx="18" fill="#eb745e" />
+          <path
+            d="M186 125q0-19 17-19"
+            fill="none"
+            stroke="#ffcf8e"
+            strokeLinecap="round"
+            strokeWidth="5"
+          />
+          <rect x="202" y="84" width="34" height="87" rx="15" fill="#262443" />
+          <rect x="208" y="89" width="20" height="76" rx="9" fill="#4f4c7e" />
+          <path d="M215 100v52" stroke="#7876ad" strokeWidth="5" strokeLinecap="round" />
+        </g>
+      ))}
+      <g strokeLinecap="round" stroke="#a14c5b" strokeWidth="5">
+        {[8, 22, 39, 19, 56, 34, 12, 27, 7].map((h, i) => (
+          <path key={i} d={'M' + (248 + i * 8) + ' ' + (112 - h / 2) + 'v' + h} />
+        ))}
+      </g>
+      <path fill="#fff0ba" d="M450 15a22 22 0 1 0 25 28 26 26 0 0 1-25-28Z" />
+      <Sparkle x={103} y={28} r={11} />
+      <Sparkle x={141} y={51} r={6} />
+      <Sparkle x={406} y={65} r={9} />
+      <Sparkle x={506} y={20} r={6} />
+      <Sparkle x={254} y={69} r={6} />
+    </>
+  )
+}
+
+const covers = {
+  studio: StudioArt,
+  conversation: ConversationArt,
+  classroom: ClassroomArt,
+  podcast: PodcastArt,
+}
+
 export function ModeCover({ cover }: { cover: PracticeMode['cover'] }) {
   if (cover === 'favorites')
     return (
@@ -236,6 +381,7 @@ export function ModeCover({ cover }: { cover: PracticeMode['cover'] }) {
         />
       </svg>
     )
+  const Cover = covers[cover]
   return (
     <svg
       className="modeArt"
@@ -243,7 +389,7 @@ export function ModeCover({ cover }: { cover: PracticeMode['cover'] }) {
       aria-hidden="true"
       preserveAspectRatio="xMidYMid slice"
     >
-      {cover === 'studio' ? <StudioArt /> : <ConversationArt />}
+      <Cover />
     </svg>
   )
 }

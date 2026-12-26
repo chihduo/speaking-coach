@@ -5,7 +5,8 @@
 .appBar nav {
   min-height: 74px;
   display: flex;
-  gap: 24px;
+  width: min(1440px, 95%);
+  gap: 16px;
   justify-content: space-between;
 }
 .appBar .brand {
@@ -20,7 +21,10 @@
 }
 .modeTabs {
   align-self: stretch;
-  gap: clamp(12px, 2vw, 29px);
+  flex: 1;
+  justify-content: safe center;
+  container-type: inline-size;
+  gap: clamp(12px, 1.25vw, 23px);
   overflow-x: auto;
   scrollbar-width: thin;
 }
@@ -33,6 +37,17 @@
   gap: 7px;
   font-weight: 600;
   white-space: nowrap;
+}
+.tabShort {
+  display: none;
+}
+@container (max-width: 940px) {
+  .tabShort {
+    display: inline;
+  }
+  .tabTitle {
+    display: none;
+  }
 }
 .modeTabs button:focus-visible {
   outline-offset: -3px;
@@ -234,9 +249,9 @@
     height: 60px;
   }
   .modeTabs {
-    width: 100%;
+    flex-basis: 100%;
     order: 3;
-    gap: 24px;
+    gap: clamp(14px, 2.2vw, 24px);
     min-height: 48px;
     justify-content: safe center;
   }

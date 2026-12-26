@@ -92,10 +92,9 @@ test('Home lists enabled modes without preparing any speech, video or microphone
   for (const width of [320, 390, 768, 1024, 1360]) {
     await page.setViewportSize({ width, height: 800 })
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
-    if (modes.length <= 3)
-      expect(
-        await page.locator('.modeTabs').evaluate((el) => el.scrollWidth <= el.clientWidth),
-      ).toBe(true)
+    expect(await page.locator('.modeTabs').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+      true,
+    )
   }
   expect(requests).toEqual(['/api/settings'])
   expect(await page.evaluate(() => window.mics)).toBe(0)

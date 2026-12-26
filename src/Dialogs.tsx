@@ -203,9 +203,11 @@ export function Dialog(props: DialogProps) {
               Removing a star keeps your history.
             </p>
             <p>
-              Open <b>Daily Practice</b> for the Interactive English course. Choose a lesson, play
-              the demonstration and repeat it. <b>Explanation</b> plays the surrounding instruction.
-              <b> Exit lesson</b> returns to Shadowing Studio.
+              For guided exercises, choose <b>Daily Practice</b> or{' '}
+              <b>Claire's Shadowing Practice</b>. Listen to a demonstration, loop it, or choose{' '}
+              <b>Explanation</b> to hear the surrounding lesson. For continuous speech,{' '}
+              <b>English Podcast</b> combines both BeeLikeNative playlists and keeps each episode in
+              sentence order. Each course has its own place to resume.
             </p>
             <p>
               Use <b>Original audio</b> to import speech from a file or a YouTube video you can use.
@@ -339,7 +341,7 @@ export function Dialog(props: DialogProps) {
                   other scripts’ progress stay in place.
                 </>
               ) : panel === 'clear' ? (
-                'This removes all imported media, Daily Practice lessons, custom scripts, favorites, saved practice history, recordings, reports and pronunciation counts from this browser and restores the default voice and speed.'
+                'This removes all imported media, course lessons, custom scripts, favorites, saved practice history, recordings, reports and pronunciation counts from this browser and restores the default voice and speed.'
               ) : (
                 'This changes the reference across all scripts. You can review saved takes at their original voice and speed until you record those sentences again.'
               )}

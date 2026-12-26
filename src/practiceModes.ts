@@ -6,6 +6,7 @@ type BaseMode = {
   enabled?: boolean
   id: string
   title: string
+  shortTitle?: string
   description: string
   cover: 'studio' | 'conversation' | 'classroom' | 'podcast' | 'favorites'
 }
