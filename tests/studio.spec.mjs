@@ -903,6 +903,7 @@ test('word feedback stays optional on UK voices', async ({ page, request }) => {
   await expect(page.getByLabel('Show words')).toHaveCount(0)
   await expect(page.locator('.pitchWords')).toHaveCount(0)
   await expect(page.locator('.passageIPA')).toHaveCount(0)
+  await expect(button(page, 'Pronunciation')).toHaveCount(0)
   await expect(page.locator('.wordGrade')).toHaveCount(0)
   await expect(page.getByLabel('Playback source').locator('option[value=word]')).toHaveCount(0)
 })
@@ -1029,6 +1030,11 @@ test('passage IPA compares the chosen occurrence across recorded sentences', asy
   await page.reload()
   await expect(passage.locator('.passageLabels > :first-child')).toHaveText(['Line 1', 'Line 2'])
   await expect(passage.locator('.passageWord')).toHaveCount(13)
+  const links = page.getByRole('navigation', { name: 'Review this take' })
+  const shortcut = button(links, 'Pronunciation')
+  await shortcut.click()
+  await expect(passage).toBeFocused()
+  await expect(passage.locator('.passageHeading')).toBeInViewport()
   const repeated = button(page, 'Compare think, sentence 2, word 5')
   await repeated.locator('.detected').click()
   await expect(repeated).toHaveAttribute('aria-current', 'true')
@@ -1059,6 +1065,11 @@ test('passage IPA compares the chosen occurrence across recorded sentences', asy
   }
 
   await page.setViewportSize({ width: 320, height: 740 })
+  await expect(links.getByRole('button')).toHaveCount(5)
+  expect(await links.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await shortcut.press('Enter')
+  await expect(passage).toBeFocused()
+  await expect(passage.locator('.passageHeading')).toBeInViewport()
   await repeated.locator('.expected').click()
   await expect(passage.getByRole('group', { name: 'Sentence 2' })).toBeInViewport({ ratio: 0.99 })
   expect(

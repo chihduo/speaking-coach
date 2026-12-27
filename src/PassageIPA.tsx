@@ -4,7 +4,6 @@ import { SectionHeading } from './SectionHelp'
 import { hasUnsureSound } from './session'
 import { ipaRows, probableNote } from './ipa'
 import { IPAText } from './WordSounds'
-import type { Phrase } from './takeArchive'
 import type { Practice } from './usePractice'
 import { isWordPlayback } from './usePlayback'
 
@@ -13,14 +12,6 @@ export function UnsureMark() {
     <sup className="unsureMark" aria-hidden="true">
       ?
     </sup>
-  )
-}
-
-function recordedLines(takes: Phrase[]) {
-  return takes.filter(
-    (take) =>
-      take.pronunciation?.status === 'ready' &&
-      take.pronunciation.words?.some((w) => w?.sounds?.length),
   )
 }
 
@@ -46,7 +37,7 @@ function holdWord(button: HTMLElement, top: number) {
 }
 
 export function PassageIPA({ p }: { p: Practice }) {
-  const { index, wordIndex, takesByRecency, player } = p
+  const { index, wordIndex, ipaLines, player } = p
   const list = useRef<HTMLDivElement>(null)
   const clicked = useRef<{ button: HTMLButtonElement; top: number } | null>(null)
   const compare = useRef(p.compareWord)
@@ -56,7 +47,7 @@ export function PassageIPA({ p }: { p: Practice }) {
   // Playback updates the cursor every frame. Keep the passage markup stable.
   const lines = useMemo(
     () =>
-      recordedLines(takesByRecency).map(({ sentence, pronunciation, reference, pairs }) => (
+      ipaLines.map(({ sentence, pronunciation, reference, pairs }) => (
         <div
           className="passageLine"
           key={sentence}
@@ -130,7 +121,7 @@ export function PassageIPA({ p }: { p: Practice }) {
           </div>
         </div>
       )),
-    [takesByRecency, index, wordIndex, p.order],
+    [ipaLines, index, wordIndex, p.order],
   )
 
   useLayoutEffect(() => {
@@ -178,10 +169,10 @@ export function PassageIPA({ p }: { p: Practice }) {
 
   const hasProbable = useMemo(
     () =>
-      takesByRecency.some((t) =>
+      ipaLines.some((t) =>
         t.pronunciation?.words?.some((word) => word?.sounds?.some((s) => s.probable)),
       ),
-    [takesByRecency],
+    [ipaLines],
   )
   if (!lines.length) return null
   const playing = player.playing && isWordPlayback(player.mode)
@@ -193,7 +184,7 @@ export function PassageIPA({ p }: { p: Practice }) {
         ? 'detected'
         : undefined)
   return (
-    <section className="passageIPA" aria-label="Passage IPA">
+    <section className="passageIPA" id="passage-ipa" tabIndex={-1} aria-label="Passage IPA">
       <div className="passageHeading">
         <SectionHeading as="strong" title="Passage IPA" />
         {hasProbable && (

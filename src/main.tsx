@@ -597,7 +597,7 @@ function Platform({ settings }: { settings: Settings }) {
                 {showRecording && <PhraseControls p={p} retry={recordButton} />}
                 {!p.error && !p.busy && (
                   <>
-                    {take && <ReportLinks take={take} />}
+                    {take && <ReportLinks take={take} hasIPA={p.ipaLines.length > 0} />}
                     {(p.clip || p.takes.size > 0) && <PitchOverview p={p} />}
                     {p.takes.size > 0 && <WordFeedback p={p} />}
                   </>

@@ -4,6 +4,7 @@ import {
   ChartNoAxesColumn,
   ChartSpline,
   ChevronDown,
+  Ear,
   History,
   NotebookPen,
   Play,
@@ -37,7 +38,7 @@ export function visitPanel(id: string) {
   panel.scrollIntoView({ block: 'start' })
 }
 
-export function ReportLinks({ take }: { take: Take }) {
+export function ReportLinks({ take, hasIPA }: { take: Take; hasIPA: boolean }) {
   const ready = take.pronunciation?.status === 'ready'
   const grade = ready ? take.pronunciation?.scores?.overall : undefined
   return (
@@ -52,6 +53,16 @@ export function ReportLinks({ take }: { take: Take }) {
           </b>
         )}
       </button>
+      {hasIPA && (
+        <button
+          aria-controls="passage-ipa"
+          title="View Passage IPA"
+          onClick={() => visitPanel('passage-ipa')}
+        >
+          <Ear size={16} />
+          Pronunciation
+        </button>
+      )}
       {ready && (
         <>
           <button aria-label="View rhythm and stress" onClick={() => visitPanel('rhythm')}>

@@ -219,6 +219,15 @@ export function usePractice(settings: Settings, navigation: Navigation) {
       (a, b) => recordedAt(b) - recordedAt(a) || a.sentence - b.sentence,
     )
   }, [takes])
+  const ipaLines = useMemo(
+    () =>
+      takesByRecency.filter(
+        (take) =>
+          take.pronunciation?.status === 'ready' &&
+          take.pronunciation.words?.some((w) => w?.sounds?.length),
+      ),
+    [takesByRecency],
+  )
   const soundProfile = useSoundProfile(id)
   const last = history.get(index)
   const previous = last?.voice === voice && last.speed === speed ? last : undefined
@@ -1166,6 +1175,7 @@ export function usePractice(settings: Settings, navigation: Navigation) {
     take,
     takes,
     takesByRecency,
+    ipaLines,
     mode,
     busy,
     storing,

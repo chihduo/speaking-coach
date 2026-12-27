@@ -476,11 +476,13 @@ accent can affect the result, so listen before deciding what to change.
 
 ## Review a take
 
-![Quick links to Report, Rhythm and stress, Profile and Pitch chart](docs/screenshots/quick-links.png)
+![Quick links to Report, Pronunciation, Rhythm and stress, Profile and Pitch chart](docs/screenshots/quick-links.png)
 
 The links below the recording controls take you to the relevant panels. Start with
 **Pitch chart** to inspect a word or **Report** for a suggested exercise.
-**Rhythm & stress** and **Profile** appear when word analysis is available.
+**Pronunciation** jumps straight to **Passage IPA** when sound comparisons
+are available. **Rhythm & stress** and **Profile** appear when word analysis
+is available.
 
 ### Pitch overview
 
