@@ -363,6 +363,18 @@
   margin: 0;
   font: inherit;
 }
+.transcriptSuggestion {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--soft);
+  color: #285b54;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.transcriptSuggestion p {
+  margin: 5px 0 10px;
+}
 .lessonModal footer {
   display: flex;
   justify-content: flex-end;

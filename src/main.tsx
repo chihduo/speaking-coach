@@ -11,6 +11,7 @@ import {
   Keyboard,
   LoaderCircle,
   Mic,
+  Pencil,
   Play,
   Plus,
   RotateCcw,
@@ -484,6 +485,17 @@ function Platform({ settings }: { settings: Settings }) {
                         {p.section?.role && p.section.role + ' · '}
                         {p.guided ? 'Exercise' : 'Sentence'} {index + 1} of {lines.length}
                       </span>
+                      {p.course && !p.guided && (
+                        <button
+                          className="icon"
+                          aria-label="Edit sentence"
+                          title="Edit sentence"
+                          disabled={busy}
+                          onClick={() => lessonDialog('edit')}
+                        >
+                          <Pencil size={16} />
+                        </button>
+                      )}
                       <StarButton
                         marked={p.favorites.has(index)}
                         toggle={() => p.toggleFavorite()}

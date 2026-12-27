@@ -234,7 +234,11 @@ export function PlaylistPractice({
         video.companion,
         signal,
         (done, total) => {
-          setStage('Transcribing · ' + clock(done) + ' of ' + clock(total))
+          setStage(
+            done === total
+              ? 'Checking short words…'
+              : 'Transcribing · ' + clock(done) + ' of ' + clock(total),
+          )
           setProgress(done / total)
         },
         video.words,

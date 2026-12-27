@@ -394,14 +394,17 @@ test('audio only keeps a sentence across recognition chunks and rejects empty sp
   let call = 0
   await page.route('**/api/transcribe', async (route) => {
     const duration = Buffer.from(route.request().postDataJSON().pcm, 'base64').length / 32000
-    const words =
-      call++ === 0
-        ? [{ text: 'Think', start: duration - 1, end: duration }]
-        : [
-            { text: 'again.', start: 0, end: 1 },
-            { text: 'Take a moment', start: 1.1, end: 3 },
-            { text: 'Listen', start: 4.5, end: 6 },
-          ]
+    // Both passes now include two seconds of context on each side of the seam.
+    const seam = call++ === 0 ? duration - 2 : 2
+    const words = [
+      { text: 'Think', start: seam - 1, end: seam },
+      { text: 'again.', start: seam, end: seam + 1 },
+    ]
+    if (call === 2)
+      words.push(
+        { text: 'Take a moment', start: 3.1, end: 5 },
+        { text: 'Listen', start: 6.5, end: 8 },
+      )
     await route.fulfill({ json: { words } })
   })
   await page

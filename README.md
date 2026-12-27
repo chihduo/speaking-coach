@@ -358,6 +358,14 @@ first and uses local Whisper when captions are unavailable. A long episode can
 take a few minutes to prepare. You can switch between courses and return with
 **Continue** on Home or **Resume** beside a saved lesson.
 
+For a saved podcast, select the pencil beside the sentence number to **Edit
+sentence**. If the original Whisper transcript contains an unusually short
+word, the app checks that part of the original audio again. Preview the clip
+before accepting a suggestion. With a recording or word bookmark on that
+line, **Practice corrected copy** adds a new line under **My exercises** and
+keeps the original and its history. Otherwise, choose **Use suggestion** and
+**Save changes**. Opening the editor leaves your saved text intact.
+
 ## Practice with original audio
 
 Use recordings you have permission to import. **Original audio** supports
@@ -374,6 +382,14 @@ speech with little background noise and one speaker at a time.
    its own soundtrack, select just the video.
 3. Choose **Transcribe**. Local Whisper finds word times. The app uses
    punctuation, pauses and length to divide the transcript into practice lines.
+
+For new Whisper imports, each side of a cut includes two seconds of extra
+audio. If the readings disagree near the cut, the app transcribes a short
+clip across it to check the wording and sentence ending. It also checks
+unusually short words in context. Removing or replacing one at this stage
+requires two readings that agree between the same neighboring words.
+These checks run on the speech host and can add a little time to imports.
+YouTube captions use their own timing and skip the Whisper checks.
 
 ### Practice with YouTube captions
 

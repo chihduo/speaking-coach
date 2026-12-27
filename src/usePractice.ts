@@ -1096,6 +1096,7 @@ export function usePractice(settings: Settings, navigation: Navigation) {
     upload,
     toggleRecording,
     recordingPrefs,
+    canTranscribe: !!settings.transcription,
     smartAvailable: !!settings.smartStop,
     saveSettings,
     stopStatus,

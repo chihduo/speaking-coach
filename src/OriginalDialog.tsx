@@ -164,7 +164,11 @@ export function OriginalDialog({
         video ? video.companion : companion,
         signal,
         (done, total) => {
-          setStage('Transcribing English · ' + clock(done) + ' of ' + clock(total))
+          setStage(
+            done === total
+              ? 'Checking short words…'
+              : 'Transcribing English · ' + clock(done) + ' of ' + clock(total),
+          )
           setProgress(done / total)
         },
         video?.words,

@@ -20,7 +20,8 @@ import { reviewTake } from './DailyPractice'
 import { SectionHeading } from './SectionHelp'
 import { chapterAt } from './exercises'
 import { maxTranscriptChars } from './sentenceCuts'
-import { clock, rate, seconds, type Line } from './original'
+import { clock, rate, recognize, seconds, type Line } from './original'
+import { checkSavedLine } from './whisper'
 import type { Span } from './scripts'
 import type { Practice } from './usePractice'
 
@@ -348,6 +349,7 @@ export function LessonDialog({
   const modal = useRef<HTMLDialogElement>(null)
   const { chapters, exercises } = p.course!
   const exercise = exercises[p.index]
+  const title = panel === 'edit' && !p.guided ? 'Edit sentence' : titles[panel]
   const source = p.script.original!
   const current = source.ranges[p.index]
   const chapter = chapters[exercise.chapter]
@@ -363,6 +365,8 @@ export function LessonDialog({
   const [query, setQuery] = useState('')
   const [transcript, setTranscript] = useState<Line[]>()
   const [added, setAdded] = useState(false)
+  const [suggestion, setSuggestion] = useState('')
+  const [checking, setChecking] = useState(false)
   const [text, setText] = useState(p.lines[p.index])
   const [from, setFrom] = useState(String(current[0]))
   const [to, setTo] = useState(String(current[1]))
@@ -401,22 +405,68 @@ export function LessonDialog({
         .catch((e) => setError(audioError(e)))
     return () => node.close()
   }, [])
+  const originalText = p.lines[p.index]
+  const protect =
+    p.history.has(p.index) || Array.from(p.wordFavorites.values()).some((w) => w.index === p.index)
+  useEffect(() => {
+    if (
+      panel !== 'edit' ||
+      p.guided ||
+      !p.canTranscribe ||
+      source.youtube?.source !== 'Whisper' ||
+      exercise.group === 'My exercises' ||
+      !p.source
+    )
+      return
+    const controller = new AbortController()
+    const { signal } = controller
+    const [start, end] = current
+    const load = p.source.load
+    async function check() {
+      const media = await load()
+      if (!media.transcript || signal.aborted) return
+      const proposal = await checkSavedLine(
+        { text: originalText, start, end },
+        media.transcript,
+        media.wordTimes,
+        source.duration,
+        async (from, to) => {
+          signal.throwIfAborted()
+          setChecking(true)
+          const bytes = await readSegment(media.audio, from, to, signal)
+          return recognize(new Uint8Array(bytes), from, signal)
+        },
+      )
+      if (!signal.aborted && proposal && proposal.length <= maxTranscriptChars)
+        setSuggestion(proposal)
+    }
+    void check()
+      .catch(() => {
+        if (!signal.aborted)
+          setError('Couldn’t check this line. You can still preview and edit it.')
+      })
+      .finally(() => {
+        if (!signal.aborted) setChecking(false)
+      })
+    return () => controller.abort()
+  }, [panel, p.guided, p.canTranscribe, p.source, current, originalText, exercise.group])
   function select([start, end]: Span) {
     setPreview(undefined)
     setFrom(String(seconds(start)))
     setTo(String(Math.min(source.duration, seconds(end))))
   }
-  async function save() {
+  async function save(copy = false) {
     try {
       const c = chapterAt(chapters, range[0])
-      const updated = added
-        ? { group: 'My exercises', chapter: c, examples: [] }
-        : {
-            ...exercise,
-            chapter: c,
-            examples: text.trim() === p.lines[p.index] ? exercise.examples : [],
-          }
-      await p.saveExercise(text.trim(), range, updated, added)
+      const updated =
+        added || copy
+          ? { group: 'My exercises', chapter: c, examples: [] }
+          : {
+              ...exercise,
+              chapter: c,
+              examples: text.trim() === p.lines[p.index] ? exercise.examples : [],
+            }
+      await p.saveExercise(copy ? suggestion : text.trim(), range, updated, added || copy)
       close()
     } catch (e) {
       setError(audioError(e))
@@ -425,7 +475,7 @@ export function LessonDialog({
   return (
     <dialog
       className="lessonModal"
-      aria-label={titles[panel]}
+      aria-label={title}
       ref={modal}
       onCancel={(e) => {
         e.preventDefault()
@@ -433,7 +483,7 @@ export function LessonDialog({
       }}
     >
       <header className="row">
-        <h2>{added ? 'Add exercise' : titles[panel]}</h2>
+        <h2>{added ? 'Add exercise' : title}</h2>
         <button className="icon" aria-label="Close" disabled={p.storing} onClick={close}>
           <X size={19} />
         </button>
@@ -513,6 +563,23 @@ export function LessonDialog({
               {preview ? 'Stop preview' : 'Preview'}
             </button>
           </div>
+          {!changed && checking && <p role="status">Checking short words with local Whisper…</p>}
+          {!changed && suggestion && (
+            <div className="transcriptSuggestion" role="status">
+              <strong>Whisper suggests</strong>
+              <p>{suggestion}</p>
+              {protect && (
+                <p>Practice a copy to keep your original recording, scores and bookmarks.</p>
+              )}
+              <button
+                className="outline"
+                disabled={p.busy}
+                onClick={() => (protect ? void save(true) : setText(suggestion))}
+              >
+                {protect ? 'Practice corrected copy' : 'Use suggestion'}
+              </button>
+            </div>
+          )}
           {problem ? (
             <p role="alert">{problem}</p>
           ) : (
@@ -537,7 +604,11 @@ export function LessonDialog({
                 Transcript
               </button>
             )}
-            <button className="solid" disabled={!!problem || !changed || p.storing} onClick={save}>
+            <button
+              className="solid"
+              disabled={!!problem || !changed || p.storing}
+              onClick={() => save()}
+            >
               {added ? 'Add exercise' : 'Save changes'}
             </button>
           </footer>

@@ -2,8 +2,8 @@ import { pcm64 } from './audio'
 import { api, request } from './session'
 import { maxSentenceSeconds, maxTranscriptChars } from './sentenceCuts'
 import type { Chapter, Media, Original } from './scripts'
+import { sampleRate as rate, whisperTimeline, type Word } from './whisper'
 
-type Word = { text: string; start: number; end: number }
 export type Line = Word
 export type Draft = {
   media: Media
@@ -12,7 +12,7 @@ export type Draft = {
   words?: Word[]
   youtube?: Original['youtube']
 }
-export const rate = 16000
+export { rate }
 export const seconds = (n: number) => Math.round(n * 1000) / 1000
 
 export function clock(time: number) {
@@ -98,21 +98,16 @@ function sentences(words: Word[], duration: number) {
   })
 }
 
-// Choose a quiet 120 ms window near the end of each chunk, to avoid cutting
-// a word at an arbitrary packet boundary. Timestamps remain in source seconds.
-function boundary(audio: Int16Array, start: number) {
-  if (audio.length - start <= 29 * rate) return audio.length
-  let best = Infinity,
-    cut = start + 26 * rate
-  for (let i = start + 22 * rate; i < start + 28 * rate; i += 640) {
-    let sum = 0
-    for (let j = i - 960; j < i + 960; j += 4) sum += audio[j] * audio[j]
-    if (sum <= best) {
-      best = sum
-      cut = i
-    }
-  }
-  return cut
+// Keep the wire format unchanged. A window is always at most 29 seconds.
+export async function recognize(bytes: Uint8Array, start: number, signal: AbortSignal) {
+  signal.throwIfAborted()
+  const result = await api<{ words: Word[] }>('transcribe', { pcm: pcm64(bytes) }, signal)
+  signal.throwIfAborted()
+  return result.words.map((word) => ({
+    ...word,
+    start: word.start + start,
+    end: word.end + start,
+  }))
 }
 
 async function hasPicture(file: File) {
@@ -252,19 +247,21 @@ export async function transcribe(
   const pcm = await decode(file, daily)
   signal.throwIfAborted()
   const duration = pcm.length / rate
-  const words = captions.filter((w) => w.start >= 0 && w.start < duration && w.end > w.start)
-  const useWhisper = words.length === 0
-  for (let start = 0; useWhisper && start < pcm.length;) {
-    progress(start / rate, duration)
-    const end = boundary(pcm, start)
-    const part = new Uint8Array(pcm.buffer, start * 2, (end - start) * 2)
-    const result = await api<{ words: Word[] }>('transcribe', { pcm: pcm64(part) }, signal)
-    for (const word of result.words)
-      words.push({ ...word, start: word.start + start / rate, end: word.end + start / rate })
-    start = end
-  }
+  const timed = captions.filter((w) => w.start >= 0 && w.start < duration && w.end > w.start)
+  const words = timed.length
+    ? timed
+    : await whisperTimeline(
+        pcm,
+        (from, to) => {
+          const start = Math.round(from * rate)
+          const count = Math.round(to * rate) - start
+          return recognize(new Uint8Array(pcm.buffer, start * 2, count * 2), start / rate, signal)
+        },
+        progress,
+        signal,
+      )
   const lines = sentences(words, duration)
-  if (!useWhisper) settleCuts(lines, pcm)
+  if (timed.length) settleCuts(lines, pcm)
   if (!lines.length)
     throw new Error(
       'Whisper couldn’t find English speech. Choose a clearer recording with one speaker.',

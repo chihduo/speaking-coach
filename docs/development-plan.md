@@ -130,6 +130,15 @@ Split on sentence endings, substantial pauses and practical length limits.
 Let the learner review the wording, preview cuts, adjust times and split or
 merge lines before practicing.
 
+- Overlap adjacent local Whisper requests by four seconds. Match words using
+  spelling and source time. Check disagreements near a cut with an eight-second
+  clip and favor a reading only when the extra pass supports it.
+- Recheck four-letter words lasting at most 80 ms and longer words lasting at
+  most 100 ms in six- and ten-second windows. Require matching neighbors and
+  agreement on the change. Preserve repeated words and keep the original on
+  inconclusive checks. A failed optional check must leave the import usable.
+- Offer corrections to saved podcast lines in the sentence editor. Keep prior
+  recordings, scores and word bookmarks by offering a separate practice copy.
 - Use the original speaker for pitch and timing, preserving pitch at different
   playback speeds. Align words again after changes to speed or transcript.
 - Drive a muted video from the audio playback position, including seeks and
