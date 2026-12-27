@@ -314,7 +314,7 @@ export function PhraseControls(props: PhraseProps) {
               </button>
               <button
                 type="button"
-                className="solid"
+                className="outline"
                 disabled={disabled}
                 onClick={track.toggle}
                 aria-label={label}

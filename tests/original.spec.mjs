@@ -232,6 +232,7 @@ test('video controls pause, seek and restore the original position across speeds
   const time = async () => Number(await slider.inputValue())
   const frame = () => page.locator('video').evaluate((video) => video.currentTime)
   await expect(button(bar, 'Play sentence')).toBeEnabled()
+  await expect(button(bar, 'Play sentence')).toHaveCSS('background-color', 'rgb(255, 255, 255)')
   await expect(page.locator('.picture + .videoControls + .scene')).toBeVisible()
   await expect(page.locator('.controls')).toContainText('Record')
   const preview = page.locator('.pitchOverview [aria-current] .overviewPlot')
@@ -275,6 +276,7 @@ test('video controls pause, seek and restore the original position across speeds
   await slider.fill('2.15')
   await page.getByLabel('Speaking speed').selectOption('0.8')
   await expect(button(bar, 'Resume sentence')).toBeEnabled()
+  await expect(button(bar, 'Resume sentence')).toHaveCSS('background-color', 'rgb(255, 255, 255)')
   expect(await time()).toBeCloseTo(2.15, 2)
   await expect.poll(frame).toBeCloseTo(2.15, 1)
   // The video clock includes the silent intro. The comparison clock starts

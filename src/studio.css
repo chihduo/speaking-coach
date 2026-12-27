@@ -298,7 +298,7 @@ button.outline:hover:not(:disabled) {
   gap: 9px;
 }
 .transport .outline,
-.takeControls .outline,
+.sentenceTransport .outline,
 .playback .outline {
   color: var(--teal);
   border-color: #98c8c1;
