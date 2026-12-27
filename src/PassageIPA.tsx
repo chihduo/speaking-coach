@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react'
 import { Volume2 } from 'lucide-react'
 import { SectionHeading } from './SectionHelp'
 import { hasUnsureSound } from './session'
-import { ipaRows } from './ipa'
+import { ipaRows, probableNote } from './ipa'
 import { IPAText } from './WordSounds'
 import type { Phrase } from './takeArchive'
 import type { Practice } from './usePractice'
@@ -87,7 +87,8 @@ export function PassageIPA({ p }: { p: Practice }) {
                         ipa.expected.join('') +
                         '/, detected /' +
                         ipa.detected.join('') +
-                        '/'
+                        '/' +
+                        (word ? probableNote(word) : '')
                       : 'Sounds unavailable'
                   }
                   aria-current={selected || undefined}
@@ -113,7 +114,7 @@ export function PassageIPA({ p }: { p: Practice }) {
                         <IPAText word={word} symbols={ipa.expected} />
                       </span>
                       <span className="passageSounds detected">
-                        <IPAText word={word} symbols={ipa.detected} />
+                        <IPAText word={word} symbols={ipa.detected} detected />
                       </span>
                     </>
                   ) : (
@@ -174,6 +175,13 @@ export function PassageIPA({ p }: { p: Practice }) {
     }
   }, [lines])
 
+  const hasProbable = useMemo(
+    () =>
+      takesByRecency.some((t) =>
+        t.pronunciation?.words?.some((word) => word?.sounds?.some((s) => s.probable)),
+      ),
+    [takesByRecency],
+  )
   if (!lines.length) return null
   const playing = player.playing && isWordPlayback(player.mode)
   const part =
@@ -187,6 +195,11 @@ export function PassageIPA({ p }: { p: Practice }) {
     <section className="passageIPA" aria-label="Passage IPA">
       <div className="passageHeading">
         <SectionHeading as="strong" title="Passage IPA" />
+        {hasProbable && (
+          <small>
+            <span className="probableSound">Dotted underline</span> = probable match
+          </small>
+        )}
         <span>
           <Volume2 size={15} /> Select a word to hear the reference, then your take.
         </span>

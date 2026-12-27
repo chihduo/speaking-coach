@@ -12,6 +12,7 @@ export type Settings = {
   transcription?: boolean
   smartStop?: boolean
   spark?: boolean
+  sparkSounds?: boolean
   youtube?: boolean
   sync?: string
 }
@@ -29,7 +30,12 @@ export type WordSpan = {
   end: number
   bounds?: [number, number] | null
 }
-export type Sound = { expected: string; detected: string | null; tip: string }
+export type Sound = {
+  expected: string
+  detected: string | null
+  probable?: 'local' | 'spark' | null
+  tip: string
+}
 export type ScoredWord = WordSpan & {
   grade: number
   sound: string | null
@@ -42,13 +48,14 @@ export function differs(sound: Sound) {
   return sound.detected !== null && sound.detected !== sound.expected
 }
 export function hasUnsureSound(word: ScoredWord) {
-  return word.sounds?.some((s) => s.detected === null)
+  return word.sounds?.some((s) => s.detected === null && !s.probable)
 }
 
 export type Scores = Partial<
   Record<'overall' | 'accuracy' | 'fluency' | 'prosody' | 'completeness', number>
 >
 export type Pronunciation = {
+  sound_check?: 'checked' | 'unavailable' | null
   scores?: Scores | null
   omitted?: string[] | null
   issues?: string[] | null

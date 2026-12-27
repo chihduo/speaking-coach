@@ -74,6 +74,7 @@ class Original(Audio, Sentence):
 
 
 class Attempt(Audio):
+    sparkSounds: bool = Field(default=False, strict=True)
     reference: Summary
     previous: Summary | None = None
     sentence: Sentence | None = None
@@ -196,9 +197,16 @@ def create_app(providers: Providers | None = None):
         services = app.state.providers
         store = getattr(app.state, "sync", None)
         owner = store and store.allowed(request)
+        worker = getattr(app.state, "spark", None) if owner else None
         return {
             **({"sync": store.account} if owner else {}),
-            **({"spark": True} if owner and getattr(app.state, "spark", None) else {}),
+            **({"spark": True} if worker else {}),
+            **(
+                {"sparkSounds": True}
+                if getattr(worker, "phonemes", False)
+                and services.pronunciation is not None
+                else {}
+            ),
             "voices": services.voice.voices,
             "voice": services.default_voice,
             "transcription": services.transcription is not None,
@@ -340,7 +348,7 @@ def create_app(providers: Providers | None = None):
         return result
 
     @app.post("/api/take")
-    def assess(attempt: Attempt):
+    def assess(attempt: Attempt, request: Request):
         services = app.state.providers
         samples = attempt.samples()
         try:
@@ -369,8 +377,21 @@ def create_app(providers: Providers | None = None):
                 response["pronunciation"] = Review("unsupported")
             else:
                 try:
+                    options = {}
+                    if attempt.sparkSounds:
+                        store = getattr(app.state, "sync", None)
+                        worker = getattr(app.state, "spark", None)
+                        if (
+                            store
+                            and store.allowed(request)
+                            and getattr(worker, "phonemes", False)
+                        ):
+                            # A lazy call keeps audio local unless eligible phones remain.
+                            options["check"] = lambda: worker.recognize(
+                                (samples * 32768).astype("<i2").tobytes()
+                            )
                     response["pronunciation"] = provider.assess(
-                        samples, 16000, sentence.text
+                        samples, 16000, sentence.text, **options
                     )
                 except Exception:  # noqa: BLE001 - preserve the take on any provider failure
                     logging.getLogger(__name__).warning(

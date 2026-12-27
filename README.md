@@ -487,10 +487,20 @@ overview**. Retrying a sentence moves it to the top. Words stay in reading order
 ![Passage IPA for line 39 with expected and detected sounds, question marks on uncertain words and surfing highlighted](docs/screenshots/passage-ipa.png)
 
 - An orange underline marks a possible sound difference.
+- A dotted underline in **Detected** marks a probable match to the target.
+  Select that sound for details. It stays out of your sound counts.
 - A raised **?** means at least one sound was uncertain. **?** in the
   Detected row marks its position. Uncertainty carries no extra grade penalty.
 - A dash means sound feedback is missing. Word playback requires matching
   audio timings. A retry replaces that sentence's IPA entry.
+
+For a second check on new takes, use **Settings → Recording → Check unclear
+sounds on Spark** on the owner’s private HTTPS page and save. This is
+off by default on each browser. It appears when the
+[phoneme worker](docs/spark.md#optional-phoneme-worker) is configured.
+If a sound qualifies, the app sends your full finished take to your private
+Spark for an in-memory check. Grades stay the same. Saved takes retain their
+original IPA. See the [comparison on learner speech](docs/ipa-study.md).
 
 ![Expected /sɝfɪŋ/ and detected /sɝvɪŋ/ for surfing, highlighting the difference between /f/ and /v/](docs/screenshots/sound-feedback.png)
 
@@ -770,6 +780,7 @@ The browser and the computer running the coach may be different devices.
 | Speech host | The browser requests the current and upcoming text references. For imports it sends individual audio segments and reviewed text for analysis. Local transcription sends short mono chunks to Whisper. Each take sends mono audio and, when pronunciation is enabled, the sentence, voice and speed. The speech endpoints process requests in memory. |
 | Smart auto-stop | At a pause, the browser sends the script line and audio so far to the private speech host. Enabling **Live transcript** also sends snapshots while you speak. Checks run in memory even if you later discard the take. The transcript stays out of saved takes, grades and sync. Manual and Silence modes only send the completed take. |
 | YouTube | Playlist courses request visible thumbnails through the host. Refresh requests the course’s playlist indexes. Starting an import requests the selected video, audio and captions. The importer sends no practice recordings, scripts or browser cookies to YouTube and has no persistent media cache. |
+| Optional sound check | With **Check unclear sounds on Spark** enabled, a finished take with eligible uncertain sounds goes to a separate Wav2Vec2 worker over SSH. The Spark saves no recordings. The app keeps the resulting estimates with the report. |
 | Optional AI coach | On request, the private Spark receives one practice line, its focus and cue, exercise setting and recurrence counts over SSH. The ordinary report works independently. Generated exercises become part of the library only when you choose **Practice in Studio**. See [Spark setup](docs/spark.md). |
 | Optional sync | The private host stores a copy of practice data, including saved recordings and imported media. See [storage and recovery](docs/private-access.md#storage-and-recovery) for file locations and backups. |
 

@@ -32,7 +32,7 @@ function WordIPA({ word }: { word: ScoredWord }) {
         <div key={side}>
           {side === 'expected' ? 'Expected' : 'Detected'}{' '}
           <b>
-            <IPAText word={word} symbols={ipa[side]} />
+            <IPAText word={word} symbols={ipa[side]} detected={side === 'detected'} />
           </b>
         </div>
       ))}

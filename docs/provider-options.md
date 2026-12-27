@@ -51,6 +51,7 @@ formats inside the adapters. The session code sees these contracts.
 | `transcription` | One 16 kHz mono English audio chunk | Recognized words with start and end times relative to the chunk |
 | `pronunciation` | Reference or take, sample rate and known script for a supported locale | Word times on both clips. For a take, status, optional word grades out of 10, IPA comparisons, articulation tips, stress and a suggested word index |
 | `coach` | Selected finding and supporting measurements | One suggestion and an optional replay span |
+| [Spark phonemes](spark.md#optional-phoneme-worker) | A finished 16 kHz take with eligible unclear sounds after the owner opts in | Time-stamped phoneme peaks to check probable matches. Grades stay local. |
 | [Private Spark](spark.md) | One line, its existing cue and target, context and recurrence counts, on request | An explanation, warm-up, three practice sentences and a listening check |
 
 Use seconds from the start of the original clip for all time spans, matching the Web Audio playback clock.

@@ -1768,6 +1768,12 @@ button.passageWord:active:not(:disabled) {
   color: #8c3410;
   background: #ffe4d5;
 }
+.probableSound,
+.ipaDetected .probableSoundCell button {
+  color: #526c78;
+  text-decoration: underline dotted 1.6px;
+  text-underline-offset: 3px;
+}
 .ipaDetected .unsureSound button {
   color: #637875;
 }

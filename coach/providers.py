@@ -41,7 +41,9 @@ class Pronunciation(Protocol):
 
     def check_ending(self, samples: np.ndarray, text: str) -> SoundTiming: ...
 
-    def assess(self, samples: np.ndarray, rate: int, text: str) -> Review: ...
+    def assess(
+        self, samples: np.ndarray, rate: int, text: str, *, check=None
+    ) -> Review: ...
 
 
 class Transcription(Protocol):

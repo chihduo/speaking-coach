@@ -5,15 +5,19 @@ the rule-based report and optional sync. The Spark expands an existing cue
 into an English drill when the learner explicitly requests one. It has no
 access to the sync database or the browser.
 
-## How the request works
+An optional [phoneme worker](#optional-phoneme-worker) can check a finished
+take when the owner enables it in that browser. Each feature has its own
+input format and SSH command.
+
+## How the text coach works
 
 1. The browser derives a practice focus from the current report or the latest
    reports for up to 60 sentences. It reads local report metadata only.
 2. **Generate practice sentences** sends the selected English sentence,
    optional target word, existing cue, practice setting, mode and counts of
    matching lines and lessons to `POST /api/coach`. A cue can include timing,
-   IPA or score information. The app never sends microphone samples, reference
-   audio, media files, identifiers or the whole library to the Spark.
+   IPA or score information. The drill request excludes microphone samples,
+   reference audio, media files, identifiers and the rest of the library.
 3. The app verifies the same Tailscale Serve owner and origin used for sync.
    This requires the host's `--tailnet --sync` flags. Browser sync itself can
    remain off. The HTTP address and downloaded microphone page have no access.
@@ -86,6 +90,65 @@ In the ignored `config/spark.toml`, set `enabled = true`, set `host` to
 the SSH destination, and set `port`. Build with `npm run build` and restart
 Speaking Coach following the [private access guide](private-access.md#device-sync).
 Open the owner HTTPS address and follow the [exercise guide](../README.md#ai-coach).
+
+## Optional phoneme worker
+
+The text coach and the sound check have separate worker processes. To use the
+sound check, install the [Wav2Vec2 phoneme model](https://huggingface.co/facebook/wav2vec2-lv-60-espeak-cv-ft)
+on the Spark. The tested setup uses a GB10, CUDA 13 and Python 3.12 on ARM64.
+Copy the [audio worker](../tools/phonemes.py) from the app host.
+
+```sh
+scp -P 2223 tools/phonemes.py user@your-spark:coach/phonemes.py
+```
+
+On the Spark, use a dedicated Python environment. The PyTorch download
+includes several GB of CUDA libraries. No Docker or root access is needed.
+
+```sh
+set -eu
+umask 077
+cd ~/coach
+mkdir -p cache tmp models/phonemes run
+export HOME="$PWD" TMPDIR="$PWD/tmp" XDG_CACHE_HOME="$PWD/cache"
+python3 -m venv phoneme-env
+phoneme-env/bin/pip install --only-binary=:all: --extra-index-url https://download.pytorch.org/whl/cu130 torch==2.12.1+cu130
+phoneme-env/bin/pip install --only-binary=:all: transformers==4.57.6 numpy==2.2.6
+cd models/phonemes
+base=https://huggingface.co/facebook/wav2vec2-lv-60-espeak-cv-ft/resolve/ae45363bf3413b374fecd9dc8bc1df0e24c3b7f4
+for file in config.json preprocessor_config.json vocab.json pytorch_model.bin; do
+  curl -fL --retry 4 -C - -o "$file" "$base/$file"
+done
+echo "4609fb49b7e1d28aecb2840da1926c40bd915bc6f1120a940afacf7159bbfb13  config.json" | sha256sum -c -
+echo "a2254a5b58f72cd4de3632f8eee64f3f098b7c1402128d2f419e7d00ae13e335  preprocessor_config.json" | sha256sum -c -
+echo "d732ab2456c0c017930001dc9af0b41b3b93d25b2eb9740bf9d925508d7d87d0  vocab.json" | sha256sum -c -
+echo "3173bde9e9ce490fa0f989e413c42f25bc1820c020adc1e6b9b87025b3cfcc5e  pytorch_model.bin" | sha256sum -c -
+```
+
+On the host, add `phonemes = true` to the enabled `config/spark.toml`
+and restart Speaking Coach. In the owner's HTTPS browser, turn on
+**Settings → Recording → Check unclear sounds on Spark** and save.
+The preference stays in that browser. Turning it off stops future audio
+checks. Setting `phonemes = false` and restarting the app disables the
+feature for every browser while keeping the text coach available.
+
+Only eligible completed takes can trigger a check. The host verifies the
+owner, origin, configuration and per-take opt-in. It sends the full mono
+16 kHz recording over SSH to the audio worker without the script, reference,
+history or identifiers. The worker uses an account-private Unix socket
+under `~/coach/run/phones`. It starts a GPU process on first use, runs
+offline, returns time-stamped sound estimates, and saves no audio files.
+Smart pause checks stay on the ordinary host. Saved reports include the
+probable-match flags and follow the normal sync choice.
+
+The GPU process exits after 30 idle minutes. Use `tmux -L coach ls` to
+inspect it. After updating the script, stop just that process with
+`tmux -L coach kill-session -t phones` and the next eligible take will
+restart it. An offline worker, a busy slot, an invalid response or a
+12-second timeout leaves local feedback available. In an eight-clip SSH
+check the first request took about 3 seconds and warm requests took
+about 0.4 seconds. See [the sound study](ipa-study.md) for the comparison
+rules, coverage and remaining uncertainty.
 
 ## Verification on the GB10
 

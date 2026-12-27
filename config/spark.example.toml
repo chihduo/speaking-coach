@@ -2,3 +2,5 @@
 enabled = false
 host = "user@your-spark"
 port = 22
+# Requires the separate Wav2Vec2 worker. Each browser must also opt in.
+phonemes = false

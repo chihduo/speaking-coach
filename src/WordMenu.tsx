@@ -3,7 +3,7 @@ import { createPortal, flushSync } from 'react-dom'
 import { ArrowDown, AudioLines, Square, Star, Volume2, X } from 'lucide-react'
 import { hasUnsureSound, matchesTarget, splitWords, type WordTarget } from './session'
 import type { Practice } from './usePractice'
-import { ipaRows } from './ipa'
+import { ipaRows, probableNote } from './ipa'
 import { IPAText, SoundTip, StressAdvice } from './WordSounds'
 
 // Highlight only a verified occurrence. Spoken numbers and unusual
@@ -130,20 +130,23 @@ function WordMenu({
                 className={row}
                 disabled={!p.canCompareWord}
                 aria-label={playing ? 'Stop' : reference ? 'Listen' : 'Play my word'}
-                aria-description={label + ' ' + ipa[row].join('')}
+                aria-description={
+                  label + ' ' + ipa[row].join('') + (reference ? '' : probableNote(word))
+                }
                 data-audible={audible || undefined}
                 title={reference ? 'Play the reference word' : 'Play your recording'}
                 onClick={() => player.play(mode)}
               >
                 <span>{label}</span>
                 <span className="passageSounds">
-                  <IPAText word={word} symbols={ipa[row]} />
+                  <IPAText word={word} symbols={ipa[row]} detected={!reference} />
                 </span>
                 <Icon size={17} />
               </button>
             )
           })}
         </div>
+        {word.sounds?.some((s) => s.probable) && <small>Dotted underline = probable match</small>}
         {hasUnsureSound(word) && <small>? = model unsure</small>}
         {!p.canCompareWord && <small>Word timings unavailable for this take.</small>}
         {stress && (

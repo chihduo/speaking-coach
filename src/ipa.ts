@@ -23,6 +23,11 @@ function stressStart({ stress, sounds }: ScoredWord) {
   return found
 }
 
+export function probableNote(word: ScoredWord) {
+  const sounds = word.sounds?.filter((s) => s.probable).map((s) => '/' + s.expected + '/')
+  return sounds?.length ? '. Probable matches include ' + sounds.join(', ') : ''
+}
+
 export function ipaRows(word: ScoredWord) {
   const sounds = word.sounds ?? []
   const start = stressStart(word)
@@ -30,7 +35,9 @@ export function ipaRows(word: ScoredWord) {
   return {
     expected: sounds.map((s, i) => (i === start ? 'ˈ' : '') + s.expected),
     detected: sounds.map(
-      (s, i) => (i === start && word.stress?.match === true ? 'ˈ' : '') + (s.detected ?? '?'),
+      (s, i) =>
+        (i === start && word.stress?.match === true ? 'ˈ' : '') +
+        (s.detected ?? (s.probable ? s.expected : '?')),
     ),
   }
 }

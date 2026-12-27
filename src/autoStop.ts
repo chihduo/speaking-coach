@@ -10,6 +10,7 @@ export type RecordingPreferences = {
   method: 'smart' | 'silence'
   quiet: number
   live: boolean
+  sparkSounds: boolean
 }
 
 export function readRecordingPreferences(smart: boolean): RecordingPreferences {
@@ -18,6 +19,7 @@ export function readRecordingPreferences(smart: boolean): RecordingPreferences {
     method: smart ? 'smart' : 'silence',
     quiet: 2,
     live: false,
+    sparkSounds: false,
   }
   try {
     const raw = localStorage.getItem(key)
@@ -34,6 +36,7 @@ export function readRecordingPreferences(smart: boolean): RecordingPreferences {
       method: value.method,
       quiet: value.quiet,
       live: value.live === true,
+      sparkSounds: value.sparkSounds === true,
     }
   } catch {
     return defaults

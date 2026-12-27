@@ -5,6 +5,7 @@ import os
 from dataclasses import dataclass, field
 from threading import Lock
 
+from . import phonemes
 from .ending import sound_timing
 from .models import WORD_MODEL, WORD_SHA256, verified
 
@@ -130,6 +131,7 @@ class Sound:
     expected: str
     detected: str | None
     tip: str
+    probable: str | None = None
 
 
 @dataclass(frozen=True)
@@ -158,6 +160,7 @@ class Review:
     scores: dict[str, float] | None = None
     omitted: list[str] | None = None
     issues: list[str] | None = None
+    sound_check: str | None = None
 
 
 def sentence_scores(result):
@@ -207,14 +210,10 @@ def ipa(symbol):
 
 
 def aligned(phone):
-    return (
-        phone.start is not None
-        and phone.end is not None
-        and 0 <= phone.start < phone.end < math.inf
-    )
+    return phonemes.center(phone.start, phone.end) is not None
 
 
-def detected_sound(result, wi, pi, phone):
+def sound_pair(result, wi, pi, phone):
     if not aligned(phone):
         return None
     try:
@@ -233,11 +232,7 @@ def detected_sound(result, wi, pi, phone):
         or not 0 <= prob <= 1
     ):
         return None
-    if prob >= 1 - CONTRAST_LIMIT:
-        return ipa(phone.ipa)
-    if prob <= CONTRAST_LIMIT:
-        return ipa(other)
-    return None
+    return prob, other
 
 
 def word_stress(word):
@@ -266,14 +261,45 @@ def word_stress(word):
     return Stress(index + 1, len(syllables), group, match)
 
 
-def word_feedback(result, wi, span):
-    word = result.words[wi]
-    sounds = []
-    for pi, phone in enumerate(word.phones):
+def resolve_sounds(result, usable, check):
+    """Keep confirmed estimates separate from display-only probable matches."""
+    positions = []
+    for wi in usable:
+        for pi, phone in enumerate(result.words[wi].phones):
+            pair = sound_pair(result, wi, pi, phone)
+            prob, other = pair or (None, None)
+            detected = None
+            if prob is not None:
+                if prob >= 1 - CONTRAST_LIMIT:
+                    detected = ipa(phone.ipa)
+                elif prob <= CONTRAST_LIMIT:
+                    detected = ipa(other)
+            rule = phonemes.candidate(prob, phone.score) if not detected else None
+            positions.append((wi, phone, detected, rule))
+
+    status = None
+    peaks = []
+    if check and any(rule == "check" for _, _, _, rule in positions):
+        try:
+            peaks = check()
+        except Exception:  # noqa: BLE001 - keep the local result on provider failure
+            peaks = None
+        status = "checked" if peaks is not None else "unavailable"
+    centers = [phonemes.center(ph.start, ph.end) for _, ph, _, _ in positions]
+    words = {wi: [] for wi in usable}
+    for (wi, phone, detected, rule), peak in zip(
+        positions, phonemes.matches(centers, peaks or []), strict=True
+    ):
         expected = ipa(phone.ipa)
-        detected = detected_sound(result, wi, pi, phone)
+        probable = "local" if rule == "local" else None
+        if rule == "check" and phonemes.corroborates(expected, peak):
+            probable = "spark"
         tip = PAIR_TIPS.get((expected, detected), SOUNDS.get(expected, LISTEN))
-        sounds.append(Sound(expected, detected, tip))
+        words[wi].append(Sound(expected, detected, tip, probable))
+    return words, status
+
+
+def word_feedback(word, span, sounds):
     # A concrete contrast is a more useful place to start than a generic cue.
     # This choice only affects the selected *sound*, never the grade or word ranking.
     differences = [
@@ -302,7 +328,7 @@ def word_feedback(result, wi, span):
     )
 
 
-def review(result, timings):
+def review(result, timings, check=None):
     if not timings.fits:
         return Review("uncertain")
     if len(result.words) != len(timings.words):
@@ -337,14 +363,18 @@ def review(result, timings):
         return Review("uncertain")
     best = min(usable, key=lambda i: result.words[i].score)
     focus = best if result.words[best].score < FOCUS_BELOW else None
+    estimates, status = resolve_sounds(result, usable, check)
     words = [
-        word_feedback(result, i, span) if span else None for i, span in enumerate(spans)
+        word_feedback(result.words[i], span, estimates[i]) if span else None
+        for i, span in enumerate(spans)
     ]
     # Unknown words and missing alignments alone do not imply an omission.
     omitted = [
         w.text for w in result.words if w.omitted and w.text.casefold() not in guesses
     ]
-    return Review("ready", words, focus, sentence_scores(result), omitted)
+    return Review(
+        "ready", words, focus, sentence_scores(result), omitted, sound_check=status
+    )
 
 
 class Pronunciada:
@@ -373,7 +403,7 @@ class Pronunciada:
         with self.lock:
             return sound_timing(self.scorer, samples, text)
 
-    def assess(self, samples, rate, text):
+    def assess(self, samples, rate, text, *, check=None):
         with self.lock:
             audio = (samples, rate)
             result = self.scorer.score(audio, text)
@@ -381,4 +411,4 @@ class Pronunciada:
             if quality.get("retry_recommended"):
                 return Review("uncertain", issues=quality.get("issues"))
             times = self.scorer.timings(audio, text, short_word=0, padding=0.045)
-        return review(result, times)
+        return review(result, times, check)

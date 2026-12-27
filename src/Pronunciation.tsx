@@ -102,9 +102,19 @@ export function SoundComparison({ word }: { word: ScoredWord }) {
   const uncertain = hasUnsureSound(word)
 
   function cell(s: Sound, i: number, row: 'expected' | 'detected') {
-    const status = differs(s) ? 'differentSound' : s.detected === null ? 'unsureSound' : ''
+    const status = differs(s)
+      ? 'differentSound'
+      : s.probable
+        ? 'probableSoundCell'
+        : s.detected === null
+          ? 'unsureSound'
+          : ''
     const label = row === 'expected' ? 'Sound ' : 'Estimate '
-    const estimate = s.detected ? 'detected /' + s.detected + '/' : 'model unsure'
+    const estimate = s.detected
+      ? 'detected /' + s.detected + '/'
+      : s.probable
+        ? 'probable match'
+        : 'model unsure'
     return (
       <td key={i} className={(i === selected ? 'currentSound ' : '') + status}>
         <button
@@ -144,7 +154,8 @@ export function SoundComparison({ word }: { word: ScoredWord }) {
             </table>
           </div>
           <div className="ipaNote">
-            IPA estimates · {uncertain ? '? = model unsure · ' : ''}Tap a sound
+            IPA estimates · {sounds.some((s) => s.probable) && 'Dotted = probable match · '}
+            {uncertain ? '? = model unsure · ' : ''}Tap a sound
           </div>
         </div>
         <div className="soundLesson">
@@ -238,6 +249,15 @@ export function WordFeedback({ p }: { p: Practice }) {
           <p role="note">{messages[review.status]}</p>
         ) : (
           <div aria-live="polite">
+            {review.sound_check && (
+              <div className="noFlag">
+                {review.sound_check === 'unavailable'
+                  ? 'Spark was unavailable. This take uses local sound estimates.'
+                  : review.words?.some((w) => w?.sounds?.some((s) => s.probable === 'spark'))
+                    ? 'Spark helped identify probable matches on this take.'
+                    : 'Spark checked this take and found no additional matches.'}
+              </div>
+            )}
             {review.focus === null && !p.hasContrast && (
               <div className="noFlag">
                 No clear word to flag. Choose any underlined word to explore its sounds.

@@ -115,6 +115,24 @@ export function Preferences({ p, close }: { p: Practice; close: () => void }) {
             )}
           </fieldset>
         )}
+        {p.sparkSounds && (
+          <>
+            <label className="preferenceRow">
+              <span>Check unclear sounds on Spark</span>
+              <input
+                type="checkbox"
+                role="switch"
+                checked={recording.sparkSounds}
+                aria-describedby="sparkSoundsNotice"
+                onChange={(e) => setRecording({ ...recording, sparkSounds: e.target.checked })}
+              />
+            </label>
+            <p id="sparkSoundsNotice">
+              When a sound needs a second check, send the full finished recording to your private
+              Spark. It checks the audio in memory. Grades stay the same.
+            </p>
+          </>
+        )}
         <h3>
           <SlidersHorizontal size={17} /> Playback &amp; pitch{' '}
           <small>{p.course ? 'This lesson' : p.queue ? 'Favorites' : 'Studio'}</small>

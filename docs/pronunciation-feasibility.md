@@ -18,10 +18,12 @@ For each eligible word, the studio calls Pronunciada’s
 at each sound position with the alternative left open. It displays the US
 English target in the Expected row. The Detected row uses the alternative
 when the model’s conditional probability for the target is at most 0.10,
-and the target when it is at least 0.90. A question mark covers intermediate
-values and missing evidence. These are conservative display choices. The
-probability compares two candidates and cannot establish the exact sound
-among all possibilities.
+and the target when it is at least 0.90. For intermediate values the
+[probable-match rule](ipa-study.md) can show the target with a dotted
+underline. It uses the individual phone score and, optionally, a separate
+Wav2Vec2 check on the private Spark. Missing evidence and unresolved
+comparisons keep a question mark. A two-candidate comparison cannot
+establish the exact sound among all possibilities.
 
 The grade recommendation takes priority. If there is none, the app previews
 the first word with a possible contrast, then falls back to the first scored

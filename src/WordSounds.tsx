@@ -1,6 +1,14 @@
 import { differs, type ScoredWord, type Sound } from './session'
 
-export function IPAText({ word, symbols }: { word: ScoredWord; symbols: string[] }) {
+export function IPAText({
+  word,
+  symbols,
+  detected = false,
+}: {
+  word: ScoredWord
+  symbols: string[]
+  detected?: boolean
+}) {
   if (!symbols.length) return <>—</>
   return (
     <>
@@ -10,6 +18,12 @@ export function IPAText({ word, symbols }: { word: ScoredWord; symbols: string[]
         if (symbol.endsWith('?'))
           return (
             <span className="passageUnknown" key={i} title="Model unsure">
+              {symbol}
+            </span>
+          )
+        if (detected && sound.probable)
+          return (
+            <span className="probableSound" key={i} title="Probable match">
               {symbol}
             </span>
           )
@@ -41,7 +55,15 @@ export function SoundTip({ word, sound }: { word: ScoredWord; sound?: Sound }) {
           Your /{sound.expected}/ may sound like /{sound.detected}/
         </div>
       )}
-      {sound.detected === null && (
+      {sound.probable && (
+        <div className="unclearHint">
+          Probable match for /{sound.expected}/.{' '}
+          {sound.probable === 'spark'
+            ? 'Spark heard the target sound. Replay the word to check.'
+            : 'The sound scored well, but the comparison was less certain. Replay the word to check.'}
+        </div>
+      )}
+      {sound.detected === null && !sound.probable && (
         <div className="unclearHint">
           The model is unsure which sound it heard here. The grade covers the whole word.
         </div>

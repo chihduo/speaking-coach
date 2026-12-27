@@ -853,6 +853,7 @@ export function usePractice(settings: Settings, navigation: Navigation) {
         {
           pcm,
           reference: clip.profile.summary,
+          sparkSounds: settings.sparkSounds && recordingPrefs.sparkSounds ? true : undefined,
           previous: previous?.summary,
           sentence: settings.pronunciation ? { text: lines[index], voice, speed } : undefined,
         },
@@ -1065,6 +1066,7 @@ export function usePractice(settings: Settings, navigation: Navigation) {
     startDrill,
     reviewCoachLine,
     spark: settings.spark === true,
+    sparkSounds: settings.sparkSounds === true,
     clearSession,
     lines,
     index,

@@ -14,13 +14,17 @@ const exercise = {
   check: 'Play the word and listen to the first sound.',
 }
 
-async function setup(page, request) {
+async function setup(page, request, sparkSounds = false) {
+  const checks = []
   // Intercept the optional service only. Recording, scoring, saving and
   // replay still go through the normal local implementation.
   const calls = []
   await page.route('**/api/settings', async (route) => {
     const response = await route.fetch()
-    await route.fulfill({ response, json: { ...(await response.json()), spark: true } })
+    await route.fulfill({
+      response,
+      json: { ...(await response.json()), spark: true, sparkSounds },
+    })
   })
   await page.route('**/api/coach', async (route) => {
     calls.push(route.request().postDataJSON())
@@ -36,6 +40,21 @@ async function setup(page, request) {
       { expected: 'm', detected: 'n', tip: 'Close the lips gently.' },
       { expected: 'i', detected: null, tip: '' },
     ]
+    if (sparkSounds) {
+      const enabled = route.request().postDataJSON().sparkSounds
+      checks.push(enabled)
+      first.practice = 0
+      first.sounds[0] = {
+        expected: 'm',
+        detected: null,
+        probable: 'local',
+        tip: 'Close your lips.',
+      }
+      if (enabled && checks.length === 2) {
+        result.pronunciation.sound_check = 'checked'
+        first.sounds[1].probable = 'spark'
+      } else if (enabled) result.pronunciation.sound_check = 'unavailable'
+    }
     result.pronunciation.scores.overall = grade++
     await route.fulfill({ response, json: result })
   })
@@ -56,8 +75,55 @@ async function setup(page, request) {
     })
     await expect(page.locator('.takeCoach')).toBeVisible()
   }
-  return { calls, record }
+  return { calls, record, checks }
 }
+
+test('probable matches stay separate from unknowns and Spark audio is opt-in per browser', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 390, height: 760 })
+  const { record, checks } = await setup(page, request, true)
+  const line = 'Good morning, everyone.'
+  await record(line, 1)
+  expect(checks).toEqual([undefined])
+  const morning = page.locator('.passageWord').filter({ hasText: /morning/i })
+  await expect(morning.locator('.passageUnknown')).toHaveText('?')
+  await expect(morning.locator('.unsureMark')).toHaveCount(1)
+  await expect(morning.locator('.detected .probableSound')).toHaveText(/^ˈ?m$/)
+  await expect(morning.locator('.expected .probableSound')).toHaveCount(0)
+  await button(page, 'Settings').click()
+  const toggle = page.getByRole('switch', { name: 'Check unclear sounds on Spark' })
+  await expect(toggle).not.toBeChecked()
+  await expect(page.getByText(/full finished recording/)).toBeVisible()
+  await toggle.check()
+  await button(page, 'Save settings').click()
+  await page.reload()
+  await button(page, 'Settings').click()
+  await expect(toggle).toBeChecked()
+  await button(page, 'Cancel').click()
+  await record(line, 2)
+  expect(checks).toEqual([undefined, true])
+  await expect(morning.locator('.unsureMark, .passageUnknown')).toHaveCount(0)
+  await expect(morning.locator('.detected .probableSound')).toHaveCount(2)
+  await expect(morning).toHaveAccessibleDescription(/Probable matches include \/m\/, \/i\//)
+  await morning.click()
+  const comparison = page.getByRole('table', { name: /IPA comparison for morning/i })
+  await comparison.locator('.ipaDetected .probableSoundCell button').last().click()
+  await expect(page.locator('.soundLesson')).toContainText('Spark')
+  await expect(page.locator('.ipaNote')).toContainText('probable match')
+  await page.reload()
+  await expect(morning.locator('.detected .probableSound')).toHaveCount(2)
+  await record(line, 3)
+  await expect(page.getByText(/Spark was unavailable/)).toBeVisible()
+  await expect(morning.locator('.unsureMark')).toHaveCount(1)
+  await expect(morning.locator('.detected .probableSound')).toHaveText(/^ˈ?m$/)
+  await button(page, 'Settings').click()
+  await toggle.uncheck()
+  await button(page, 'Save settings').click()
+  await record(line, 4)
+  expect(checks).toEqual([undefined, true, true, undefined])
+})
 
 test('on-demand coach uses text only, recovers after errors, and saves drills as scripts', async ({
   page,

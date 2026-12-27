@@ -169,7 +169,7 @@ function Exercise({
       <p className="coachFine">
         {drill
           ? 'Practice in Studio saves these three lines as a new script. Your current lesson stays available.'
-          : 'Your private Spark receives this line, its cue, the exercise setting and recurrence counts. Audio stays off the Spark.'}
+          : 'For this exercise, your private Spark receives only this line, its cue, the exercise setting and recurrence counts.'}
       </p>
     </div>
   )

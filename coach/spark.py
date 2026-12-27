@@ -13,6 +13,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 from .models import ROOT
+from .phonemes import validate_peaks
 
 MODEL = "qwen3:14b"
 
@@ -125,7 +126,7 @@ def payload(evidence: Evidence):
 
 
 class Spark:
-    def __init__(self, host: str, port: int):
+    def __init__(self, host: str, port: int, *, phonemes: bool = False):
         if (
             not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.@-]*", host)
             or not 1 <= port <= 65535
@@ -150,6 +151,8 @@ class Spark:
             "exec /usr/bin/python3 -I ./coach/worker.py",
         ]
         self.slots = threading.BoundedSemaphore(2)
+        self.phonemes = phonemes
+        self.audio_slot = threading.BoundedSemaphore(1)
 
     @classmethod
     def configured(cls, path: Path = ROOT / "config" / "spark.toml"):
@@ -160,12 +163,45 @@ class Spark:
                 config = tomllib.load(f)
             if config.get("enabled") is not True:
                 return None
-            return cls(config["host"], config.get("port", 22))
+            return cls(
+                config["host"],
+                config.get("port", 22),
+                phonemes=config.get("phonemes") is True,
+            )
         except (ValueError, TypeError, KeyError, OSError):
             logging.getLogger(__name__).warning(
                 "Private coaching disabled. Check config/spark.toml."
             )
             return None
+
+    def recognize(self, pcm: bytes):
+        """Only the optional phoneme worker receives finished microphone audio."""
+        if not self.phonemes or not self.audio_slot.acquire(blocking=False):
+            return None
+        try:
+            command = [
+                *self.command[:-1],
+                "exec /usr/bin/python3 -I ./coach/phonemes.py",
+            ]
+            result = subprocess.run(
+                command,
+                input=pcm,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                timeout=12,
+                check=True,
+            )
+            return validate_peaks(json.loads(result.stdout), len(pcm) // 2)
+        except (
+            OSError,
+            subprocess.SubprocessError,
+            ValueError,
+            TypeError,
+            RecursionError,
+        ):
+            return None
+        finally:
+            self.audio_slot.release()
 
     def generate(self, evidence: Evidence):
         if not self.slots.acquire(blocking=False):
