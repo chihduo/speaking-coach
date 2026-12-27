@@ -87,33 +87,6 @@ export function LessonTools({ p, show, dialogOpen }: Props & { dialogOpen: boole
 
 const keepOne = 'Keep one exercise. Add or restore another first.'
 
-function RemoveExercise({
-  p,
-  index,
-  onRemove,
-}: {
-  p: Practice
-  index: number
-  onRemove?: () => void
-}) {
-  const label = p.guided ? 'Remove exercise' : 'Remove sentence from practice'
-  const last = p.order.length === 1
-  return (
-    <button
-      className="icon removeLine"
-      aria-label={label + ' ' + p.lineNumber(index)}
-      title={last ? keepOne : label}
-      disabled={p.busy || last}
-      onClick={() => {
-        onRemove?.()
-        p.setLessonRemoved('exercise', index, true)
-      }}
-    >
-      <Trash2 size={16} />
-    </button>
-  )
-}
-
 export function LessonSidebar({ p, show }: Props) {
   const { reviewCourse: review, setReviewCourse: setReview } = p
   const [query, setQuery] = useViewSetting<string>(p.sessions[p.activeScript].id + '.find', '')
@@ -180,29 +153,24 @@ export function LessonSidebar({ p, show }: Props) {
         {rows.map(({ text, index, group, attempt }, j) => (
           <li key={index}>
             {group !== rows[j - 1]?.group && <h3>{group}</h3>}
-            <div className="lessonExerciseRow">
-              <button
-                aria-current={p.index === index ? 'step' : undefined}
-                disabled={p.busy}
-                className={(p.index === index ? 'current ' : '') + (attempt ? 'done' : '')}
-                onClick={() => {
-                  if (p.index !== index) p.change({ index })
-                  if (matchMedia('(max-width:850px)').matches)
-                    document.querySelector('.dailyHeading')?.scrollIntoView({ block: 'start' })
-                }}
-              >
-                <span className="number">
-                  {attempt ? <Check size={15} /> : p.lineNumber(index)}
-                </span>
-                <span className="line">{text}</span>
-                {attempt?.scores?.overall != null && (
-                  <strong className={reviewTake(attempt) ? 'dailyWeak' : ''}>
-                    {attempt.scores.overall.toFixed(1)}
-                  </strong>
-                )}
-              </button>
-              <RemoveExercise p={p} index={index} />
-            </div>
+            <button
+              aria-current={p.index === index ? 'step' : undefined}
+              disabled={p.busy}
+              className={(p.index === index ? 'current ' : '') + (attempt ? 'done' : '')}
+              onClick={() => {
+                if (p.index !== index) p.change({ index })
+                if (matchMedia('(max-width:850px)').matches)
+                  document.querySelector('.dailyHeading')?.scrollIntoView({ block: 'start' })
+              }}
+            >
+              <span className="number">{attempt ? <Check size={15} /> : p.lineNumber(index)}</span>
+              <span className="line">{text}</span>
+              {attempt?.scores?.overall != null && (
+                <strong className={reviewTake(attempt) ? 'dailyWeak' : ''}>
+                  {attempt.scores.overall.toFixed(1)}
+                </strong>
+              )}
+            </button>
           </li>
         ))}
         {!rows.length && (
@@ -218,7 +186,6 @@ export function LessonSidebar({ p, show }: Props) {
       <div className="dailyFooter">
         <span>{p.script.original?.youtube?.source}</span>
         <button className="link" disabled={p.busy} onClick={() => show('remove')}>
-          <Trash2 size={14} />
           Remove lesson
         </button>
       </div>
@@ -461,6 +428,12 @@ function LessonLines({
           const { index, start, end, text, kind } = line
           const source = kind === 'transcript'
           const label = source ? 'Transcript' : p.guided ? 'Exercise' : 'Practice'
+          const remove = source
+            ? 'Remove from transcript'
+            : p.guided
+              ? 'Remove exercise'
+              : 'Remove sentence from practice'
+          const lastExercise = !source && p.order.length === 1
           const restore = source
             ? 'Restore to transcript'
             : p.guided
@@ -499,32 +472,34 @@ function LessonLines({
                   >
                     <RotateCcw size={15} /> Restore
                   </button>
-                ) : source ? (
+                ) : (
                   <>
-                    <button
-                      className="icon"
-                      title="Add as exercise"
-                      aria-label={'Add exercise at ' + clock(start)}
-                      disabled={p.busy}
-                      onClick={() => add(line)}
-                    >
-                      <Plus size={17} />
-                    </button>
+                    {source && (
+                      <button
+                        className="icon"
+                        title="Add as exercise"
+                        aria-label={'Add exercise at ' + clock(start)}
+                        disabled={p.busy}
+                        onClick={() => add(line)}
+                      >
+                        <Plus size={17} />
+                      </button>
+                    )}
                     <button
                       className="icon removeLine"
-                      title="Remove from transcript"
-                      aria-label={'Remove from transcript at ' + clock(start)}
-                      disabled={p.busy}
+                      title={lastExercise ? keepOne : remove}
+                      aria-label={
+                        remove + (source ? ' at ' + clock(start) : ' ' + p.lineNumber(index))
+                      }
+                      disabled={p.busy || lastExercise}
                       onClick={() => {
                         preview()
-                        p.setLessonRemoved('transcript', index, true)
+                        p.setLessonRemoved(kind, index, true)
                       }}
                     >
                       <Trash2 size={16} />
                     </button>
                   </>
-                ) : (
-                  <RemoveExercise p={p} index={index} onRemove={() => preview()} />
                 )}
               </div>
             </div>

@@ -25,12 +25,12 @@ const sections = {
   Sentences: {
     description:
       'Practice the original recording in order, one sentence at a time. Select a sentence to hear its reference and see your most recent take.',
-    tip: 'Use Review mistakes to revisit difficult sentences. In a podcast, the trash button removes a sentence from practice. Open Full transcript → Removed to restore it.',
+    tip: 'Use Review mistakes to revisit difficult sentences. In a podcast, open Full transcript → Practice to remove a sentence. Choose Removed to restore it.',
   },
   Exercises: {
     description:
       'Each exercise uses one demonstration. Repeated examples are grouped when possible. Explanation plays the surrounding part of the lesson. Loop repeats the selected reference.',
-    tip: 'Use Edit to choose a demonstration or correct the text and times. Open Full transcript to add an exercise with +. The trash button removes an item from the current list. Use Removed to restore it.',
+    tip: 'Use Edit to choose a demonstration or correct the text and times. Open Full transcript to add an exercise with +. Choose Exercises there to remove one, or Removed to restore it.',
   },
   'My favorites': {
     description:

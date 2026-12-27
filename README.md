@@ -329,9 +329,9 @@ repetitions. Automatic text and timing can be wrong, especially with fast speech
   a missing exercise, including a line from an explanation. The trash
   button next to **+** removes just that transcript line. Exercises and
   instructor comments stay available.
-- To remove an exercise, including one you added, use the trash button in
-  the sidebar or open **Full transcript → Exercises** (**Practice** in
-  English Podcast). The lesson skips the exercise and excludes it from
+- To remove an exercise, including one you added, open **Full transcript →
+  Exercises** (**Practice** in English Podcast) and tap its trash button.
+  The lesson skips the exercise and excludes it from
   progress. Keep at least one exercise in each lesson.
 - In all three courses, **Full transcript → Removed** lets you restore
   a line or exercise in its original position. Removing an exercise keeps
