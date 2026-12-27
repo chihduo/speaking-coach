@@ -223,7 +223,8 @@ export function Dialog(props: DialogProps) {
               from 100% to 400%. You can adjust it while listening.
             </p>
             <p>
-              <b>2. Repeat.</b> Press Record, speak the line, then press Stop. You can turn on
+              <b>2. Repeat.</b> Use <b>Listen</b> beside <b>Record</b> to hear the sentence. Press
+              Record, speak the line, then press Stop. You can turn on
               <b> auto-stop</b> in Settings. With Smart, enable <b>Live transcript</b> to see the
               words the coach hears as you speak. They may change. <b>Ending detected</b> means the
               coach confirmed both the words and the final sound after a pause. Stop and R always

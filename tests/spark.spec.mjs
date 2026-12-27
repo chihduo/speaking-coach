@@ -64,7 +64,7 @@ async function setup(page, request, sparkSounds = false) {
     const res = await request.post('/api/reference', {
       data: { voice: 'af_bella', speed: 1, text },
     })
-    await expect(button(page, 'Listen')).toBeEnabled()
+    await expect(button(page, attempt === 1 ? 'Listen' : 'Reference')).toBeEnabled()
     await input.setInputFiles({
       name: 'sample.wav',
       mimeType: 'audio/wav',

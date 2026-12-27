@@ -47,7 +47,8 @@ The **?** at the right of the top bar opens **How to practice**, the full guide.
 
 1. Open **University classroom** to try the first sentence, choose **New script**
    to paste your own text, or select **Original audio** to follow a speaker.
-2. Press **Listen**, or **Play** below a video. Notice which syllable the
+2. Press **Listen** beside **Record** to hear the sentence. With video,
+   you can also use **Play** below the picture. Notice which syllable the
    speaker holds or stresses.
 3. Press **Record**, allow microphone access, repeat the line and press **Stop**.
    For hands-free stopping, turn on [auto-stop in Settings](#recording-settings).
@@ -62,11 +63,11 @@ Hobbies*. Select *surfing* to compare the last word with the speaker’s version
 
 ![Sentence 39 of 107 with navigation arrows and the word surfing selected](docs/screenshots/practice-sentence.png)
 
-After a take, **My recording** appears below the sentence. Press **Recorded** or
-**Reference** again to pause or resume that voice. **Together** plays both
-voices at once. Press it again to stop both. Drag the orange slider to find
-a word in your recording, or use the circular arrow to replay it from the
-beginning. Press **Retry** to record a new take.
+After a take, **Reference** in **My recording** replaces **Listen** for that
+sentence. Press **Recorded** or **Reference** again to pause or resume that
+voice. **Together** plays both voices at once. Press it again to stop both.
+Drag the orange slider to find a word in your recording, or use the circular
+arrow to replay it from the beginning. Press **Retry** to record a new take.
 
 The app saves a speech start point for each voice alongside the original
 audio. **Recorded**, **Reference**, **Together** and **Play both** skip the quiet

@@ -132,7 +132,8 @@ for (const portable of [false, true]) {
         await button(page, 'Stop').click()
         await expect(page.locator('.advice.hasCue')).toBeVisible()
         await expect(button(page, 'Retry')).toBeEnabled()
-        await expect(button(page, 'Listen')).toBeEnabled()
+        await expect(button(page, 'Listen')).toHaveCount(0)
+        await expect(button(page, 'Reference')).toBeEnabled()
         await expect(replay).toHaveText('')
         await expect(replay.locator('svg.lucide-rotate-ccw')).toBeVisible()
         await replay.click()
@@ -467,6 +468,14 @@ test('recording controls seek, pause, resume and replay just the current take', 
   const slider = controls.getByRole('slider', { name: 'Recording position' })
   const time = async () => Number(await slider.inputValue())
   await expect(controls).toHaveCount(0)
+  const listen = button(page, 'Listen')
+  const style = (control) =>
+    control.evaluate((node) => {
+      const { backgroundColor, color, borderColor } = getComputedStyle(node)
+      return { backgroundColor, color, borderColor }
+    })
+  const expected = await style(listen)
+  expect(expected.backgroundColor).toBe('rgb(255, 255, 255)')
   const input = page.locator('input[type=file]')
   await input.setInputFiles(file)
   const recordedButton = button(controls, 'Recorded')
@@ -484,14 +493,7 @@ test('recording controls seek, pause, resume and replay just the current take', 
   }
   await checkRecordingActions('Play')
   const pitch = page.getByRole('group', { name: 'Playback controls' })
-  const listen = button(page, 'Listen')
-  const style = (control) =>
-    control.evaluate((node) => {
-      const { backgroundColor, color, borderColor } = getComputedStyle(node)
-      return { backgroundColor, color, borderColor }
-    })
-  const expected = await style(listen)
-  expect(expected.backgroundColor).toBe('rgb(255, 255, 255)')
+  await expect(listen).toHaveCount(0)
   for (const control of [
     recordedButton,
     reference,
@@ -589,12 +591,12 @@ test('My volume boosts only recorded playback, without changing the take or asse
     return page.evaluate(() => window.peaks.at(-1))
   }
   const recording = await measure('Replay my recording')
-  const reference = await measure('Listen')
+  const reference = await measure('Reference')
   expect(recording).toBeGreaterThan(0)
   expect(reference).toBeGreaterThan(recording)
   await volume.selectOption('200')
   expect(await measure('Replay my recording')).toBeCloseTo(2 * recording, 4)
-  expect(await measure('Listen')).toBeCloseTo(reference, 4)
+  expect(await measure('Reference')).toBeCloseTo(reference, 4)
   await page.reload()
   await expect(volume).toHaveValue('200')
   await volume.selectOption('100')

@@ -534,43 +534,43 @@ function Platform({ settings }: { settings: Settings }) {
                 {(!videoLesson || !showRecording) && (
                   <div className="controls">
                     {!videoLesson && sourcePicker}
-                    <div className="transport">
-                      {p.storing ? (
-                        <button className="outline" disabled>
-                          <LoaderCircle className="spin" size={17} />{' '}
-                          {p.checkingPodcast
-                            ? 'Checking transcript'
-                            : mode === 'analyzing'
-                              ? 'Saving'
-                              : 'Updating'}
-                        </button>
-                      ) : busy ? (
-                        <>
-                          <button className="outline" onClick={p.cancel}>
-                            <X size={18} />
-                            Discard
+                    {!showRecording && (
+                      <div className="transport">
+                        {p.storing ? (
+                          <button className="outline" disabled>
+                            <LoaderCircle className="spin" size={17} />{' '}
+                            {p.checkingPodcast
+                              ? 'Checking transcript'
+                              : mode === 'analyzing'
+                                ? 'Saving'
+                                : 'Updating'}
                           </button>
-                          <button
-                            className="solid stop"
-                            disabled={mode !== 'recording'}
-                            onClick={p.toggleRecording}
-                          >
-                            {mode === 'recording' ? (
-                              <>
-                                <Square size={15} fill="currentColor" />
-                                Stop
-                              </>
-                            ) : (
-                              <>
-                                <LoaderCircle className="spin" size={17} />
-                                {mode === 'analyzing' ? 'Checking' : 'Mic…'}
-                              </>
-                            )}
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          {!videoLesson && (
+                        ) : busy ? (
+                          <>
+                            <button className="outline" onClick={p.cancel}>
+                              <X size={18} />
+                              Discard
+                            </button>
+                            <button
+                              className="solid stop"
+                              disabled={mode !== 'recording'}
+                              onClick={p.toggleRecording}
+                            >
+                              {mode === 'recording' ? (
+                                <>
+                                  <Square size={15} fill="currentColor" />
+                                  Stop
+                                </>
+                              ) : (
+                                <>
+                                  <LoaderCircle className="spin" size={17} />
+                                  {mode === 'analyzing' ? 'Checking' : 'Mic…'}
+                                </>
+                              )}
+                            </button>
+                          </>
+                        ) : (
+                          <>
                             <button
                               className="outline"
                               disabled={!p.clip}
@@ -585,11 +585,11 @@ function Platform({ settings }: { settings: Settings }) {
                               )}
                               {isPlaying ? 'Stop' : 'Listen'}
                             </button>
-                          )}
-                          {!showRecording && recordButton}
-                        </>
-                      )}
-                    </div>
+                            {recordButton}
+                          </>
+                        )}
+                      </div>
+                    )}
                     {!videoLesson && speedPicker}
                   </div>
                 )}

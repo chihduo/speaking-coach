@@ -49,13 +49,10 @@
   margin: 0;
   gap: 8px;
 }
-.controls:has(+ .takeControls) {
-  grid-template-columns: 1fr auto 1fr;
+.controls:has(~ .takeControls) {
+  grid-template-columns: 1fr auto;
   padding-block: 12px;
   border-bottom: 1px solid var(--edge);
-}
-.controls:has(+ .takeControls) .transport {
-  grid-area: auto;
 }
 .takeControls strong {
   display: flex;
@@ -182,14 +179,10 @@
   }
 }
 @container (max-width: 460px) {
-  .controls:has(+ .takeControls) {
+  .controls:has(~ .takeControls) {
     padding: 7px 12px;
   }
-  .controls:has(+ .takeControls) .transport button {
-    min-width: 84px;
-    padding-inline: 6px;
-  }
-  .controls:has(+ .takeControls) .picker {
+  .controls:has(~ .takeControls) .picker {
     gap: 4px;
     font-size: 13px;
   }
@@ -231,7 +224,7 @@
   }
 }
 @container (max-width: 350px) {
-  .controls:has(+ .takeControls) .picker > svg:first-child {
+  .controls:has(~ .takeControls) .picker > svg:first-child {
     display: none;
   }
 }
