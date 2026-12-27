@@ -475,7 +475,7 @@ test('recording controls seek, pause, resume and replay just the current take', 
     await expect(recordedButton).toBeEnabled()
     await expect(recordedButton).toHaveAttribute('title', action + ' my recording')
     await expect(recordedButton).toHaveAttribute('aria-pressed', String(action === 'Pause'))
-    await expect(controls.locator('.sentenceTransport .solid')).toHaveText([
+    await expect(controls.locator('.sentenceTransport button:not(.restart)')).toHaveText([
       'Recorded',
       'Reference',
       'Together',
@@ -483,6 +483,22 @@ test('recording controls seek, pause, resume and replay just the current take', 
     ])
   }
   await checkRecordingActions('Play')
+  const pitch = page.getByRole('group', { name: 'Playback controls' })
+  const listen = button(page, 'Listen')
+  const style = (control) =>
+    control.evaluate((node) => {
+      const { backgroundColor, color, borderColor } = getComputedStyle(node)
+      return { backgroundColor, color, borderColor }
+    })
+  const expected = await style(listen)
+  expect(expected.backgroundColor).toBe('rgb(255, 255, 255)')
+  for (const control of [
+    recordedButton,
+    reference,
+    button(controls, 'Together'),
+    button(pitch, 'Play'),
+  ])
+    expect(await style(control)).toEqual(expected)
   await expect(controls.getByRole('button', { name: /5 seconds/i })).toHaveCount(0)
   await expect(controls.getByText('5s')).toHaveCount(0)
   await slider.fill('0.4')

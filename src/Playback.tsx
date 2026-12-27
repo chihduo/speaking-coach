@@ -59,7 +59,7 @@ export function PlaybackControls({ p }: { p: Practice }) {
           </>
         )}
       </label>
-      <button className="solid play" disabled={disabled} onClick={player.toggle}>
+      <button className="outline play" disabled={disabled} onClick={player.toggle}>
         <Icon size={15} fill="currentColor" />
         {playing ? 'Pause' : paused ? 'Resume' : 'Play'}
       </button>
@@ -214,7 +214,7 @@ function VoiceButton({ p, part }: { p: Practice; part: 'take' | 'reference' }) {
   return (
     <button
       type="button"
-      className="solid"
+      className="outline"
       disabled={p.busy || !duration}
       onClick={toggle}
       aria-pressed={playing}
@@ -290,7 +290,7 @@ export function PhraseControls(props: PhraseProps) {
               <VoiceButton p={p} part="reference" />
               <button
                 type="button"
-                className="solid"
+                className="outline"
                 disabled={disabled || !p.clip}
                 onClick={() => player.play('together')}
                 aria-pressed={together}
