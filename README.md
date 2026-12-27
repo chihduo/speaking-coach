@@ -7,7 +7,7 @@ your computer or private host without a paid service or API key.
 
 [Run locally](#run-locally) · [Practice](#practice) · [Daily Practice](#daily-practice) · [Claire and English Podcast](#claire-and-english-podcast) · [Import a lesson](#practice-with-original-audio) · [Pitch](#pitch-overview) · [Pronunciation](#pronunciation) · [Report](#practice-report) · [Playback](#playback-controls) · [Device sync](#continue-on-a-phone) · [All screenshots](docs/screenshots)
 
-![Home with Shadowing Studio, Daily Practice, Claire's Shadowing Practice, English Podcast and My favorites](docs/screenshots/home.png)
+![Home with Shadowing Studio, Daily Practice, Claire's Lessons, English Podcast and My favorites](docs/screenshots/home.png)
 
 ## Home
 
@@ -22,7 +22,7 @@ and Daily Practice is on exercise 22 of Lesson 02.
 | --- | --- | --- |
 | Shadowing Studio | `/#studio` | Your script or imported media, sentence, video position, voice and playback settings. **Browse scripts** jumps to the library. |
 | Daily Practice | `/#daily` | **Continue** on Home reopens your most recent lesson at the saved exercise. **All lessons** opens the course list. Each lesson keeps its own playback settings. |
-| Claire's Shadowing Practice | `/#claire` | Repeat Claire’s examples, try another demonstration or return to a saved exercise. |
+| Claire's Lessons | `/#claire` | Repeat Claire’s examples, try another demonstration or return to a saved exercise. |
 | English Podcast | `/#podcasts` | Continue the last episode across two BeeLikeNative playlists. Each episode also remembers its own sentence and video position. |
 | My favorites | `/#favorites` | **Continue review** restores the saved phrase or word queue, including shuffled order, the current item and playback settings. **View favorites** opens the shared list. |
 
@@ -335,7 +335,7 @@ and 512 MB. **Original audio** keeps its separate one-hour limit.
 
 ## Claire and English Podcast
 
-Choose **Claire's Shadowing Practice** on Home, or **Claire** in the compact
+Choose **Claire's Lessons** on Home, or **Claire** in the compact
 tab bar, for [English Teacher Claire’s playlist](https://www.youtube.com/playlist?list=PLadPPSeVr0LJ_feBf1Kr-R0bFrLbteDTT).
 The suggested first lesson is the conversational phrases video. You can
 also start with the introductory lesson at the top of the list. The app

@@ -203,11 +203,11 @@ export function Dialog(props: DialogProps) {
               Removing a star keeps your history.
             </p>
             <p>
-              For guided exercises, choose <b>Daily Practice</b> or{' '}
-              <b>Claire's Shadowing Practice</b>. Listen to a demonstration, loop it, or choose{' '}
-              <b>Explanation</b> to hear the surrounding lesson. For continuous speech,{' '}
-              <b>English Podcast</b> combines both BeeLikeNative playlists and keeps each episode in
-              sentence order. Each course has its own place to resume.
+              For guided exercises, choose <b>Daily Practice</b> or <b>Claire's Lessons</b>. Listen
+              to a demonstration, loop it, or choose <b>Explanation</b> to hear the surrounding
+              lesson. For continuous speech, <b>English Podcast</b> combines both BeeLikeNative
+              playlists and keeps each episode in sentence order. Each course has its own place to
+              resume.
             </p>
             <p>
               Use <b>Original audio</b> to import speech from a file or a YouTube video you can use.

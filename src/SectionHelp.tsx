@@ -7,7 +7,7 @@ const sections = {
       'Choose a lesson from Interactive English. Start imports only that video. After the first recording, each exercise counts once toward progress. Resume returns to the exercise you last opened.',
     tip: 'Use Review to find lessons with an overall grade below 8 or a word below 7. Your studio script and playback settings stay where you left them.',
   },
-  "Claire's Shadowing Practice": {
+  "Claire's Lessons": {
     description:
       'Choose a lesson to practice Claire’s examples. The app groups repeated phrases into exercises and keeps the full transcript available.',
     tip: 'Play the demonstration or loop it as you speak. Use Explanation to hear the surrounding lesson. Edit lets you choose a different repetition or adjust the cut.',

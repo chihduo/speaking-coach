@@ -62,7 +62,7 @@ only that video. Older clients can still use the `/api/daily` routes.
 | Course | Sources and processing |
 | --- | --- |
 | Daily Practice | [Interactive English](https://www.youtube.com/playlist?list=PL22PlEs4C28OQqfekW9KaLA454EI54JUZ) uses `demonstrations` with a separate instructor comment index. |
-| Claire's Shadowing Practice | [English Teacher Claire](https://www.youtube.com/playlist?list=PLadPPSeVr0LJ_feBf1Kr-R0bFrLbteDTT) uses `shadowing` with chapter context and editable examples. The starting catalog contains 26 lessons. |
+| Claire's Lessons | [English Teacher Claire](https://www.youtube.com/playlist?list=PLadPPSeVr0LJ_feBf1Kr-R0bFrLbteDTT) uses `shadowing` with chapter context and editable examples. The starting catalog contains 26 lessons. |
 | English Podcast | BeeLikeNative’s [English Podcast](https://www.youtube.com/playlist?list=PLbBGtioDdd3U) followed by [How To…](https://www.youtube.com/playlist?list=PLUAaYG4y3cyw) uses `sentences`. The starting catalog contains nine episodes. |
 
 ## How resume works

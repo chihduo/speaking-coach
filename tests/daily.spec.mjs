@@ -748,7 +748,7 @@ test("Claire's guided course and the combined English Podcast resume separately"
   request,
 }) => {
   const { sent } = await fixture(page, request)
-  const claire = "Claire's Shadowing Practice"
+  const claire = "Claire's Lessons"
   const podcasts = 'English Podcast'
   const card = (name) => page.getByRole('article', { name, exact: true })
   const rows = page.locator('.dailyRow')
@@ -757,6 +757,8 @@ test("Claire's guided course and the combined English Podcast resume separately"
   await expect(card(podcasts)).toContainText('9 lessons')
   await button(card(claire), 'Browse lessons').click()
   await expect(page).toHaveURL(/#claire$/)
+  await expect(button(page, claire)).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(claire)
   await expect(rows).toHaveCount(26)
   await button(page, 'Help for ' + claire).click()
   await expect(page.getByRole('dialog')).toContainText('repeated phrases')
