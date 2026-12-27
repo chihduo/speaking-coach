@@ -15,7 +15,9 @@ import { audio } from './audio'
 import { Playing, useFavoriteReports, type FavoriteListProps } from './FavoriteAudio'
 import { SoundComparison } from './Pronunciation'
 import { SectionHeading } from './SectionHelp'
-import { differs, normalizeWord, type ScoredWord } from './session'
+import { normalizeWord, type ScoredWord } from './session'
+import { ipaRows } from './ipa'
+import { IPAText } from './WordSounds'
 import type { WordPlayback } from './usePlayback'
 import { MarkedSentence } from './WordMenu'
 import { collectWords, recordedAt, type WordRow } from './wordRecords'
@@ -23,24 +25,14 @@ import { collectWords, recordedAt, type WordRow } from './wordRecords'
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 function WordIPA({ word }: { word: ScoredWord }) {
   if (!word.sounds?.length) return null
+  const ipa = ipaRows(word)
   return (
     <div className="wordIpa">
       {(['expected', 'detected'] as const).map((side) => (
         <div key={side}>
           {side === 'expected' ? 'Expected' : 'Detected'}{' '}
           <b>
-            /
-            {word.sounds?.map((sound, i) => {
-              const symbol = sound[side]
-              if (!symbol)
-                return (
-                  <span key={i} title="Model unsure">
-                    ?
-                  </span>
-                )
-              return differs(sound) ? <em key={i}>{symbol}</em> : symbol
-            })}
-            /
+            <IPAText word={word} symbols={ipa[side]} />
           </b>
         </div>
       ))}

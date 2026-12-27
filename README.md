@@ -202,16 +202,12 @@ The app matches repeated lines in their order of appearance.
 
 #### Favorite words
 
-After recording a sentence with word feedback, save an underlined word in
-either of two ways.
+After recording a sentence with word feedback, tap an underlined word
+and select the star in the popup. A right-click, long press or **Shift + F10**
+opens the same popup. The word picker in **Pronunciation** also has a star
+beside **Compare word**.
 
-- Tap it to jump to **Passage IPA**. Use the star beside **Compare word**
-  in Pronunciation. The word picker works here too.
-- Right-click the word, hold it on a touch screen or focus it and press
-  **Shift + F10**. Choose **Add to favorites** in the popup. **Listen** plays
-  the speaker's word. **Compare word** plays both versions.
-
-<img src="docs/screenshots/word-menu.png" alt="Word menu for surfing with its IPA, a 9.2/10 grade, Listen, Compare word and Add to favorites" width="280">
+<img src="docs/screenshots/word-menu.png" alt="Popup for again with the word grade, star, expected and detected IPA, second-syllable stress and a tip for /ɛ/" width="384">
 
 Open **My favorites → Words**. Each star saves the specific occurrence,
 independently of the sentence star. Words with the same spelling share a card.
@@ -439,9 +435,14 @@ playback. Press **Play** to hear the reference from there.
 
 ### Pronunciation
 
-Tap an underlined word in the practice sentence to jump to its exact
-occurrence in **Passage IPA**, even if the same word occurs twice. You can
-also select the word from the menu and use **Compare word**.
+Tap an underlined word in the practice sentence to open its grade, expected
+and detected IPA, stress and pronunciation tip. Tap **Expected** to hear the
+reference word or **Detected** to hear your recording. **Compare word**
+plays the reference followed by your take.
+
+Close the popup with **×**, **Escape** or a tap outside to keep your place.
+Choose **Passage IPA** to go to that exact occurrence in the full comparison,
+even if the same word occurs twice.
 
 ![Pronunciation with surfing selected, a grade change from 8.1 to 9.2, Save word and Compare word](docs/screenshots/word-comparison.png)
 
@@ -449,8 +450,8 @@ also select the word from the menu and use **Compare word**.
 
 The International Phonetic Alphabet (IPA) represents speech sounds. Read
 each word from **Expected** (the target) to **Detected** (the model's estimate).
-Tap either row to hear the reference word followed by your take.
-**Passage IPA** lists recorded sentences newest first, just like **Pitch
+In **Passage IPA**, tap either row to hear the reference word followed by
+your take. Recorded sentences appear newest first, just like **Pitch
 overview**. Retrying a sentence moves it to the top. Words stay in reading order.
 
 ![Passage IPA for line 39 with expected and detected sounds, question marks on uncertain words and surfing highlighted](docs/screenshots/passage-ipa.png)
@@ -470,8 +471,12 @@ and no buzz on the /f/.
 
 <img src="docs/screenshots/word-stress.png" alt="Word stress marks /sɝ/ as the first of two syllables in surfing" width="277">
 
-The larger dot marks the stressed syllable. In *surfing*, emphasize the
-first syllable. Listen to the whole word again before retrying the sentence.
+The IPA mark **ˈ** comes before the syllable to emphasize. Stress the
+first syllable in *surfing* /ˈsɝfɪŋ/ and the second in *again* /əˈɡɛn/.
+The large dot and syllable number also show the target when the exact
+boundary is unclear. **Detected** shows **ˈ** only when the model is
+confident you emphasized the target syllable. A missing mark can mean
+the model was unsure. It cannot tell which other syllable you stressed.
 
 ## Practice report
 

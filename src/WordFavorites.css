@@ -88,7 +88,8 @@
   position: fixed;
   inset: auto;
   margin: 0;
-  width: min(276px, calc(100vw - 20px));
+  width: min(384px, calc(100vw - 20px));
+  max-width: none;
   max-height: calc(100dvh - 20px);
   box-shadow:
     0 8px 36px #0a393339,
@@ -102,57 +103,126 @@
   backdrop-filter: none;
 }
 .wordMenu > div {
-  padding: 9px;
+  display: grid;
+  gap: 13px;
+  padding: 16px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
 }
-.wordMenu header {
-  padding: 2px 2px 0 9px;
+.wordMenu header,
+.wordMenuActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .wordMenu header strong {
-  font: 800 20px/1.2 var(--title);
-  overflow-wrap: anywhere;
+  font: 800 22px/1.2 var(--title);
 }
-.wordMenu header .icon {
-  flex: none;
-}
-.wordMenu p {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 10px 12px;
-  margin-bottom: 5px;
-  border-bottom: 1px solid var(--edge);
-  font-size: 15px;
-  color: #42615c;
-  overflow-wrap: anywhere;
-}
-.wordMenu p b {
-  color: var(--teal);
+.wordMenu header b {
+  margin-right: auto;
+  background: var(--soft);
+  color: #06635b;
+  padding: 3px 8px;
+  border-radius: 20px;
   font-size: 13px;
   white-space: nowrap;
 }
-.wordMenu > div > button {
-  justify-content: flex-start;
-  border: none;
-  border-radius: 8px;
-  gap: 10px;
-  padding: 0 10px;
-  min-height: 42px;
-  font-size: 14px;
-  width: 100%;
+.wordMenu header button {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
 }
-.wordMenu > div > button:hover:not(:disabled) {
+.wordMenu .saveWord span {
+  display: none;
+}
+.wordSamples {
+  border: 1px solid var(--edge);
+  border-radius: 11px;
+  background: #f7faf9;
+}
+.wordSamples button {
+  display: grid;
+  grid-template-columns: 66px minmax(0, 1fr) auto;
+  width: 100%;
+  min-height: 47px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  text-align: left;
+  color: #086d64;
+}
+.wordSamples .detected {
+  color: #a34720;
+  border-top: 1px solid var(--edge);
+  border-radius: 0 0 10px 10px;
+}
+.wordSamples .passageSounds {
+  font-size: 20px;
+  letter-spacing: 0;
+  font-weight: 550;
+  color: var(--ink);
+}
+.wordSamples button:hover:not(:disabled),
+.wordSamples [data-audible] {
   background: var(--soft);
 }
-.wordMenu > div > .saveWord {
-  color: #754d08;
-  background: #fff6e1;
-  margin-top: 4px;
+.wordSamples button:disabled {
+  opacity: 1;
+}
+.wordSamples button:disabled svg {
+  visibility: hidden;
 }
 .wordMenu small {
-  display: block;
-  padding: 4px 10px 9px;
   color: var(--muted);
+  margin-top: -7px;
+}
+.wordStress {
+  color: #46625e;
+  font-size: 13px;
+}
+.wordStress b {
+  display: block;
+  color: #086d64;
+}
+.wordHint {
+  padding-left: 11px;
+  border-left: 3px solid #8dcfc1;
+}
+.wordMenuActions button {
+  min-height: 42px;
+  padding: 0 6px;
+  gap: 5px;
+  font-size: 13px;
+  color: #365b56;
+}
+.wordMenuActions .solid {
+  flex: 1;
+  color: white;
+}
+@media (max-width: 390px) {
+  .wordMenu > div {
+    gap: 11px;
+    padding: 12px;
+  }
+  .wordMenu header {
+    gap: 5px;
+  }
+  .wordMenu header strong {
+    font-size: 19px;
+  }
+  .wordMenu header b {
+    font-size: 12px;
+    padding-inline: 6px;
+  }
+  .wordSamples button {
+    grid-template-columns: 61px minmax(0, 1fr) auto;
+    gap: 6px;
+    padding-inline: 8px;
+  }
+  .wordSamples .passageSounds {
+    font-size: 18px;
+  }
 }
 .favoriteTabs,
 .wordView {

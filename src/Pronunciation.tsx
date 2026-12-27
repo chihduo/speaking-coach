@@ -1,5 +1,4 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
 import { ChevronDown, Play, Square } from 'lucide-react'
 import {
   differs,
@@ -13,6 +12,8 @@ import { MarkedSentence, SaveWord, useWordMenu } from './WordMenu'
 import type { Practice } from './usePractice'
 import { PassageIPA, UnsureMark } from './PassageIPA'
 import { SectionHeading } from './SectionHelp'
+import { ipaRows } from './ipa'
+import { SoundTip, StressAdvice } from './WordSounds'
 
 const unsureLabel = 'The model is unsure about one or more sounds in this word.'
 
@@ -32,20 +33,6 @@ export function PracticeSentence({ p }: { p: Practice }) {
   )
     return plain
 
-  function visitWord(index: number) {
-    // Let the IPA list select and reveal this occurrence before positioning the page.
-    // A click on the already selected word should bring it back into view too.
-    flushSync(() => p.chooseWord(index))
-    const ipa = document.querySelector<HTMLButtonElement>('.passageWord[aria-current]')
-    if (!ipa) return
-    ipa.focus({ preventScroll: true })
-    const { top, bottom } = ipa.getBoundingClientRect()
-    ipa.scrollIntoView({
-      block: top < 0 || bottom > window.innerHeight ? 'center' : 'nearest',
-      inline: 'nearest',
-    })
-  }
-
   return (
     <>
       {pieces.map((piece, i) => {
@@ -63,7 +50,7 @@ export function PracticeSentence({ p }: { p: Practice }) {
           )
         const unsure = hasUnsureSound(word)
         const saved = p.isWordFavorite(index)
-        const hint = (saved ? 'Saved word. ' : '') + 'Right-click or hold for word actions.'
+        const hint = (saved ? 'Saved word. ' : '') + 'Open pronunciation, playback and favorites.'
         return (
           <button
             key={i}
@@ -75,7 +62,7 @@ export function PracticeSentence({ p }: { p: Practice }) {
             aria-pressed={index === p.wordIndex}
             data-saved={saved || undefined}
             data-target={p.target?.word === index || undefined}
-            {...menu.controls(index, () => visitWord(index))}
+            {...menu.controls(index)}
           >
             {piece}
             {unsure && <UnsureMark />}
@@ -108,13 +95,8 @@ export function SoundComparison({ word }: { word: ScoredWord }) {
     return () => observer.disconnect()
   }, [])
   const sound = sounds?.[selected]
-  if (!sounds || !sound)
-    return (
-      <p>
-        {word.sound && <b>Try /{word.sound}/ </b>}
-        {word.tip}
-      </p>
-    )
+  if (!sounds || !sound) return <SoundTip word={word} />
+  const ipa = ipaRows(word)
   const rows = Math.ceil(sounds.length / capacity)
   const perRow = Math.ceil(sounds.length / rows)
   const uncertain = hasUnsureSound(word)
@@ -132,7 +114,7 @@ export function SoundComparison({ word }: { word: ScoredWord }) {
           tabIndex={row === 'expected' ? 0 : -1}
           onClick={() => setSelected(i)}
         >
-          {s[row] ?? '?'}
+          {ipa[row][i]}
         </button>
       </td>
     )
@@ -166,22 +148,7 @@ export function SoundComparison({ word }: { word: ScoredWord }) {
           </div>
         </div>
         <div className="soundLesson">
-          {differs(sound) && (
-            <div className="contrastHint">
-              Your /{sound.expected}/ may sound like /{sound.detected}/
-            </div>
-          )}
-          {sound.detected === null && (
-            <div className="unclearHint">
-              The model is unsure which sound it heard here. The grade covers the whole word.
-            </div>
-          )}
-          <p>
-            <b>
-              {sound.detected === null ? 'Practice' : 'Try'} /{sound.expected}/{' '}
-            </b>
-            {sound.tip}
-          </p>
+          <SoundTip word={word} sound={sound} />
         </div>
       </div>
       {stress && (
@@ -195,11 +162,8 @@ export function SoundComparison({ word }: { word: ScoredWord }) {
             <SectionHeading as="b" title="Word stress" /> · Syllable {stress.syllable} of{' '}
             {stress.total}
             {stress.ipa && ' /' + stress.ipa + '/'}
-            {stress.match === true
-              ? ' · Your emphasis sounds close.'
-              : stress.match === false
-                ? ' · Try making this syllable stand out a little more.'
-                : ''}
+            {' · '}
+            <StressAdvice match={stress.match} />
           </span>
         </div>
       )}

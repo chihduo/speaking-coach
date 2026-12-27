@@ -853,6 +853,7 @@ test('word grade selects a practice word, compares both clips and tracks a retry
   await expect.poll(() => page.evaluate(() => window.starts.length)).toBe(3)
   expect(await page.evaluate(() => window.starts[2].duration)).toBeGreaterThan(own.duration)
   await button(page, 'Practice take, word 2').click()
+  await button(page.getByRole('dialog', { name: 'Word actions for take' }), 'Close').click()
   await expect(page.getByLabel('Playback source')).toHaveValue('reference')
   await expect(page.getByLabel('Word to practice')).toHaveValue('1')
   await page.getByLabel('Word to practice').selectOption('3')
@@ -1072,7 +1073,7 @@ test('passage IPA compares the chosen occurrence across recorded sentences', asy
   await expect(passage).toHaveCount(0)
 })
 
-test('practice words jump to the matching occurrence in Passage IPA, even when already selected', async ({
+test('practice words open feedback in place and only navigate to Passage IPA on request', async ({
   page,
   request,
 }) => {
@@ -1096,19 +1097,30 @@ test('practice words jump to the matching occurrence in Passage IPA, even when a
   const list = passage.locator('.passageList')
   const selected = button(page, 'Compare think, sentence 2, word 17')
   const word = button(page, 'Practice think, word 17')
+  const popup = page.getByRole('dialog', { name: 'Word actions for think' })
   for (const repeat of [false, true]) {
     await list.evaluate((box) => (box.scrollTop = 0))
     await word.scrollIntoViewIfNeeded()
+    const top = await page.evaluate(() => scrollY)
     await expect(selected).not.toBeInViewport()
     if (repeat) await word.press('Enter')
     else await word.click()
+    await expect(popup).toBeInViewport({ ratio: 0.99 })
+    await expect(popup.locator('.expected')).toContainText('/θɪŋk/')
+    expect(await page.evaluate(() => scrollY)).toBe(top)
+    if (repeat) await page.mouse.click(4, 4)
+    else await page.keyboard.press('Escape')
+    await expect(popup).toHaveCount(0)
+    await expect(word).toBeFocused()
     await expect(selected).toHaveAttribute('aria-current', 'true')
-    await expect(selected).toBeInViewport({ ratio: 0.99 })
-    await expect(selected).toBeFocused()
+    await expect(selected).not.toBeInViewport()
     await expect(page.getByLabel('Word to practice')).toHaveValue('16')
+    expect(await page.evaluate(() => scrollY)).toBe(top)
   }
   await button(page, 'Practice think, word 2').click()
+  await button(popup, 'Passage IPA').click()
   const first = button(page, 'Compare think, sentence 2, word 2')
+  await expect(first).toBeFocused()
   await expect(first).toHaveAttribute('aria-current', 'true')
   await expect(first).toBeInViewport({ ratio: 0.99 })
   expect(await page.evaluate(() => window.starts)).toEqual([])
@@ -1230,7 +1242,21 @@ test('IPA shows a likely substitution, offers a drill and refreshes on retry', a
   await expect(page.locator('.contrastHint')).toHaveCount(0)
   await table.locator('.ipaExpected button').nth(2).press('Enter')
   await expect(page.locator('.soundLesson')).toContainText('Try /ŋ/')
+  await button(page, 'Practice think, word 5').click()
+  const popup = page.locator('.wordMenu')
+  await expect(popup.locator('.passageSounds')).toHaveText(['/θɪŋk/', '/sɪŋk/'])
+  await expect(popup.locator('em')).toHaveText(['θ', 's'])
+  await expect(popup.locator('.wordHint')).toContainText('Alternate sink and think')
+  await expect(popup.locator('.wordStress')).toHaveCount(0)
+  await button(popup, 'Close').click()
   await button(page, 'Practice again, word 6').click()
+  await expect(popup.locator('.expected .passageSounds')).toHaveText('/əˈɡɛn/')
+  await expect(popup.locator('.wordStress')).toContainText('syllable 2 of 2')
+  await page.keyboard.press('Escape')
+  await expect(button(page, 'Compare again, sentence 1, word 6').locator('.expected')).toHaveText(
+    '/əˈɡɛn/',
+  )
+  await expect(page.locator('.ipaExpected button')).toHaveText(['ə', 'ˈɡ', 'ɛ', 'n'])
   await expect(page.locator('.stressCue')).toContainText('Syllable 2 of 2')
   await expect(page.locator('.primaryBeat')).toHaveCount(1)
   await page.getByLabel('Word to practice').selectOption('4')
@@ -1261,6 +1287,7 @@ test('a high word grade and uncertain IPA stay distinct on a phone', async ({ pa
     const words = json.pronunciation.words
     for (const w of words) for (const s of w.sounds) s.detected = s.expected
     words[2].grade = 9.91
+    words[2].stress.match = retry
     if (!retry) {
       words[1] = null // No aligned take for this word. Preserve its place.
       words[2].sounds[0].detected = null
@@ -1297,6 +1324,16 @@ test('a high word grade and uncertain IPA stay distinct on a phone', async ({ pa
   await expect(marked.locator('sup')).toHaveCount(1)
   await expect(page.locator('.sentence p')).toHaveText('We practice pronunciation? every day?.')
   await marked.click()
+  const popup = page.locator('.wordMenu')
+  await expect(popup).toBeInViewport({ ratio: 0.99 })
+  await expect(popup).toContainText('9.9/10')
+  await expect(popup.locator('.expected')).toContainText('ˈeɪ')
+  await expect(popup.locator('.detected')).not.toContainText('ˈ')
+  await expect(popup.locator('.passageUnknown')).toHaveCount(2)
+  await expect(popup).toContainText('? = model unsure')
+  await expect(popup.locator('.wordStress')).toContainText('stand out')
+  expect(await popup.evaluate((box) => box.scrollWidth <= box.clientWidth)).toBe(true)
+  await button(popup, 'Close').click()
   await expect(page.locator('.wordPicker sup')).toHaveText('?')
   const table = page.getByRole('table', { name: 'IPA comparison for pronunciation' })
   await expect(table.locator('.ipaExpected button')).toHaveCount(12)
@@ -1325,6 +1362,7 @@ test('a high word grade and uncertain IPA stay distinct on a phone', async ({ pa
     }),
   ).toBe(true)
   await button(page, 'Practice We, word 1').click()
+  await page.keyboard.press('Escape')
   await expect(page.locator('.wordPicker sup')).toHaveCount(0)
   await expect(marks).toHaveCount(2)
   retry = true
@@ -1334,6 +1372,9 @@ test('a high word grade and uncertain IPA stay distinct on a phone', async ({ pa
   await expect(page.locator('.passageUnknown, .passageText sup')).toHaveCount(0)
   await expect(button(page, 'Compare practice, sentence 1, word 2')).toBeEnabled()
   await expect(page.locator('.sentence p')).toHaveText(text)
+  await marked.click()
+  await expect(popup.locator('.detected')).toContainText('ˈeɪ')
+  await expect(popup.locator('.wordStress')).toContainText('sounds close')
 })
 
 test('the report pairs sentence scores with specific omissions, pauses and retry changes', async ({
@@ -2357,7 +2398,8 @@ test('word bookmarks preserve the selected occurrence, audio and grades across s
   const first = button(page, 'Practice think, word 2')
   const second = button(page, 'Practice think, word 5')
   await first.click()
-  await expect(button(page, 'Compare think, sentence 1, word 2')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(first).toBeFocused()
   await button(page, 'Save word').click()
   await expect(first).toHaveAttribute('data-saved', 'true')
   await expect(second).not.toHaveAttribute('data-saved', 'true')
@@ -2374,6 +2416,11 @@ test('word bookmarks preserve the selected occurrence, audio and grades across s
     expect(s.duration).toBeCloseTo(ref.words[4].end - ref.words[4].start, 3)
   }
   expect(starts[2].offset).toBeCloseTo(result.words[4].start, 3)
+  await button(popup, 'Play my word').click()
+  await expect.poll(() => page.evaluate(() => window.starts.length)).toBe(4)
+  const takeOnly = await page.evaluate(() => window.starts[3])
+  expect(takeOnly.offset).toBeCloseTo(result.words[4].start, 3)
+  expect(takeOnly.duration).toBeCloseTo(result.words[4].end - result.words[4].start, 3)
   await button(popup, 'Add to favorites').click()
   await expect(popup).toHaveCount(0)
   await expect(second).toHaveAttribute('data-saved', 'true')
@@ -2431,7 +2478,7 @@ test('word bookmarks preserve the selected occurrence, audio and grades across s
   await expect(page.locator('.practiceReport header')).toContainText('Take 2')
 })
 
-test('long press opens the word bookmark menu on a phone and a tap still selects Passage IPA', async ({
+test('long press and tap open word feedback on a phone without moving the sentence', async ({
   browser,
   request,
 }) => {
@@ -2462,10 +2509,15 @@ test('long press opens the word bookmark menu on a phone and a tap still selects
     await expect(word).toHaveAttribute('data-saved', 'true')
     expect(await page.evaluate(() => scrollY)).toBeCloseTo(before, 0)
     await word.tap()
-    await expect(button(page, 'Compare morning, sentence 1, word 2')).toBeFocused()
-    await expect(button(page, 'Remove word from favorites')).toBeVisible()
+    await expect(menu).toBeInViewport({ ratio: 0.99 })
+    await expect(menu.locator('.expected')).toContainText('/ˈmɔɹnɪŋ/')
+    await expect(button(menu, 'Remove word from favorites')).toBeVisible()
+    expect(await page.evaluate(() => scrollY)).toBeCloseTo(before, 0)
+    await button(menu, 'Close').tap()
+    await expect(word).toBeFocused()
     await page.locator('.favoritesNav').tap()
     await button(page, 'Details').tap()
+    await expect(page.locator('.wordIpa')).toContainText('/ˈmɔɹnɪŋ/')
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBeTruthy()
     expect(
       await page.locator('.wordCard').evaluate((el) => el.scrollWidth <= el.clientWidth),

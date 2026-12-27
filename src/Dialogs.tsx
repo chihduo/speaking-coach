@@ -266,15 +266,14 @@ export function Dialog(props: DialogProps) {
               them simultaneously. The slider controls both voices.
             </p>
             <p>
-              <b>4. Practice a word.</b> With a US voice, <b>Passage IPA</b> shows the sounds of
-              each sentence you’ve recorded in this script. Tap an underlined word in the practice
-              sentence to jump to its IPA. Tap either IPA row to hear the reference word, then your
-              voice. Tap a sound in the word details for a practice tip.
+              <b>4. Practice a word.</b> Tap an underlined word in your recorded sentence to see its
+              IPA and a practice tip. In the popup, tap <b>Expected</b> to hear the reference or{' '}
+              <b>Detected</b> to hear yourself. <b>Compare word</b> plays both in order. Choose{' '}
+              <b>Passage IPA</b> to open the full comparison and explore individual sounds.
             </p>
             <p>
-              Right-click or hold an underlined word to listen, compare or save it. You can also use
-              the star beside <b>Compare word</b>. Open <b>My favorites → Words</b> to review your
-              examples, check suggested words or practice a particular sound.
+              Select the star to save the word. Open <b>My favorites → Words</b> to review examples,
+              check suggested words or practice a particular sound.
             </p>
             <p>
               <b>Expected</b> shows the US English target. <b>Detected</b> estimates which sound
@@ -284,8 +283,9 @@ export function Dialog(props: DialogProps) {
               grade. A question mark carries no extra penalty.
             </p>
             <p>
-              For longer words, the large dot marks the syllable to emphasize. Try the tip, then
-              record the full sentence again to compare grades.
+              For longer words, the large dot marks the syllable to emphasize. The IPA mark <b>ˈ</b>{' '}
+              comes before it, as in /əˈɡɛn/ (again). <b>Detected</b> shows the mark only when the
+              model confidently hears stress there.
             </p>
             <p>
               <b>5. Review your take.</b> Choose <b>Report</b> below the recording controls for

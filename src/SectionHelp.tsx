@@ -34,7 +34,7 @@ const sections = {
   },
   'My favorites': {
     description:
-      'Phrases holds starred sentences. Words groups bookmarked examples by spelling. To save a word after recording, right-click or hold it in the sentence, or select the star beside Compare word.',
+      'Phrases holds starred sentences. Words groups bookmarked examples by spelling. To save an example, tap an underlined word in your recorded sentence and select the star.',
     tip: 'Choose Suggested words to review possible difficulties. Filter by source or sound, then use Practice all or Shuffle to work through every matching example. Removing a star keeps your recording and history.',
   },
   'Word grade history': {
@@ -75,16 +75,16 @@ const sections = {
   Pronunciation: {
     description:
       'The grade estimates how clearly you said the whole word. A raised ? marks uncertain sounds and carries no extra penalty. A word can still have a high grade.',
-    tip: 'Tap an underlined word or choose it from the menu. Compare word plays both versions. Use the star beside it to save the word. You can also right-click or hold the word directly in the sentence.',
+    tip: 'Tap an underlined word for its IPA, stress and a practice tip. Tap Expected or Detected to hear one version, or Compare word to hear both. Select the star to save this example.',
   },
   'Passage IPA': {
     description:
-      'The International Phonetic Alphabet (IPA) represents speech sounds. Recordings appear newest first, just like Pitch overview. Expected shows the US English target. Detected estimates what the model heard. An orange underline marks a possible difference. A ? means the model was unsure.',
+      'The International Phonetic Alphabet (IPA) represents speech sounds. Recordings appear newest first, just like Pitch overview. Expected shows the US English target. Detected estimates what the model heard. The ˈ mark comes before the stressed syllable. An orange underline marks a possible difference. A ? means the model was unsure.',
     tip: 'Tap either row of a word to hear the reference followed by your take. Listen for the underlined sound. A dash means sound feedback is unavailable.',
   },
   'Word stress': {
     description:
-      'Each dot represents one syllable. The larger dot marks the syllable to emphasize. In “helpful,” for example, the first syllable gets the stress.',
+      'The larger dot and the IPA mark ˈ show which syllable to emphasize. In /əˈɡɛn/ (again), stress the second syllable. Detected shows ˈ only when the model is confident it heard stress there.',
     tip: 'Use Compare word and listen for the strongest beat. Hold that vowel a little longer, keep the other syllables light and repeat the whole sentence.',
   },
   'Practice report': {

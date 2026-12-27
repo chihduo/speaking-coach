@@ -1,7 +1,9 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { Volume2 } from 'lucide-react'
 import { SectionHeading } from './SectionHelp'
-import { differs, hasUnsureSound, type Sound } from './session'
+import { hasUnsureSound } from './session'
+import { ipaRows } from './ipa'
+import { IPAText } from './WordSounds'
 import type { Phrase } from './takeArchive'
 import type { Practice } from './usePractice'
 import { isWordPlayback } from './usePlayback'
@@ -11,26 +13,6 @@ export function UnsureMark() {
     <sup className="unsureMark" aria-hidden="true">
       ?
     </sup>
-  )
-}
-
-function IPA({ sounds, row }: { sounds: Sound[]; row: 'expected' | 'detected' }) {
-  return (
-    <span className={'passageSounds ' + row}>
-      /
-      {sounds.map((s, i) => {
-        const symbol = s[row]
-        if (!symbol)
-          return (
-            <span className="passageUnknown" key={i}>
-              ?
-            </span>
-          )
-        if (differs(s)) return <em key={i}>{symbol}</em>
-        return symbol
-      })}
-      /
-    </span>
   )
 }
 
@@ -88,9 +70,9 @@ export function PassageIPA({ p }: { p: Practice }) {
           </div>
           <div className="passageWords">
             {pronunciation?.words?.map((word, position) => {
-              const sounds = word?.sounds
+              const ipa = word?.sounds?.length ? ipaRows(word) : null
               const label = word?.text ?? reference.words?.[position]?.text ?? '…'
-              const playable = !!sounds?.length && !!pairs?.[position]
+              const playable = !!ipa && !!pairs?.[position]
               const selected = sentence === index && position === wordIndex
               const name = label + ', sentence ' + (sentence + 1) + ', word ' + (position + 1)
               return (
@@ -100,11 +82,11 @@ export function PassageIPA({ p }: { p: Practice }) {
                   key={position}
                   aria-label={(playable ? 'Compare ' : 'Cannot compare ') + name}
                   aria-description={
-                    sounds?.length
+                    ipa
                       ? 'Expected /' +
-                        sounds.map((s) => s.expected).join('') +
+                        ipa.expected.join('') +
                         '/, detected /' +
-                        sounds.map((s) => s.detected ?? '?').join('') +
+                        ipa.detected.join('') +
                         '/'
                       : 'Sounds unavailable'
                   }
@@ -125,10 +107,14 @@ export function PassageIPA({ p }: { p: Practice }) {
                     {label}
                     {word && hasUnsureSound(word) && <UnsureMark />}
                   </span>
-                  {sounds?.length ? (
+                  {ipa && word ? (
                     <>
-                      <IPA sounds={sounds} row="expected" />
-                      <IPA sounds={sounds} row="detected" />
+                      <span className="passageSounds expected">
+                        <IPAText word={word} symbols={ipa.expected} />
+                      </span>
+                      <span className="passageSounds detected">
+                        <IPAText word={word} symbols={ipa.detected} />
+                      </span>
                     </>
                   ) : (
                     <>

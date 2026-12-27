@@ -1,8 +1,10 @@
 import { useLayoutEffect, useRef, useState, type ButtonHTMLAttributes } from 'react'
-import { createPortal } from 'react-dom'
-import { AudioLines, Square, Star, Volume2, X } from 'lucide-react'
-import { matchesTarget, splitWords, type WordTarget } from './session'
+import { createPortal, flushSync } from 'react-dom'
+import { ArrowDown, AudioLines, Square, Star, Volume2, X } from 'lucide-react'
+import { hasUnsureSound, matchesTarget, splitWords, type WordTarget } from './session'
 import type { Practice } from './usePractice'
+import { ipaRows } from './ipa'
+import { IPAText, SoundTip, StressAdvice } from './WordSounds'
 
 // Highlight only a verified occurrence. Spoken numbers and unusual
 // tokenization can produce a different set of words than the written line.
@@ -59,7 +61,7 @@ function WordMenu({
       const a = anchor.getBoundingClientRect()
       const x = a.left + (a.width - dialog.offsetWidth) / 2
       const y =
-        a.bottom + dialog.offsetHeight + 20 > innerHeight
+        a.bottom + dialog.offsetHeight + 18 > innerHeight && a.top > innerHeight - a.bottom
           ? a.top - dialog.offsetHeight - 8
           : a.bottom + 8
       dialog.style.left = Math.max(10, Math.min(innerWidth - dialog.offsetWidth - 10, x)) + 'px'
@@ -79,42 +81,98 @@ function WordMenu({
     }
   }, [anchor])
   const { word, player } = p
-  const ipa = word?.sounds?.map((s) => s.expected).join('')
-  function option(mode: 'referenceWord' | 'word', label: string) {
-    const playing = player.playing && player.mode === mode
-    const Icon = playing ? Square : mode === 'word' ? AudioLines : Volume2
-    return (
-      <button disabled={!p.canCompareWord} onClick={() => player.play(mode)}>
-        <Icon size={17} />
-        {playing ? 'Stop' : label}
-      </button>
-    )
+  if (!word) return null
+  const { stress, sounds, practice } = word
+  const ipa = ipaRows(word)
+  const comparing = player.playing && player.mode === 'word'
+  function visitPassage() {
+    // Dismiss the modal before focusing the occurrence behind it.
+    flushSync(close)
+    const current = document.querySelector<HTMLButtonElement>('.passageWord[aria-current]')
+    current?.focus({ preventScroll: true })
+    current?.scrollIntoView({ block: 'center', inline: 'nearest' })
   }
   return createPortal(
     <dialog
       ref={box}
       className="wordMenu"
-      aria-label={'Word actions for ' + word?.text}
+      aria-label={'Word actions for ' + word.text}
       onCancel={close}
       onPointerDown={(event) => {
-        if (event.target === event.currentTarget) close()
+        if (event.target !== event.currentTarget) return
+        // A hold can synthesize a click here on release. Dismiss on a fresh
+        // press and keep its default focus action from blurring the word.
+        event.preventDefault()
+        close()
       }}
     >
       <div>
-        <header className="row">
-          <strong>{word?.text}</strong>
+        <header>
+          <strong>{word.text}</strong>
+          <b title="Word grade">{word.grade.toFixed(1)}/10</b>
+          <SaveWord p={p} close={close} />
           <button className="icon" aria-label="Close" onClick={close}>
-            <X size={17} />
+            <X size={19} />
           </button>
         </header>
-        <p>
-          {ipa && <span>/{ipa}/</span>}
-          <b>{word?.grade.toFixed(1)}/10</b>
-        </p>
-        {option('referenceWord', 'Listen')}
-        {option('word', 'Compare word')}
+        <div className="wordSamples">
+          {(['expected', 'detected'] as const).map((row) => {
+            const reference = row === 'expected'
+            const mode = reference ? 'referenceWord' : 'takeWord'
+            const playing = player.playing && player.mode === mode
+            const Icon = playing ? Square : Volume2
+            const audible =
+              playing || (comparing && player.positions[reference ? 'reference' : 'take'] != null)
+            const label = reference ? 'Expected' : 'Detected'
+            return (
+              <button
+                key={row}
+                className={row}
+                disabled={!p.canCompareWord}
+                aria-label={playing ? 'Stop' : reference ? 'Listen' : 'Play my word'}
+                aria-description={label + ' ' + ipa[row].join('')}
+                data-audible={audible || undefined}
+                title={reference ? 'Play the reference word' : 'Play your recording'}
+                onClick={() => player.play(mode)}
+              >
+                <span>{label}</span>
+                <span className="passageSounds">
+                  <IPAText word={word} symbols={ipa[row]} />
+                </span>
+                <Icon size={17} />
+              </button>
+            )
+          })}
+        </div>
+        {hasUnsureSound(word) && <small>? = model unsure</small>}
         {!p.canCompareWord && <small>Word timings unavailable for this take.</small>}
-        <SaveWord p={p} close={close} />
+        {stress && (
+          <p className="wordStress">
+            <b>
+              Stress syllable {stress.syllable} of {stress.total}
+              {stress.ipa && ' /' + stress.ipa + '/'}
+            </b>{' '}
+            <StressAdvice match={stress.match} />
+          </p>
+        )}
+        <div className="wordHint">
+          <SoundTip word={word} sound={sounds?.[practice ?? 0]} />
+        </div>
+        <div className="wordMenuActions">
+          <button
+            className="solid"
+            disabled={!p.canCompareWord}
+            onClick={() => player.play('word')}
+          >
+            {comparing ? <Square size={16} /> : <AudioLines size={17} />}
+            {comparing ? 'Stop' : 'Compare word'}
+          </button>
+          {!!sounds?.length && (
+            <button onClick={visitPassage}>
+              Passage IPA <ArrowDown size={15} />
+            </button>
+          )}
+        </div>
       </div>
     </dialog>,
     document.body,
@@ -130,7 +188,7 @@ export function useWordMenu(p: Practice) {
     press.current = undefined
   }
   useLayoutEffect(() => cancel, [])
-  function controls(index: number, visit: () => void): ButtonHTMLAttributes<HTMLButtonElement> {
+  function controls(index: number): ButtonHTMLAttributes<HTMLButtonElement> {
     function open(button: HTMLButtonElement) {
       cancel()
       p.chooseWord(index)
@@ -172,7 +230,8 @@ export function useWordMenu(p: Practice) {
       onLostPointerCapture: cancel,
       onClick: (event) => {
         // Some touch browsers synthesize a click on release after a hold.
-        if (!anchor && (event.detail === 0 || held.current !== event.currentTarget)) visit()
+        if (!anchor && (event.detail === 0 || held.current !== event.currentTarget))
+          open(event.currentTarget)
         held.current = undefined
       },
     }
