@@ -60,6 +60,7 @@ const decisions = {
 export type EndingCheck = {
   reason: keyof typeof decisions
   earlierPreview?: 'matched' | 'partial'
+  mismatches?: [number, number][]
   pause?: { quietMs: number; requiredMs: number }
   timing?: {
     status: 'confirmed' | 'unaligned' | 'untimed' | 'late'
@@ -68,7 +69,7 @@ export type EndingCheck = {
   }
 }
 
-type Evidence = Pick<EndingCheck, 'pause' | 'timing'> & {
+type Evidence = Pick<EndingCheck, 'pause' | 'timing' | 'mismatches'> & {
   speech: boolean
   complete: boolean
   heard: string
@@ -171,6 +172,7 @@ export class AutoStop {
       reason: this.verdict(),
       earlierPreview:
         !this.result?.quiet && this.words ? (this.matched ? 'matched' : 'partial') : undefined,
+      mismatches: this.result?.mismatches,
       pause: this.result?.pause,
       timing: this.result?.timing,
     }

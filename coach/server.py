@@ -320,21 +320,23 @@ def create_app(providers: Providers | None = None):
                 if pause.speech and (preview or pause.quiet)
                 else ""
             )
-            matched = ending.matches(part.text, heard)
+            comparison = ending.compare(part.text, heard)
             # A partial transcript can guess an ending. Only a fresh pause
             # snapshot with a confirmed final sound can end a recording early.
             timing = (
                 scorer.check_ending(samples, part.text)
-                if not preview and pause.quiet and matched
+                if not preview and pause.quiet and comparison.matched
                 else None
             )
         except Exception:  # noqa: BLE001 - never log private speech model inputs
             raise HTTPException(503, "Couldn’t check this pause.") from None
         result = {"speech": pause.speech, "complete": bool(timing and timing.confirmed)}
         if part.feedback:
-            result.update(heard=heard, matched=matched, quiet=pause.quiet)
+            result.update(heard=heard, matched=comparison.matched, quiet=pause.quiet)
         if part.feedback == "ending" and pause.speech:
             # Keep diagnostics out of live previews, archived takes and scores.
+            if heard:
+                result["mismatches"] = comparison.mismatches
             result["pause"] = {
                 "quietMs": pause.quiet_ms,
                 "requiredMs": ending.REQUIRED_MS,

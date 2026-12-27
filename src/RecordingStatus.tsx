@@ -133,8 +133,14 @@ function EndingReview({ p, check }: { p: Practice; check: EndingCheck }) {
   )
 }
 
-const Heard = memo(function Heard({ reference, text }: { reference: string; text: string }) {
-  return heardParts(reference, text).map(({ text, mismatch }, i) =>
+const Heard = memo(function Heard({
+  text,
+  ranges,
+}: {
+  text: string
+  ranges: EndingCheck['mismatches']
+}) {
+  return heardParts(text, ranges).map(({ text, mismatch }, i) =>
     mismatch ? <mark key={i}>{text}</mark> : text,
   )
 })
@@ -161,7 +167,7 @@ export function RecordingStatus({ p, status }: { p: Practice; status: StopStatus
             ) : preview ? (
               heard
             ) : (
-              <Heard reference={p.lines[p.index]} text={heard} />
+              <Heard text={heard} ranges={check?.mismatches} />
             )}
           </div>
         )}

@@ -1,12 +1,13 @@
 """Transient evidence for a possible phrase ending. No grades or saved takes."""
 
-import re
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 from typing import Literal
 
 import numpy as np
 from scipy.ndimage import median_filter
+
+from .number_words import comparison_words
 
 RATE = 16000
 FRAME = 512
@@ -54,18 +55,42 @@ def speech_state(samples: np.ndarray) -> Pause:
 
 
 def tokens(text):
-    return re.findall(r"[a-z0-9]+", text.lower().replace("’", "").replace("'", ""))
+    return [word.key for word in comparison_words(text)]
 
 
-def matches(reference, heard):
-    expected, actual = tokens(reference), tokens(heard)
-    if not expected or not actual:
-        return False
+@dataclass(frozen=True)
+class Comparison:
+    matched: bool
+    mismatches: list[tuple[int, int]]
+
+
+def compare(reference, heard):
+    """Use one alignment for the stop decision and the visible Heard highlights."""
+    expected = tokens(reference)
+    words = comparison_words(heard)
+    actual = [word.key for word in words]
     blocks = SequenceMatcher(
         None, expected, actual, autojunk=False
     ).get_matching_blocks()
-    coverage = sum(block.size for block in blocks) / len(expected)
-    return actual[-2:] == expected[-2:] and coverage >= 0.8
+    covered = sum(block.size for block in blocks)
+    matched = (
+        bool(expected)
+        and actual[-2:] == expected[-2:]
+        and covered / len(expected) >= 0.8
+    )
+
+    # Matching blocks end with a zero-size sentinel. The gaps in the Heard
+    # sequence are insertions or replacements, never missing reference words.
+    mismatches = []
+    cursor = 0
+    for block in blocks:
+        mismatches.extend((w.start, w.end) for w in words[cursor : block.b])
+        cursor = block.b + block.size
+    return Comparison(matched, mismatches)
+
+
+def matches(reference, heard):
+    return compare(reference, heard).matched
 
 
 def last_sound(samples):

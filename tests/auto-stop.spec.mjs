@@ -4,25 +4,16 @@ import { heardParts } from '../src/heard.ts'
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const auto = (page) => page.getByRole('switch', { name: 'Auto-stop recording' })
 
-test('Heard marks only different spoken tokens and preserves the original transcription', () => {
-  const marked = (reference, heard) => {
-    const parts = heardParts(reference, heard)
-    expect(parts.map((part) => part.text).join('')).toBe(heard)
-    return parts.filter((part) => part.mismatch).map((part) => part.text)
-  }
-  expect(
-    marked(
-      'Study for one hour or two hours, or life gets in the way.',
-      'Study for 1 hour or 2 hours, or life  gets in a way.',
-    ),
-  ).toEqual(['1', '2', 'a'])
-  expect(marked("Let's try that again.", 'LET’S try, that again!')).toEqual([])
-  expect(marked("Don't leave.", "Don't just leave!")).toEqual(['just'])
-  expect(marked('We are here.', 'We’re here.')).toEqual(['We’re'])
-  expect(marked('Very, very good.', 'Very good.')).toEqual([])
-  expect(marked('Try it again.', 'Try it it again.')).toEqual(['it'])
-  expect(marked('Take a step and take a breath.', 'Take a step, take the breath.')).toEqual(['the'])
-  expect(marked('Okay.', '')).toEqual([])
+test('Heard highlights only the supplied mismatch spans and preserves number formatting', () => {
+  const heard = '📚 Study for 1 hour or 2 hours, or life  gets in a way.'
+  const start = Array.from(heard.slice(0, heard.indexOf('a way'))).length
+  const parts = heardParts(heard, [[start, start + 1]])
+  expect(parts.map((part) => part.text).join('')).toBe(heard)
+  expect(parts.filter((part) => part.mismatch).map((part) => part.text)).toEqual(['a'])
+  expect(heardParts('Wait 15 minutes.', [])).toEqual([
+    { text: 'Wait 15 minutes.', mismatch: false },
+  ])
+  expect(heardParts('')).toEqual([])
 })
 
 test('Settings is reachable on a phone, saves changes and discards drafts', async ({ page }) => {
@@ -254,6 +245,7 @@ test('the final Heard text highlights the changed word without changing the stop
         matched: false,
         complete: false,
         heard: 'Good evening, everyone!',
+        mismatches: [[5, 12]],
       },
     }),
   )
@@ -291,6 +283,7 @@ test('live words update during speech, but a full preview cannot finish the take
         speech: true,
         quiet: !preview,
         matched: !partial,
+        mismatches: preview ? undefined : [[13, 15]],
         complete: !preview,
         heard: partial
           ? 'Good evening'

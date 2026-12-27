@@ -110,6 +110,10 @@ Daily Practice. Each device and site address has its own recording preference.
   may change. **Possible ending** means the words look close. **Ending
   detected** means the pause and final sound also passed the check. With the
   switch off, Smart checks words only at pauses.
+- **Heard** preserves Whisper’s wording and highlights differences using the
+  same comparison as Smart. English number words and their digit forms count
+  as a match, including “two” and “2”, “twenty-one” and “21”, and “one point
+  five” and “1.5”. A different value still appears highlighted.
 - **Silence** waits for a pause of 0.8, 1.2, 2, 3 or 4 seconds after it hears
   activity. It uses the microphone level in your browser. Background sounds
   can start or reset the timer.

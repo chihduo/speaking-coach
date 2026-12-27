@@ -32,6 +32,77 @@ def test_match_requires_coverage_and_ending(reference, heard, expected):
     assert ending.matches(reference, heard) is expected
 
 
+@pytest.mark.parametrize(
+    "written, spoken",
+    [
+        ("Wait 1 minute.", "Wait one minute."),
+        ("2", "Two!"),
+        ("Practice 15 minutes.", "Practice fifteen minutes."),
+        ("Use 21 days.", "Use twenty-one days."),
+        ("Chapter 42.", "Chapter forty two."),
+        ("0 mistakes", "zero mistakes"),
+        ("105", "one hundred and five"),
+        ("100 days", "a hundred days"),
+        ("Spend 1.5 hours.", "Spend one point five hours."),
+        ("1.05", "one point zero five"),
+        ("2 million", "two million"),
+        ("1,234", "one thousand two hundred thirty-four"),
+        ("Count 1, 2, 3.", "Count one, two, three."),
+        ("Stay for 2 hours, then 2 minutes.", "Stay for two hours, then two minutes."),
+    ],
+)
+def test_equivalent_numbers_match_in_both_directions(written, spoken):
+    assert ending.compare(written, spoken) == ending.Comparison(True, [])
+    assert ending.compare(spoken, written) == ending.Comparison(True, [])
+
+
+@pytest.mark.parametrize(
+    "reference, heard, marked",
+    [
+        (
+            "Study for one hour or two hours, or life gets in the way.",
+            "Study for 1 hour or 2 hours, or life  gets in a way.",
+            ["a"],
+        ),
+        ("Let's try that again.", "LET’S try, that again!", []),
+        ("Don't leave.", "Don't just leave!", ["just"]),
+        ("We are here.", "We’re here.", ["We’re"]),
+        ("Very, very good.", "Very good.", []),
+        ("Try it again.", "Try it it again.", ["it"]),
+        ("Take a step and take a breath.", "Take a step, take the breath.", ["the"]),
+        ("Okay.", "", []),
+        ("Choose twenty-one.", "Choose 22.", ["22"]),
+        ("Choose 22.", "Choose twenty-one.", ["twenty-one"]),
+        ("Read chapter one.", "📖 Read chapter 2.", ["2"]),
+        ("Take two.", "Take too.", ["too"]),
+        ("Wait for me.", "Wait 4 me.", ["4"]),
+        ("One room.", "01 room.", ["01"]),
+        ("B2", "B two", ["B", "two"]),
+        ("1.5", "1.05", ["1.05"]),
+        ("one five", "1.5", ["1.5"]),
+    ],
+)
+def test_heard_highlights_use_the_same_alignment(reference, heard, marked):
+    comparison = ending.compare(reference, heard)
+    assert [heard[a:b] for a, b in comparison.mismatches] == marked
+
+
+def test_distinct_numbers_do_not_bypass_the_ending_or_coverage_checks():
+    assert not ending.matches(
+        "Read this page for twenty-one minutes.", "Read this page for 31 minutes."
+    )
+    assert not ending.matches("Count to twelve.", "Count to one two.")
+    assert not ending.matches(
+        "Study for one hour or two hours, or life gets in the way.",
+        "Study for 1 hour or 2 hours, or life gets in a way.",
+    )
+    assert ending.matches(
+        "Study for one hour or two hours, or life gets in the way.",
+        "Study for 1 hour or 2 hours, or life gets in the way.",
+    )
+    assert not ending.matches("I plan to read for two hours.", "2 hours.")
+
+
 def test_pause_measures_only_consecutive_quiet_frames_at_the_end(monkeypatch):
     from faster_whisper import vad
 
@@ -157,6 +228,25 @@ def test_completion_only_checks_pauses_and_returns_flags(monkeypatch, caplog):
             assert "timing" not in pending and not pending["complete"]
             scorer.check_ending.assert_not_called()
             state.return_value = ending.Pause(True, 192)
+            # Digits and number words share the comparison, but the transcript
+            # and the reference passed to the final sound check stay unchanged.
+            number = "Practice for fifteen minutes."
+            reader.recognize.return_value = "Practice for 15 minutes."
+            p = (await client.post(url, json=preview | {"text": number})).json()
+            assert p["matched"] and not p["complete"] and "mismatches" not in p
+            scorer.check_ending.assert_not_called()
+            scorer.check_ending.return_value = ending.SoundTiming("confirmed")
+            verdict = (await client.post(url, json=final | {"text": number})).json()
+            assert verdict["complete"] and verdict["matched"]
+            assert verdict["heard"] == "Practice for 15 minutes."
+            assert verdict["mismatches"] == []
+            assert scorer.check_ending.call_args.args[1] == number
+            scorer.check_ending.reset_mock()
+            reader.recognize.return_value = "Practice for 16 minutes."
+            verdict = (await client.post(url, json=final | {"text": number})).json()
+            assert not verdict["complete"] and not verdict["matched"]
+            assert verdict["mismatches"] == [[13, 15]]
+            scorer.check_ending.assert_not_called()
             reader.recognize.return_value = "Different words."
             mismatch = (await client.post(url, json=final)).json()
             assert mismatch["heard"] == "Different words."
