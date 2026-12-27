@@ -669,6 +669,135 @@ test('Daily Practice transcript adds an exercise, permits edits and removes only
   expect(sent).toEqual([{ id: lesson }])
 })
 
+test('Full transcript removes one repeated line independently of a manually added exercise', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 360, height: 780 })
+  await fixture(page, request, { sync: 'lesson-removal' })
+  const server = await lessonSync(page)
+  await page.goto('/#daily')
+  await button(page, 'Start lesson').click()
+  await button(page, 'Full transcript').click()
+  const dialog = page.getByRole('dialog')
+  const rows = dialog.locator('.lessonTranscript .row')
+  await expect(rows.locator('span')).toHaveText([first, first, second])
+  const repeated = rows.nth(1)
+  const stamp = await repeated.locator('.transcriptPreview').textContent()
+  await page.getByLabel('Search transcript').fill('learned')
+  await repeated.locator('[title="Remove from transcript"]').click()
+  await expect(rows).toHaveCount(1)
+  await expect(rows.locator('.transcriptPreview')).not.toHaveText(stamp)
+  await rows.locator('[title="Add as exercise"]').click()
+  const manual = 'A new exercise for later.'
+  await page.getByLabel('Exercise text').fill(manual)
+  await button(page, 'Add exercise').click()
+  await expect(page.locator('.sentence p')).toHaveText(manual)
+  const sidebar = page.locator('.dailySidebar')
+  await button(sidebar, 'Remove exercise 3').click()
+  await expect(page.locator('.sentence p')).toHaveText(second)
+  await expect(sidebar.locator('li')).toHaveCount(2)
+  await page.locator('.syncButton').click()
+  await button(page, 'Turn on sync').click()
+  await expect(page.locator('.syncButton')).toHaveText('Saved')
+  const course = server.data.practice.sessions.find((s) => s.original?.course).original.course
+  expect(course.removedTranscript).toEqual([1])
+  expect(course.exercises[2].removed).toBe(true)
+  await page.reload()
+  await button(page, 'Full transcript').click()
+  await expect(rows.locator('span')).toHaveText([first, second])
+  await button(dialog, 'Removed (2)').click()
+  await expect(rows.nth(1)).toContainText(manual)
+  await button(dialog, 'Restore to transcript at ' + stamp).click()
+  await dialog.locator('[title="Restore exercise"]').click()
+  await expect(dialog).toContainText('No removed items')
+  await button(dialog, 'Transcript').click()
+  await expect(rows.locator('span')).toHaveText([first, first, second])
+  await button(dialog, 'Close').click()
+  await button(page, 'Next exercise').click()
+  await expect(page.locator('.sentence p')).toHaveText(manual)
+})
+
+test('removing the current exercise preserves its take and bookmarks and recalculates progress', async ({
+  page,
+  request,
+}) => {
+  const { takes } = await fixture(page, request)
+  await page.goto('/#daily')
+  await button(page, 'Start lesson').click()
+  await expect(button(page, 'Play sentence')).toBeEnabled()
+  await page
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'take.wav', mimeType: 'audio/wav', buffer: takes[0] })
+  await expect(page.locator('.scorecard')).toBeVisible({ timeout: 15000 })
+  await button(page, 'Add to favorites').click()
+  await button(page, 'Save word').click()
+  const session = async () => (await state(page)).sessions.find((s) => s.original?.course)
+  const saved = await session()
+  await button(page, 'Full transcript').click()
+  const dialog = page.getByRole('dialog')
+  await button(dialog, 'Exercises').click()
+  await button(dialog, 'Remove exercise 1').click()
+  await expect(button(dialog, 'Remove exercise 1')).toBeDisabled()
+  await expect(dialog).toContainText('Keep one exercise')
+  await button(dialog, 'Close').click()
+  const sidebar = page.locator('.dailySidebar')
+  await expect(button(sidebar, 'Remove exercise 1')).toBeDisabled()
+  await expect(sidebar).toContainText('0 of 1 practiced')
+  await expect(page.locator('.sentence p')).toHaveText(second)
+  await button(page, 'Home').click()
+  const card = page.locator('.modeCard').filter({ hasText: 'Daily Practice' })
+  await expect(card).toContainText('Exercise 1 of 1 · 0 practiced')
+  await page.reload()
+  await button(card, 'Continue').click()
+  await expect(page.locator('.sentence p')).toHaveText(second)
+  expect(await session()).toMatchObject({
+    history: saved.history,
+    favorites: saved.favorites,
+    wordFavorites: saved.wordFavorites,
+  })
+  await button(page, 'Full transcript').click()
+  await expect(dialog.locator('.lessonTranscript .row')).toHaveCount(3)
+  await button(dialog, 'Removed (1)').click()
+  await dialog.locator('[title="Restore exercise"]').click()
+  await button(dialog, 'Close').click()
+  await expect(sidebar).toContainText('1 of 2 practiced')
+  await button(page, 'Previous exercise').click()
+  await expect(page.locator('.sentence p')).toHaveText(first)
+  await expect(button(page, 'Replay my recording')).toBeEnabled()
+})
+
+test('podcasts retain transcript lines when a sentence is removed from practice', async ({
+  page,
+  request,
+}) => {
+  await fixture(page, request)
+  await page.goto('/#podcasts')
+  await button(page, 'Start lesson').click()
+  const sidebar = page.locator('.dailySidebar')
+  await expect(button(page, 'Play sentence')).toBeEnabled()
+  await page.getByLabel('Sentence position').fill('0.5')
+  await button(sidebar, 'Remove sentence from practice 2').click()
+  await expect(button(page, 'Resume sentence')).toBeEnabled()
+  expect(Number(await page.getByLabel('Sentence position').inputValue())).toBeCloseTo(0.5, 2)
+  await button(page, 'Next sentence').click()
+  await expect(page.locator('.sentence p')).toHaveText(second)
+  await button(page, 'Full transcript').click()
+  const dialog = page.getByRole('dialog')
+  const rows = dialog.locator('.lessonTranscript .row')
+  await expect(rows.locator('span')).toHaveText([first, first, second])
+  await rows.last().locator('[title="Remove from transcript"]').click()
+  await page.reload()
+  await expect(page.locator('.sentenceLabel')).toContainText('Sentence 2 of 2')
+  await expect(page.locator('.sentence p')).toHaveText(second)
+  await button(page, 'Full transcript').click()
+  await expect(rows.locator('span')).toHaveText([first, first])
+  await button(dialog, 'Removed (2)').click()
+  await dialog.locator('[title="Restore to practice"]').click()
+  await button(dialog, 'Close').click()
+  await expect(page.locator('.sentenceLabel')).toContainText('Sentence 3 of 3')
+})
+
 test('Daily Practice can cancel imports, retain the playlist on errors and return to the studio', async ({
   page,
   request,

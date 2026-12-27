@@ -242,9 +242,11 @@ export function usePractice(settings: Settings, navigation: Navigation) {
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
   const [loading, setLoading] = useState(true)
+  // References only read the audio and ranges. A list change should keep
+  // the current clip and any previously prepared clips ready for playback.
   const refs = useMemo(
     () => new References(lines, voice, speed, source),
-    [lines, voice, speed, source],
+    [lines, voice, speed, source?.metadata.ranges, source?.load],
   )
   const active = useRef(new AbortController())
   const mic = useRef<Recording | undefined>(undefined)
@@ -406,13 +408,8 @@ export function usePractice(settings: Settings, navigation: Navigation) {
 
   useEffect(() => {
     if (!inPractice || !restored || checkingPodcast) return
-    function prepareNext() {
-      const next = order[lineNumber(index)]
-      if (!item && next !== undefined && !takes.has(next)) void refs.get(next).catch(() => {})
-    }
     if (take) {
       setLoading(false)
-      prepareNext()
       return
     }
     let valid = true
@@ -434,7 +431,6 @@ export function usePractice(settings: Settings, navigation: Navigation) {
       const value = await refs.get(index)
       if (!valid) return
       setClip(value)
-      prepareNext()
     }
     prepare()
       .catch((e) => {
@@ -446,19 +442,20 @@ export function usePractice(settings: Settings, navigation: Navigation) {
     return () => {
       valid = false
     }
-  }, [
-    inPractice,
-    refs,
-    index,
-    reload,
-    order,
-    takes,
-    take,
-    phrase,
-    restored,
-    checkingPodcast,
-    item?.index,
-  ])
+  }, [inPractice, refs, index, reload, take, phrase, restored, checkingPodcast, item?.index])
+
+  const nextIndex = item ? undefined : order[lineNumber(index)]
+  useEffect(() => {
+    if (
+      inPractice &&
+      restored &&
+      !checkingPodcast &&
+      clip &&
+      nextIndex !== undefined &&
+      !takes.has(nextIndex)
+    )
+      void refs.get(nextIndex).catch(() => {})
+  }, [inPractice, restored, checkingPodcast, clip, nextIndex, takes, refs])
 
   useEffect(() => {
     const leave = () => {
@@ -608,6 +605,7 @@ export function usePractice(settings: Settings, navigation: Navigation) {
     } else {
       const exercise = course.exercises[target]
       if (!exercise || (removed && (order.length <= 1 || !order.includes(target)))) return
+      if (removed) wordRequest.current++
       next.exercises = course.exercises.slice()
       next.exercises[target] = { ...exercise, removed: removed || undefined }
     }
@@ -835,7 +833,7 @@ export function usePractice(settings: Settings, navigation: Navigation) {
   function reviewCoachLine(scriptId: string, line: number) {
     const idx = sessions.findIndex((s) => s.id === scriptId)
     const source = sessions[idx]
-    if (busy || !source?.history.has(line)) return
+    if (busy || !source || !practiceHistory(source).has(line)) return
     if (source.script.original?.course) {
       openCourse(scriptId, line)
       return

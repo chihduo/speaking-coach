@@ -326,7 +326,16 @@ repetitions. Automatic text and timing can be wrong, especially with fast speech
   times. Saving a change resets only this exercise's recording and grades.
   Changing the text also removes its word bookmarks.
 - **Full transcript** lets you search and play any line. Use **+** to add
-  a missing exercise, including a line from an explanation.
+  a missing exercise, including a line from an explanation. The trash
+  button next to **+** removes just that transcript line. Exercises and
+  instructor comments stay available.
+- To remove an exercise, including one you added, use the trash button in
+  the sidebar or open **Full transcript → Exercises** (**Practice** in
+  English Podcast). The lesson skips the exercise and excludes it from
+  progress. Keep at least one exercise in each lesson.
+- In all three courses, **Full transcript → Removed** lets you restore
+  a line or exercise in its original position. Removing an exercise keeps
+  its recordings, scores and favorites.
 - **Remove lesson** deletes the lesson, its media, bookmarks and practice
   history. Linked devices receive these changes through private sync.
 

@@ -85,7 +85,7 @@ export function LessonTools({ p, show, dialogOpen }: Props & { dialogOpen: boole
   )
 }
 
-const keepOne = 'Keep one practice item. Add or restore another first.'
+const keepOne = 'Keep one exercise. Add or restore another first.'
 
 function RemoveExercise({
   p,
@@ -438,7 +438,7 @@ function LessonLines({
       </div>
       <p className="lessonListHint">
         {view === 'transcript'
-          ? 'Use + to add an exercise. Removing a line here only changes the transcript.'
+          ? 'Use + to add an exercise. The trash button removes the line from the transcript only.'
           : view === 'removed'
             ? 'Restore items to their original positions. Recordings and favorites are kept.'
             : p.order.length === 1
