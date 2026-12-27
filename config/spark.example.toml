@@ -1,0 +1,4 @@
+# Optional private coaching over SSH. Copy to config/spark.toml after setup.
+enabled = false
+host = "user@your-spark"
+port = 22

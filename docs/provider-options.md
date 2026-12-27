@@ -12,7 +12,7 @@ services. Downloads, storage, and CPU time are the main local costs.
 | Measure intonation | [Praat](https://praat.org/manual/how_to_choose_a_pitch_analysis_method.html) through [Parselmouth](https://parselmouth.readthedocs.io/en/stable/). Inspect the pitch track and voicing gaps. | Benchmark a browser pitch tracker if device setup or latency limits adoption. Keep the same test clips. |
 | Identify words | [faster-whisper](https://github.com/SYSTRAN/faster-whisper) runs [Whisper small.en](https://huggingface.co/Systran/faster-whisper-small.en) locally on CPU for imports. Pronunciada aligns the reviewed sentence for word replay. | Compare models on accents, background noise and recordings with multiple speakers. |
 | Assess pronunciation | [Pronunciada](https://pypi.org/project/pronunciada/1.3.1/) with the local Q4 model. Rank US English words by continuous grade, compare sounds in IPA, show word stress and align both clips for replay. | Test broader accent support and validate sound suggestions with human listeners before expanding. |
-| Explain a difference | Local rules select one cue from measured evidence. | Consider a language model only when more varied explanations improve practice. Keep cue selection local. |
+| Explain a difference | Local rules select one cue from measured evidence. | The optional private Spark expands a selected cue into a drill. The app keeps cue selection and all scoring local. |
 
 To compare voices before installing anything, try the [Kokoro demo](https://huggingface.co/spaces/webml-community/kokoro-web)
 and the [Azure Voice Gallery](https://aka.ms/speechstudio/voicegallery) with the same public sample sentence.
@@ -51,6 +51,7 @@ formats inside the adapters. The session code sees these contracts.
 | `transcription` | One 16 kHz mono English audio chunk | Recognized words with start and end times relative to the chunk |
 | `pronunciation` | Reference or take, sample rate and known script for a supported locale | Word times on both clips. For a take, status, optional word grades out of 10, IPA comparisons, articulation tips, stress and a suggested word index |
 | `coach` | Selected finding and supporting measurements | One suggestion and an optional replay span |
+| [Private Spark](spark.md) | One line, its existing cue and target, context and recurrence counts, on request | An explanation, warm-up, three practice sentences and a listening check |
 
 Use seconds from the start of the original clip for all time spans, matching the Web Audio playback clock.
 Keep the trim offset for mapping analysis back to playback. When multiple providers become available, include provider, model version, and locale with results. Represent unavailable features as

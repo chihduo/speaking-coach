@@ -744,6 +744,35 @@ export function usePractice(settings: Settings, navigation: Navigation) {
     return true
   }
 
+  function reviewCoachLine(scriptId: string, line: number) {
+    const idx = sessions.findIndex((s) => s.id === scriptId)
+    const source = sessions[idx]
+    if (busy || !source?.history.has(line)) return
+    if (source.script.original?.course) {
+      openCourse(scriptId, line)
+      return
+    }
+    prepareReference()
+    setPractice((current) => ({
+      ...current,
+      activeScript: idx,
+      sessions: current.sessions.map((s) =>
+        s.id === scriptId ? { ...s, index: line, videoProgress: 0 } : s,
+      ),
+    }))
+    navigate('studio')
+  }
+
+  async function startDrill(target: string, lines: string[]) {
+    if (busy) return
+    const date = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+    const title = 'Drill · ' + (target ? target + ' · ' : '') + date
+    if (await saveScript(title, lines, false)) {
+      navigate('studio')
+      window.scrollTo(0, 0)
+    }
+  }
+
   async function saveOriginal(title: string, lines: string[], original: Original, media?: Media) {
     const updated: PracticeScript = { kind: 'original', title, lines, original, sections: [] }
     if (media) {
@@ -1028,6 +1057,9 @@ export function usePractice(settings: Settings, navigation: Navigation) {
     script,
     selectScript,
     saveScript,
+    startDrill,
+    reviewCoachLine,
+    spark: settings.spark === true,
     clearSession,
     lines,
     index,

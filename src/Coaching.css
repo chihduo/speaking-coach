@@ -1,0 +1,270 @@
+.takeCoach,
+.homeCoach {
+  --coach-ink: #185a51;
+  --coach-line: #d6e7e2;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #345551;
+  overflow-wrap: anywhere;
+}
+.takeCoach {
+  padding: 16px 17px;
+  border: 1px solid var(--coach-line);
+  border-radius: 14px;
+  margin-bottom: 18px;
+}
+.coachHeading,
+.drillButtons,
+.drillButtons span,
+.planToggle,
+.coachContrast {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.coachHeading,
+.takeCoach h3,
+.homeCoach h3,
+.takeCoach h4,
+.homeCoach h4,
+.homeCoach b {
+  color: var(--coach-ink);
+}
+.coachHeading h3,
+.takeCoach h4,
+.homeCoach h4 {
+  font-size: 14px;
+  font-weight: 680;
+  line-height: 1.4;
+}
+.takeCoach p,
+.homeCoach p {
+  margin-top: 7px;
+  line-height: 1.55;
+}
+.focusChoice {
+  margin: 12px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  align-items: center;
+  font-size: 13px;
+  color: #47625e;
+}
+.focusChoice select {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid #b5d1c9;
+  border-radius: 9px;
+  padding: 8px 10px;
+  flex: auto;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+}
+.drillButtons {
+  flex-wrap: wrap;
+  margin: 14px 0 8px;
+  gap: 9px 15px;
+}
+.drillButtons button {
+  min-height: 38px;
+  height: auto;
+  font-size: 13px;
+  white-space: normal;
+}
+.drillButtons .outline {
+  padding: 9px 14px;
+  border-color: #a8cec3;
+}
+.drillButtons span {
+  font-size: 13px;
+}
+.takeCoach .coachFine,
+.homeCoach .coachFine {
+  font-size: 12px;
+  color: #576e69;
+}
+.drillResult h4,
+.practiceStats h4 {
+  margin-top: 14px;
+}
+ol.drillLines,
+ol.daySteps {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  height: auto;
+  max-height: none;
+  overflow: visible;
+  border: 0;
+}
+.drillLines li,
+.daySteps li {
+  margin: 0;
+  border: 0;
+  padding: 0;
+  line-height: 1.55;
+}
+.daySteps b {
+  display: block;
+  margin-bottom: 3px;
+}
+.drillLines li {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  color: #183f3b;
+  background: #eff7f5;
+  padding: 9px 12px;
+  border-radius: 10px;
+}
+.drillLines li span {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 670;
+  color: #216c61;
+}
+.homeCoach {
+  margin: 22px 0 -7px;
+  background: white;
+  border-radius: 16px;
+  border: 1px solid var(--coach-line);
+  box-shadow: 0 2px 5px #1c554309;
+}
+.planToggle {
+  padding: 16px 20px;
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  border-radius: 16px;
+  font-size: 16px;
+  font-weight: 690;
+  gap: 12px;
+  color: var(--ink);
+}
+.planToggle svg {
+  color: var(--teal);
+  flex: none;
+}
+.planToggle small {
+  margin-left: auto;
+  background: #edf7f3;
+  color: #216c61;
+  border-radius: 16px;
+  padding: 3px 11px;
+  font-size: 12px;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.planToggle[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+.homeCoach #planBody {
+  border-top: 1px solid var(--coach-line);
+  padding: 22px;
+}
+.dayGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 26px;
+}
+.homeCoach h3 {
+  font-size: 17px;
+  line-height: 1.4;
+}
+.homeCoach blockquote {
+  margin: 12px 0 16px;
+  padding: 10px 14px;
+  border-left: 3px solid #70b2a2;
+  background: #f3f9f7;
+  color: #204840;
+}
+.practiceStats {
+  background: #f4f9f7;
+  border-radius: 12px;
+  padding: 17px;
+  align-self: start;
+}
+.practiceStats dl {
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+  margin: 14px 0;
+}
+.practiceStats dl div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.practiceStats dt {
+  font-size: 12px;
+}
+.practiceStats dd {
+  margin: 0;
+  color: #154e45;
+  font-size: 24px;
+  font-weight: 690;
+  font-variant-numeric: tabular-nums;
+}
+.coachWeek {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.4;
+  margin: 11px 0 15px;
+  font-variant-numeric: tabular-nums;
+}
+.coachWeek > div {
+  flex: 1;
+}
+.coachWeek > div > div {
+  height: 54px;
+  margin: 5px auto;
+  display: flex;
+  align-items: end;
+  max-width: 20px;
+  background: #e1ece9;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.coachWeek i {
+  width: 100%;
+  background: #218477;
+  border-radius: 5px;
+}
+.coachWeek > div:last-child {
+  font-weight: 740;
+  color: #0b665d;
+}
+.coachContrast {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--coach-line);
+  padding: 8px 0;
+  font-size: 13px;
+}
+@media (max-width: 760px) {
+  .dayGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 19px;
+  }
+  .homeCoach #planBody,
+  .takeCoach,
+  .practiceStats {
+    padding: 14px;
+  }
+  .planToggle {
+    padding: 14px;
+    gap: 8px;
+    font-size: 14px;
+  }
+  .planToggle small {
+    padding: 3px 8px;
+  }
+  .homeCoach {
+    margin: 16px 0 0;
+  }
+}

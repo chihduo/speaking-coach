@@ -501,6 +501,37 @@ Select **Hear “try”**, listen for the stressed vowel and try holding it
 a little longer in the full sentence. Check suggested omissions by ear too.
 The model can miss a quickly spoken word.
 
+### AI coach
+
+With [private Spark coaching](docs/spark.md) enabled, open **Practice
+report → AI coach** after a take. If the model could not reliably match
+the sentence, try recording it again first.
+
+1. Select a practice focus when the report offers more than one. Choose
+   everyday conversation, teaching a class or an academic presentation.
+2. Choose **Generate practice sentences**. Read the short explanation
+   and try the warm-up. The three new sentences give you a way to practice
+   the same point in different contexts.
+3. **Practice in Studio** saves the three lines as an ordinary script.
+   Listen, record and check the usual report. Existing lessons stay in
+   your library. A saved drill follows your normal sync preferences.
+
+![Academic presentation exercise generated for a synthetic English greeting](docs/screenshots/spark-exercise.png)
+
+After saving a take, open **Home → Progress & daily plan**. The five-minute
+plan picks a recurring sound difference across recent lines or a recent
+practice cue. **Open original line** returns to the source for a retry.
+You can use the plan even while the Spark is offline.
+
+![Recent practice and a five-minute plan for matching the rhythm of a greeting](docs/screenshots/spark-plan.png)
+
+The summary covers up to 60 recently practiced sentences. It counts
+dated attempts by local day and charts the last week. For each line with
+comparable scores it measures the change from the first scored attempt
+to the latest take at the same speed and voice, then averages those changes.
+Sound patterns count each line once per contrast, using the latest report
+and skipping unclear estimates. Use these patterns to choose what to rehearse.
+
 ### Rhythm and stress
 
 ![Expanded Rhythm and stress panel with eight cues and paired timing, pitch and level measurements for the first five words](docs/screenshots/rhythm-stress.png)
@@ -709,6 +740,7 @@ The browser and the computer running the coach may be different devices.
 | Speech host | The browser requests the current and upcoming text references. For imports it sends individual audio segments and reviewed text for analysis. Local transcription sends short mono chunks to Whisper. Each take sends mono audio and, when pronunciation is enabled, the sentence, voice and speed. The speech endpoints process requests in memory. |
 | Smart auto-stop | At a pause, the browser sends the script line and audio so far to the private speech host. Enabling **Live transcript** also sends snapshots while you speak. Checks run in memory even if you later discard the take. The transcript stays out of saved takes, grades and sync. Manual and Silence modes only send the completed take. |
 | YouTube | Playlist courses request visible thumbnails through the host. Refresh requests the course’s playlist indexes. Starting an import requests the selected video, audio and captions. The importer sends no practice recordings, scripts or browser cookies to YouTube and has no persistent media cache. |
+| Optional AI coach | On request, the private Spark receives one practice line, its focus and cue, exercise setting and recurrence counts over SSH. The ordinary report works independently. Generated exercises become part of the library only when you choose **Practice in Studio**. See [Spark setup](docs/spark.md). |
 | Optional sync | The private host stores a copy of practice data, including saved recordings and imported media. See [storage and recovery](docs/private-access.md#storage-and-recovery) for file locations and backups. |
 
 Anyone using the same browser profile can replay saved takes. Use a private

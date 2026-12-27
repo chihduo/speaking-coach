@@ -16,6 +16,7 @@ import type { Advice, RhythmRow } from './assessment'
 import type { Scores, Take } from './session'
 import type { Practice } from './usePractice'
 import type { SoundProfile } from './useSoundProfile'
+import { TakeCoach } from './Coaching'
 import { SectionHeading } from './SectionHelp'
 import './Report.css'
 
@@ -508,6 +509,7 @@ export function Report({ p, linked }: { p: Practice; linked: boolean }) {
             <Scorecard scores={scores} previous={take.previousScores} />
           )}
           <NextTake p={p} tips={phrase.tips} />
+          {p.spark && <TakeCoach key={phrase.archiveId} p={p} phrase={phrase} />}
           {ready && <RhythmPanel rows={phrase.rows} p={p} />}
         </>
       )}

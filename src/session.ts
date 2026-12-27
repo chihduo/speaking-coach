@@ -11,6 +11,7 @@ export type Settings = {
   pronunciation?: boolean
   transcription?: boolean
   smartStop?: boolean
+  spark?: boolean
   youtube?: boolean
   sync?: string
 }

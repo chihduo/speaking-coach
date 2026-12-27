@@ -13,6 +13,7 @@ import { latestLesson, lessonsFor, modes, type PracticeMode } from './practiceMo
 import type { Session } from './practiceStorage'
 import type { Practice } from './usePractice'
 import { lessonRoute, tabRoute, type Navigation } from './navigation'
+import { HomeCoach } from './Coaching'
 import { ModeCover } from './ModeCover'
 
 type Props = {
@@ -235,6 +236,7 @@ export function Home({ p, visit }: Omit<Props, 'navigation'>) {
           {p.storageWarning}
         </p>
       )}
+      {p.spark && <HomeCoach p={p} />}
       <div className="modeGrid">
         {modes.map((mode) =>
           mode.kind === 'favorites' ? (

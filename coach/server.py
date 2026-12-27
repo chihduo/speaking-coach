@@ -20,7 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import ending, sync, youtube
+from . import ending, spark, sync, youtube
 from .analysis import BadTake, Summary
 from .desktop import portable_html
 from .models import ROOT
@@ -103,7 +103,9 @@ def create_app(providers: Providers | None = None):
     audio_paths = {"/api/completion", "/api/take", "/api/transcribe", "/api/original"}
     paths = {"/api/settings", "/api/reference", "/api/youtube", *audio_paths}
     paths.update({"/api/daily", "/api/daily/lesson", "/api/daily/thumbnail"})
-    paths.update({"/api/playlists", "/api/playlists/lesson", "/api/playlists/thumbnail"})
+    paths.update(
+        {"/api/playlists", "/api/playlists/lesson", "/api/playlists/thumbnail"}
+    )
 
     @app.get("/microphone.html")
     def download(request: Request):
@@ -150,6 +152,8 @@ def create_app(providers: Providers | None = None):
                 return JSONResponse({"detail": "Use a JSON request."}, status_code=415)
             length = request.headers.get("content-length", "")
             limit = 2_000_000 if request.url.path in audio_paths else 4096
+            if request.url.path == "/api/coach":
+                limit = 8192
             if request.url.path == "/api/sync":
                 limit = sync.MAX_JSON
             if not length.isdecimal() or len(length) > 9 or int(length) > limit:
@@ -180,12 +184,21 @@ def create_app(providers: Providers | None = None):
 
     app.include_router(sync.router)
 
+    @app.post("/api/coach")
+    def coach_drill(evidence: spark.Evidence, request: Request, store: sync.OwnerStore):
+        coach = getattr(request.app.state, "spark", None)
+        if coach is None:
+            raise HTTPException(503, "Private coaching is disabled.")
+        return coach.generate(evidence)
+
     @app.get("/api/settings")
     def settings(request: Request):
         services = app.state.providers
         store = getattr(app.state, "sync", None)
+        owner = store and store.allowed(request)
         return {
-            **({"sync": store.account} if store and store.allowed(request) else {}),
+            **({"sync": store.account} if owner else {}),
+            **({"spark": True} if owner and getattr(app.state, "spark", None) else {}),
             "voices": services.voice.voices,
             "voice": services.default_voice,
             "transcription": services.transcription is not None,
@@ -299,7 +312,10 @@ def create_app(providers: Providers | None = None):
             # A partial transcript can guess an ending. Only a fresh pause
             # snapshot with a confirmed final sound can end a recording early.
             complete = (
-                not preview and quiet and matched and scorer.supports_ending(samples, part.text)
+                not preview
+                and quiet
+                and matched
+                and scorer.supports_ending(samples, part.text)
             )
         except Exception:  # noqa: BLE001 - never log private speech model inputs
             raise HTTPException(503, "Couldn’t check this pause.") from None

@@ -55,6 +55,7 @@ def main():
         from .server import app
 
         if args.sync:
+            from .spark import Spark
             from .sync import Store
 
             owner = status.get("User", {}).get(str(node["UserID"]), {}).get("LoginName")
@@ -63,6 +64,7 @@ def main():
             app.state.sync = Store(
                 ROOT / "data" / "sync", owner, f"https://{name}:8443"
             )
+            app.state.spark = Spark.configured()
         cfg = uvicorn.Config(
             app,
             access_log=False,
