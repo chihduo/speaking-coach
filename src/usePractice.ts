@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { markOnset } from './phraseTiming'
-import { repairSentenceCuts } from './sentenceCuts'
+import { practiceOrder, repairPodcast, repairSentenceCuts, sentenceNumber } from './sentenceCuts'
+import { inspectPodcast } from './original'
 import {
   AutoStop,
   readRecordingPreferences,
@@ -212,6 +213,15 @@ export function usePractice(settings: Settings, navigation: Navigation) {
   const last = history.get(index)
   const previous = last?.voice === voice && last.speed === speed ? last : undefined
   const { lines } = script
+  const order = practiceOrder(script)
+  const lineNumber = (i: number) => sentenceNumber(script, i)
+  const [checkedPodcast, setCheckedPodcast] = useState<PracticeScript>()
+  const checkingPodcast = !!(
+    course &&
+    module?.kind === 'playlist' &&
+    module.strategy === 'sentences' &&
+    checkedPodcast !== script
+  )
   const section = script.sections.filter((part) => part.start <= index).at(-1)
   const [generatedClip, setClip] = useState<Clip>()
   const phrase = takes.get(index)
@@ -230,7 +240,7 @@ export function usePractice(settings: Settings, navigation: Navigation) {
   const mic = useRef<Recording | undefined>(undefined)
   const timeout = useRef<number | undefined>(undefined)
   const [writing, setWriting] = useState(false)
-  const storing = writing || (inPractice && !restored)
+  const storing = writing || (inPractice && !restored) || checkingPodcast
   const busy = mode !== 'idle' || storing
 
   const [selectedWord, setSelectedWord] = useState<number>()
@@ -351,11 +361,44 @@ export function usePractice(settings: Settings, navigation: Navigation) {
     }
   }, [inPractice, restored, id, lines, history])
 
+  // Do this before requesting a reference. A false line in a pause would
+  // otherwise fail pitch extraction, including when resuming on that line.
   useEffect(() => {
-    if (!inPractice || !restored) return
+    if (!checkingPodcast || !restored || !source) return
+    const controller = new AbortController()
+    const { signal } = controller
+    const load = source.load
+    async function inspect() {
+      try {
+        const media = await load()
+        signal.throwIfAborted()
+        const result = await inspectPodcast(script, media, signal, !!settings.transcription)
+        if (signal.aborted || !result) return
+        setPractice((current) => {
+          const at = current.sessions.findIndex((s) => s.id === id && s.script === script)
+          if (at < 0) return current
+          const row = current.sessions[at]
+          const repair = repairPodcast(row, result.transcript, result.gaps)
+          if (!repair) return current
+          const updated = current.sessions.slice()
+          updated[at] = { ...row, ...repair }
+          return { ...current, sessions: updated }
+        })
+      } catch {
+        // The reference loader handles missing audio. Verification is optional.
+      } finally {
+        if (!signal.aborted) setCheckedPodcast(script)
+      }
+    }
+    void inspect()
+    return () => controller.abort()
+  }, [checkingPodcast, restored, source, script, id, settings.transcription])
+
+  useEffect(() => {
+    if (!inPractice || !restored || checkingPodcast) return
     function prepareNext() {
-      if (!item && index + 1 < lines.length && !takes.has(index + 1))
-        void refs.get(index + 1).catch(() => {})
+      const next = order[lineNumber(index)]
+      if (!item && next !== undefined && !takes.has(next)) void refs.get(next).catch(() => {})
     }
     if (take) {
       setLoading(false)
@@ -393,7 +436,19 @@ export function usePractice(settings: Settings, navigation: Navigation) {
     return () => {
       valid = false
     }
-  }, [inPractice, refs, index, reload, lines, takes, take, phrase, restored, item?.index])
+  }, [
+    inPractice,
+    refs,
+    index,
+    reload,
+    order,
+    takes,
+    take,
+    phrase,
+    restored,
+    checkingPodcast,
+    item?.index,
+  ])
 
   useEffect(() => {
     const leave = () => {
@@ -675,13 +730,13 @@ export function usePractice(settings: Settings, navigation: Navigation) {
     if (removed && target?.word === mark.word) removeReviewItem()
   }
 
-  const position = queue?.cursor ?? index
-  const length = queue?.items.length ?? lines.length
+  const position = queue?.cursor ?? lineNumber(index) - 1
+  const length = queue?.items.length ?? order.length
   function step(offset: number) {
     const target = position + offset
     if (busy || target < 0 || target >= length) return
     if (queue) practiceFavorites(queue.items, target)
-    else change({ index: target })
+    else change({ index: order[target] })
   }
 
   function selectScript(i: number) {
@@ -1018,6 +1073,9 @@ export function usePractice(settings: Settings, navigation: Navigation) {
     saveExercise,
     queue,
     step,
+    order,
+    lineNumber,
+    checkingPodcast,
     position,
     length,
     practiceFavorites,

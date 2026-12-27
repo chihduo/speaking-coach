@@ -1,5 +1,11 @@
 import { test, expect } from '@playwright/test'
-import { repairSentenceCuts } from '../src/sentenceCuts.ts'
+import {
+  joinLeadIns,
+  practiceOrder,
+  repairPodcast,
+  repairSentenceCuts,
+  sentenceNumber,
+} from '../src/sentenceCuts.ts'
 import { samples } from './samples.mjs'
 
 const first =
@@ -29,6 +35,80 @@ function podcast() {
     history: new Map([[0, { attempt: 2 }]]),
   }
 }
+
+test('only short comma lead-ins within the lesson limits carry across a pause', () => {
+  const a = { text: 'For example,', start: 115.87, end: 116.79 }
+  const b = { text: 'if you set yourself a target, keep it practical.', start: 117.43, end: 132 }
+  expect(joinLeadIns([a, b])).toEqual([{ text: a.text + ' ' + b.text, start: a.start, end: b.end }])
+  for (const pair of [
+    [{ ...a, text: 'For example.' }, b],
+    [{ ...a, start: 110 }, b],
+    [a, { ...b, text: 'We can try.' }],
+    [a, { ...b, start: 120 }],
+    [a, { ...b, end: 147 }],
+    [a, { ...b, text: 'x'.repeat(480) }],
+  ])
+    expect(joinLeadIns(pair)).toEqual(pair)
+})
+
+test('saved podcasts keep the recording behind a joined line and skip a confirmed gap on resume', () => {
+  const rows = [
+    { text: 'For example,', start: 115.87, end: 116.79 },
+    { text: 'if you set a goal, start small.', start: 117.43, end: 132 },
+    { text: 'Speak English.', start: 193.55, end: 199.23 },
+    { text: 'Thanks for watching!', start: 199.23, end: 199.935 },
+    { text: 'I know how it feels.', start: 199.935, end: 214.68 },
+  ]
+  const saved = () => {
+    const s = podcast()
+    s.index = 3
+    s.history = new Map([
+      [1, { attempt: 2 }],
+      [4, { attempt: 3 }],
+    ])
+    s.wordFavorites.set('2:1', { index: 2, word: 1 })
+    s.script.lines = rows.map((r) => r.text)
+    s.script.original.ranges = rows.map((r) => [r.start, r.end])
+    s.script.original.course.exercises = rows.map(() => ({
+      chapter: 0,
+      group: 'Practice',
+      examples: [],
+    }))
+    return s
+  }
+  const session = saved()
+  const next = repairPodcast(session, rows, new Set([3]))
+  expect(next).toMatchObject({ index: 4, videoProgress: 0 })
+  expect(practiceOrder(next.script)).toEqual([0, 2, 4, 1])
+  expect(sentenceNumber(next.script, 4)).toBe(3)
+  expect(next.script.original.ranges[0]).toEqual([115.87, 132])
+  expect(next.script.lines[0]).toBe(rows[0].text + ' ' + rows[1].text)
+  expect(next.script.lines.slice(1)).toEqual(session.script.lines.slice(1))
+  expect(next.script.original.ranges.slice(1)).toEqual(session.script.original.ranges.slice(1))
+  expect(next.script.original.course.exercises[1].status).toBe('earlier')
+  expect(session.script.lines[0]).toBe('For example,')
+  expect(repairPodcast({ ...session, ...next }, rows, new Set([3]))).toBeUndefined()
+  const unpracticed = saved()
+  unpracticed.history.delete(1)
+  unpracticed.index = 1
+  const merged = repairPodcast(unpracticed, rows, new Set())
+  expect(merged.index).toBe(0)
+  expect(practiceOrder(merged.script)).toEqual([0, 2, 3, 4])
+  for (const protect of [
+    (s) => s.history.set(0, { attempt: 1 }),
+    (s) => s.favorites.set(0, 1),
+    (s) => s.wordFavorites.set('0:0', { index: 0 }),
+    (s) => (s.script.lines[0] = 'Another example,'),
+    (s) => (s.script.original.ranges[1][0] += 0.1),
+    (s) => (s.script.original.course.exercises[1].chapter = 1),
+    (s) => (s.script.original.course.exercises[1].group = 'My exercises'),
+  ]) {
+    const s = saved()
+    protect(s)
+    s.favorites.set(3, 1)
+    expect(repairPodcast(s, rows, new Set([3]))).toBeUndefined()
+  }
+})
 
 test('a legacy cutoff rejoins text, timing and navigation without moving saved takes', () => {
   const session = podcast()

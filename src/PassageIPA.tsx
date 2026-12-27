@@ -61,10 +61,10 @@ export function PassageIPA({ p }: { p: Practice }) {
           className="passageLine"
           key={sentence}
           role="group"
-          aria-label={'Sentence ' + (sentence + 1)}
+          aria-label={'Sentence ' + p.lineNumber(sentence)}
         >
           <div className="passageLabels" aria-hidden="true">
-            <span>Line {sentence + 1}</span>
+            <span>Line {p.lineNumber(sentence)}</span>
             <span className="expected">Expected</span>
             <span className="detected">Detected</span>
           </div>
@@ -74,7 +74,8 @@ export function PassageIPA({ p }: { p: Practice }) {
               const label = word?.text ?? reference.words?.[position]?.text ?? '…'
               const playable = !!ipa && !!pairs?.[position]
               const selected = sentence === index && position === wordIndex
-              const name = label + ', sentence ' + (sentence + 1) + ', word ' + (position + 1)
+              const name =
+                label + ', sentence ' + p.lineNumber(sentence) + ', word ' + (position + 1)
               return (
                 <button
                   type="button"
@@ -129,7 +130,7 @@ export function PassageIPA({ p }: { p: Practice }) {
           </div>
         </div>
       )),
-    [takesByRecency, index, wordIndex],
+    [takesByRecency, index, wordIndex, p.order],
   )
 
   useLayoutEffect(() => {

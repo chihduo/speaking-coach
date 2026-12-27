@@ -483,7 +483,8 @@ function Platform({ settings }: { settings: Settings }) {
                     <div className="sentenceLabel">
                       <span>
                         {p.section?.role && p.section.role + ' · '}
-                        {p.guided ? 'Exercise' : 'Sentence'} {index + 1} of {lines.length}
+                        {p.guided ? 'Exercise' : 'Sentence'} {p.lineNumber(index)} of{' '}
+                        {p.order.length}
                       </span>
                       {p.course && !p.guided && (
                         <button
@@ -537,7 +538,11 @@ function Platform({ settings }: { settings: Settings }) {
                       {p.storing ? (
                         <button className="outline" disabled>
                           <LoaderCircle className="spin" size={17} />{' '}
-                          {mode === 'analyzing' ? 'Saving' : 'Updating'}
+                          {p.checkingPodcast
+                            ? 'Checking transcript'
+                            : mode === 'analyzing'
+                              ? 'Saving'
+                              : 'Updating'}
                         </button>
                       ) : busy ? (
                         <>

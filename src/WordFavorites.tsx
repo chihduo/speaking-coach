@@ -1,3 +1,4 @@
+import { sentenceNumber } from './sentenceCuts'
 import { useViewSetting } from './useViewSetting'
 import { useMemo, useState } from 'react'
 import {
@@ -94,7 +95,11 @@ function WordCard({
     )
   }
   const title = (r: WordRow) =>
-    r.session.script.title + ' · Sentence ' + (r.index + 1) + ' · Word ' + (r.target.word + 1)
+    r.session.script.title +
+    ' · Sentence ' +
+    sentenceNumber(r.session.script, r.index) +
+    ' · Word ' +
+    (r.target.word + 1)
   const attempts = phrase?.attempts ?? []
   const stamp = recordedAt(row)
   return (

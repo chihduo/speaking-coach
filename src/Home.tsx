@@ -1,3 +1,4 @@
+import { practiceOrder, sentenceNumber } from './sentenceCuts'
 import { useLayoutEffect, useRef } from 'react'
 import {
   ArrowRight,
@@ -147,14 +148,14 @@ function ModeCard({ mode, p, visit }: { mode: PracticeMode; p: Practice; visit: 
             <strong title={title}>{title}</strong>
             <div>
               <span>
-                {sentence ? 'Sentence' : 'Exercise'} {session.index + 1} of{' '}
-                {session.script.lines.length} · {session.history.size} practiced
+                {sentence ? 'Sentence' : 'Exercise'} {sentenceNumber(session.script, session.index)}{' '}
+                of {practiceOrder(session.script).length} · {session.history.size} practiced
               </span>
               {lastPracticed(session)}
             </div>
             <progress
               value={session.history.size}
-              max={session.script.lines.length}
+              max={practiceOrder(session.script).length}
               aria-label={mode.title + ' practiced'}
             />
           </div>

@@ -365,7 +365,9 @@ function ProfilePanel({
                   <b>/{expected}/</b> sounded closer to <b>/{detected}/</b>
                   <small>
                     {count} of {total} clear estimates for /{expected}/ · {takes} takes
-                    {clip && clip.sentence !== p.index && ' · Sentence ' + (clip.sentence + 1)}
+                    {clip &&
+                      clip.sentence !== p.index &&
+                      ' · Sentence ' + p.lineNumber(clip.sentence)}
                   </small>
                 </span>
                 {clip && <Listen p={p} sentence={clip.sentence} tip={{ word: clip.word }} />}
@@ -502,7 +504,7 @@ export function Report({ p, linked }: { p: Practice; linked: boolean }) {
               <NotebookPen size={19} />
             </SectionHeading>
             <small>
-              Sentence {p.index + 1} · Take {take.attempt}
+              Sentence {p.lineNumber(p.index)} · Take {take.attempt}
             </small>
           </header>
           {scores && Object.keys(scores).length > 0 && (

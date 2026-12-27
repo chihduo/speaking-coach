@@ -123,6 +123,13 @@ function between(words: Word[], index: number, check: Word[]) {
   return check.slice(i + 1, j)
 }
 
+function checkWindows(at: number, duration: number) {
+  const narrow = [Math.max(0, at - 3), Math.min(duration, at + 3)] as const
+  const wide = [Math.max(0, at - 5), Math.min(duration, at + 5)] as const
+  if (narrow[0] === wide[0] && narrow[1] === wide[1]) return
+  return { narrow, wide }
+}
+
 async function verifyShort(words: Word[], read: ReadWords, duration: number) {
   const result = words.slice()
   for (let i = words.length - 2; i > 0; i--) {
@@ -131,9 +138,9 @@ async function verifyShort(words: Word[], read: ReadWords, duration: number) {
     // Repeated words can collapse into one in a shorter recording.
     if (token(w) === token(words[i - 1]) || token(w) === token(words[i + 1])) continue
     const at = middle(w)
-    const narrow = [Math.max(0, at - 3), Math.min(duration, at + 3)] as const
-    const wide = [Math.max(0, at - 5), Math.min(duration, at + 5)] as const
-    if (narrow[0] === wide[0] && narrow[1] === wide[1]) continue
+    const windows = checkWindows(at, duration)
+    if (!windows) continue
+    const { narrow, wide } = windows
     const a = between(words, i, await read(...narrow))
     if (!a || (a.length && token(a[0]) === token(w))) continue
     const b = between(words, i, await read(...wide))
@@ -148,15 +155,8 @@ async function verifyShort(words: Word[], read: ReadWords, duration: number) {
   return result
 }
 
-export async function whisperTimeline(
-  audio: Int16Array,
-  read: ReadWords,
-  progress: (done: number, total: number) => void,
-  signal: AbortSignal,
-) {
-  const duration = audio.length / sampleRate
-  const words: Word[] = []
-  async function verify(from: number, to: number) {
+export function optionalRead(read: ReadWords, signal: AbortSignal, duration: number): ReadWords {
+  return async (from, to) => {
     signal.throwIfAborted()
     try {
       return await read(Math.max(0, from), Math.min(duration, to))
@@ -165,6 +165,17 @@ export async function whisperTimeline(
       return [] // A failed optional recheck must not discard a successful import.
     }
   }
+}
+
+export async function whisperTimeline(
+  audio: Int16Array,
+  read: ReadWords,
+  progress: (done: number, total: number) => void,
+  signal: AbortSignal,
+) {
+  const duration = audio.length / sampleRate
+  const words: Word[] = []
+  const verify = optionalRead(read, signal, duration)
   for (let start = 0; start < audio.length;) {
     signal.throwIfAborted()
     const cut = start / sampleRate
@@ -187,6 +198,50 @@ export async function whisperTimeline(
   return verified
 }
 
+function timed(transcript: Word[], times: [number, number][], i: number): Word[] {
+  const l = transcript[i]
+  if (!l) return []
+  const tokens = l.text.trim().split(/\s+/)
+  const stamps = times.filter(([a, b]) => a >= l.start - 0.001 && b <= l.end + 0.001)
+  if (tokens.length !== stamps.length) return []
+  return tokens.map((text, j) => ({ text, start: stamps[j][0], end: stamps[j][1] }))
+}
+
+// A brief, isolated sentence with several words assigned no audio can be a
+// Whisper insertion in a pause. Keep it unless two wider readings hear the
+// preceding and following words consecutively at the same source times.
+export async function confirmedGaps(
+  lines: Word[],
+  times: [number, number][],
+  duration: number,
+  read: ReadWords,
+  eligible: (line: Word) => boolean = () => true,
+) {
+  const gaps = new Set<number>()
+  if (!times.some(([a, b]) => b - a < 0.001)) return gaps
+  for (let row = 1; row < lines.length - 1; row++) {
+    const line = lines[row]
+    if (line.end - line.start > 1.5 || line.text.trim().split(/\s+/).length < 3 || !eligible(line))
+      continue
+    const current = timed(lines, times, row)
+    if (current.length < 3 || current.filter((w) => w.end - w.start < 0.001).length < 2) continue
+    const before = timed(lines, times, row - 1).at(-1)
+    const after = timed(lines, times, row + 1)[0]
+    if (!before || !after) continue
+    const original = [before, ...current, after]
+    const at = middle(line)
+    const windows = checkWindows(at, duration)
+    if (!windows) continue
+    const { narrow, wide } = windows
+    function absent(check: Word[]) {
+      const i = paired(original, check, 0)
+      return i >= 0 && paired(original, check, original.length - 1) === i + 1
+    }
+    if (absent(await read(...narrow)) && absent(await read(...wide))) gaps.add(row)
+  }
+  return gaps
+}
+
 // A saved podcast stores the original text and word times separately. Only
 // recheck a line that still matches the import, using adjacent words for
 // evidence at its edges. Never rewrite the saved report or move its index.
@@ -201,18 +256,10 @@ export async function checkSavedLine(
     (l) => l.start === line.start && l.end === line.end && l.text === line.text,
   )
   if (row < 0) return
-  function timed(i: number): Word[] {
-    const l = transcript[i]
-    if (!l) return []
-    const tokens = l.text.trim().split(/\s+/)
-    const stamps = times.filter(([a, b]) => a >= l.start - 0.001 && b <= l.end + 0.001)
-    if (tokens.length !== stamps.length) return []
-    return tokens.map((text, j) => ({ text, start: stamps[j][0], end: stamps[j][1] }))
-  }
-  const current = timed(row)
+  const current = timed(transcript, times, row)
   if (!current.some(suspicious)) return
-  const previous = timed(row - 1).slice(-1)
-  const next = timed(row + 1).slice(0, 1)
+  const previous = timed(transcript, times, row - 1).slice(-1)
+  const next = timed(transcript, times, row + 1).slice(0, 1)
   const all = [...previous, ...current, ...next]
   const verified = await verifyShort(all, read, duration)
   const updated = verified.slice(previous.length, verified.length - next.length)

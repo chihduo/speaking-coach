@@ -1,3 +1,4 @@
+import { practiceOrder, sentenceNumber } from './sentenceCuts'
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
@@ -98,7 +99,7 @@ function summary(lesson: Lesson, i: number, sessions: Session[]) {
   const average = scores.length
     ? (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1)
     : undefined
-  const total = session?.script.lines.length ?? 0
+  const total = session ? practiceOrder(session.script).length : 0
   const practiced = takes.length
   const last = Math.max(0, ...takes.map((t) => t.recordedAt ?? 0))
   return {
@@ -197,7 +198,7 @@ export function PlaylistPractice({
     if (disabled) return
     if (session) {
       const index = review
-        ? session.script.lines.findIndex((_, i) => reviewTake(session.history.get(i)))
+        ? (practiceOrder(session.script).find((i) => reviewTake(session.history.get(i))) ?? -1)
         : -1
       p.openCourse(session.id, index >= 0 ? index : undefined)
       window.scrollTo(0, 0)
@@ -291,7 +292,8 @@ export function PlaylistPractice({
             {featured.session ? (
               <>
                 <p>
-                  {sentences ? 'Sentence' : 'Exercise'} {featured.session.index + 1} of{' '}
+                  {sentences ? 'Sentence' : 'Exercise'}{' '}
+                  {sentenceNumber(featured.session.script, featured.session.index)} of{' '}
                   {featured.total} · {featured.practiced} practiced
                 </p>
                 <progress

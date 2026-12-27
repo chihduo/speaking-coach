@@ -90,11 +90,11 @@ export function LessonSidebar({ p, show }: Props) {
   const label = p.guided ? 'Exercises' : 'Sentences'
   const find = p.guided ? 'Find an exercise' : 'Find a sentence'
   const exercises = p.course!.exercises
-  const rows = p.lines
-    .map((text, index) => ({
-      text,
+  const rows = p.order
+    .map((index) => ({
+      text: p.lines[index],
       index,
-      group: exercises[index].group,
+      group: exercises[index].status === 'earlier' ? 'Earlier clips' : exercises[index].group,
       attempt: p.history.get(index),
     }))
     .filter(
@@ -125,8 +125,8 @@ export function LessonSidebar({ p, show }: Props) {
         </button>
       </header>
       <div className="progress">
-        {p.history.size} of {p.lines.length} practiced
-        <progress max={p.lines.length} value={p.history.size} aria-label={label + ' practiced'} />
+        {p.history.size} of {p.order.length} practiced
+        <progress max={p.order.length} value={p.history.size} aria-label={label + ' practiced'} />
       </div>
       <div className="dailyTabs">
         <button aria-pressed={!review} onClick={() => setReview(false)}>
@@ -160,7 +160,7 @@ export function LessonSidebar({ p, show }: Props) {
                   document.querySelector('.dailyHeading')?.scrollIntoView({ block: 'start' })
               }}
             >
-              <span className="number">{attempt ? <Check size={15} /> : index + 1}</span>
+              <span className="number">{attempt ? <Check size={15} /> : p.lineNumber(index)}</span>
               <span className="line">{text}</span>
               {attempt?.scores?.overall != null && (
                 <strong className={reviewTake(attempt) ? 'dailyWeak' : ''}>
@@ -394,7 +394,8 @@ export function LessonDialog({
     if (panel === 'transcript' && !p.guided) {
       setTranscript(
         p.lines.flatMap((text, i) => {
-          if (p.course!.exercises[i].group === 'My exercises') return []
+          if (p.course!.exercises[i].status || p.course!.exercises[i].group === 'My exercises')
+            return []
           const [start, end] = source.ranges[i]
           return [{ text, start, end }]
         }),
@@ -414,6 +415,7 @@ export function LessonDialog({
       p.guided ||
       !p.canTranscribe ||
       source.youtube?.source !== 'Whisper' ||
+      exercise.status ||
       exercise.group === 'My exercises' ||
       !p.source
     )

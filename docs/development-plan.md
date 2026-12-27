@@ -137,6 +137,12 @@ merge lines before practicing.
   most 100 ms in six- and ten-second windows. Require matching neighbors and
   agreement on the change. Preserve repeated words and keep the original on
   inconclusive checks. A failed optional check must leave the import usable.
+- Join short comma introductions across brief pauses within the sentence
+  duration and text limits. For older podcasts, check the saved source and
+  chapter before joining and preserve a recorded continuation in Earlier clips.
+- For a short Whisper line with multiple zero-duration words, recheck the
+  adjacent speech in two windows before skipping the line. Keep archive keys
+  stable and derive sentence numbers from the corrected playback order.
 - Offer corrections to saved podcast lines in the sentence editor. Keep prior
   recordings, scores and word bookmarks by offering a separate practice copy.
 - Use the original speaker for pitch and timing, preserving pitch at different

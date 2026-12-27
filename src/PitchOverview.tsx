@@ -97,9 +97,9 @@ export function PitchOverview({ p }: { p: Practice }) {
             <button
               key={sentence}
               type="button"
-              aria-label={'Inspect pitch for sentence ' + (sentence + 1) + ', ' + text}
+              aria-label={'Inspect pitch for sentence ' + p.lineNumber(sentence) + ', ' + text}
               aria-current={current || undefined}
-              title={'Line ' + (sentence + 1) + ' · ' + text}
+              title={'Line ' + p.lineNumber(sentence) + ' · ' + text}
               onPointerMove={(event) => {
                 if (event.pointerType !== 'mouse') return
                 const at = fraction(event.currentTarget, event.clientX)
@@ -120,7 +120,7 @@ export function PitchOverview({ p }: { p: Practice }) {
                   ))}
               </span>
               <span className="overviewLine">
-                <b>Line {sentence + 1}</b>
+                <b>Line {p.lineNumber(sentence)}</b>
                 <span>{text}</span>
               </span>
             </button>

@@ -1,3 +1,4 @@
+import { sentenceNumber } from './sentenceCuts'
 import { useViewSetting } from './useViewSetting'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -96,7 +97,7 @@ export function FavoriteQueue({ p, browse }: { p: Practice; browse: () => void }
                 <span className="number">{i + 1}</span>
                 <span className="line">
                   <small>
-                    {script.title} · {index + 1}
+                    {script.title} · {sentenceNumber(script, index)}
                   </small>
                   {target ? (
                     <MarkedSentence line={script.lines[index]} target={target} />
@@ -316,10 +317,13 @@ function FavoriteCard({
     )
   }
   return (
-    <article className="card favoriteCard" aria-label={script.title + ', sentence ' + (index + 1)}>
+    <article
+      className="card favoriteCard"
+      aria-label={script.title + ', sentence ' + sentenceNumber(script, index)}
+    >
       <div className="favoriteMeta">
         <Source size={15} />
-        <span>{script.title}</span> · Sentence {index + 1}
+        <span>{script.title}</span> · Sentence {sentenceNumber(script, index)}
         <StarButton
           marked
           disabled={p.busy}

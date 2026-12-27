@@ -358,8 +358,16 @@ first and uses local Whisper when captions are unavailable. A long episode can
 take a few minutes to prepare. You can switch between courses and return with
 **Continue** on Home or **Resume** beside a saved lesson.
 
-For a saved podcast, select the pencil beside the sentence number to **Edit
-sentence**. If the original Whisper transcript contains an unusually short
+When you open a saved podcast, the app joins a short introduction such as
+“For example,” to the clause that follows a brief pause. If you practiced
+the second part, its original clip and scores remain available under
+**Earlier clips** at the end of the list. The joined sentence gets its own
+score when you record it. The app skips an unpracticed line in a pause only
+when several words have zero duration and two local checks agree that the
+surrounding words follow one another. Sentence numbers update automatically.
+A lesson saved on a skipped line resumes at the next spoken sentence.
+
+Select the pencil beside a podcast sentence number to **Edit sentence**. If the original Whisper transcript contains an unusually short
 word, the app checks that part of the original audio again. Preview the clip
 before accepting a suggestion. With a recording or word bookmark on that
 line, **Practice corrected copy** adds a new line under **My exercises** and

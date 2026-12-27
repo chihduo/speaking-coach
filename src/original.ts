@@ -1,8 +1,16 @@
 import { pcm64 } from './audio'
 import { api, request } from './session'
-import { maxSentenceSeconds, maxTranscriptChars } from './sentenceCuts'
-import type { Chapter, Media, Original } from './scripts'
-import { sampleRate as rate, whisperTimeline, type Word } from './whisper'
+import { readSegment } from './syncMedia'
+import { joinLeadIns, practiceOrder, maxSentenceSeconds, maxTranscriptChars } from './sentenceCuts'
+import type { Chapter, Media, Original, PracticeScript } from './scripts'
+import {
+  confirmedGaps,
+  optionalRead,
+  sampleRate as rate,
+  whisperTimeline,
+  type Word,
+  type ReadWords,
+} from './whisper'
 
 export type Line = Word
 export type Draft = {
@@ -108,6 +116,37 @@ export async function recognize(bytes: Uint8Array, start: number, signal: AbortS
     start: word.start + start,
     end: word.end + start,
   }))
+}
+
+export async function inspectPodcast(
+  script: PracticeScript,
+  media: Media,
+  signal: AbortSignal,
+  canTranscribe: boolean,
+) {
+  const { transcript, wordTimes } = media
+  if (!transcript) return
+  const original = script.original!
+  const visible = new Set(
+    practiceOrder(script)
+      .filter((i) => !original.course!.exercises[i].status)
+      .map((i) => original.ranges[i][0]),
+  )
+  const read: ReadWords = async (from, to) => {
+    const bytes = await readSegment(media.audio, from, to, signal)
+    return recognize(new Uint8Array(bytes), from, signal)
+  }
+  const gaps =
+    canTranscribe && original.youtube?.source === 'Whisper'
+      ? await confirmedGaps(
+          transcript,
+          wordTimes,
+          original.duration,
+          optionalRead(read, signal, original.duration),
+          (line) => visible.has(line.start),
+        )
+      : new Set<number>()
+  return { transcript, gaps }
 }
 
 async function hasPicture(file: File) {
@@ -248,20 +287,30 @@ export async function transcribe(
   signal.throwIfAborted()
   const duration = pcm.length / rate
   const timed = captions.filter((w) => w.start >= 0 && w.start < duration && w.end > w.start)
-  const words = timed.length
-    ? timed
-    : await whisperTimeline(
-        pcm,
-        (from, to) => {
-          const start = Math.round(from * rate)
-          const count = Math.round(to * rate) - start
-          return recognize(new Uint8Array(pcm.buffer, start * 2, count * 2), start / rate, signal)
-        },
-        progress,
-        signal,
-      )
-  const lines = sentences(words, duration)
+  const read = (from: number, to: number) => {
+    const start = Math.round(from * rate)
+    const count = Math.round(to * rate) - start
+    return recognize(new Uint8Array(pcm.buffer, start * 2, count * 2), start / rate, signal)
+  }
+  let words = timed.length ? timed : await whisperTimeline(pcm, read, progress, signal)
+  let lines = sentences(words, duration)
   if (timed.length) settleCuts(lines, pcm)
+  else {
+    const gaps = await confirmedGaps(
+      lines,
+      words.map((w) => [w.start, w.end]),
+      duration,
+      optionalRead(read, signal, duration),
+    )
+    if (gaps.size) {
+      const pauses = [...gaps].map((i) => lines[i])
+      words = words.filter(
+        (w) => !pauses.some((p) => w.start >= p.start - 0.001 && w.end <= p.end + 0.001),
+      )
+      lines = sentences(words, duration)
+    }
+  }
+  lines = joinLeadIns(lines)
   if (!lines.length)
     throw new Error(
       'Whisper couldn’t find English speech. Choose a clearer recording with one speaker.',

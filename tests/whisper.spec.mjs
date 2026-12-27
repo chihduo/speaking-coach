@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { samples } from './samples.mjs'
-import { checkSavedLine, sampleRate, whisperTimeline } from '../src/whisper.ts'
+import { confirmedGaps, checkSavedLine, sampleRate, whisperTimeline } from '../src/whisper.ts'
 
 const word = (text, start, end = start + 0.2) => ({ text, start, end })
 const audio = (seconds) => new Int16Array(Math.round(seconds * sampleRate))
@@ -145,6 +145,49 @@ test('optional reads honor cancellation and required transcription failures prop
   )
   expect(calls).toBe(2)
   await expect(simulate(14, [new Error('offline')]).result).rejects.toThrow('offline')
+})
+
+test('a whole line with collapsed times needs the same two neighbors in both rechecks', async () => {
+  const lines = [
+    word('Speak English.', 192, 199.23),
+    word('Thanks for watching!', 199.23, 199.935),
+    word('I know.', 199.935, 201),
+  ]
+  const times = [
+    [192.1, 198.87],
+    [198.87, 199.23],
+    [199.23, 199.87],
+    [199.87, 199.87],
+    [199.87, 199.87],
+    [200, 200.24],
+    [200.24, 200.44],
+  ]
+  const clean = [word('English.', 198.88, 199.22), word('I', 200.18, 200.22)]
+  const actual = [clean[0], word('Thanks!', 199.35, 199.8), clean[1]]
+  const check = async (answers, stamps = times) => {
+    const calls = []
+    const gaps = await confirmedGaps(lines, stamps, 399, async (a, b) => {
+      calls.push(b - a)
+      return answers.shift() ?? []
+    })
+    return { gaps: [...gaps], calls }
+  }
+  expect(await check([clean, clean])).toEqual({ gaps: [1], calls: [6, 10] })
+  for (const answers of [
+    [clean, actual],
+    [actual, clean],
+    [clean, []],
+    [clean, [clean[1]]],
+    [[], []],
+    [clean, [word('English.', 197), clean[1]]],
+  ])
+    expect((await check(answers)).gaps).toEqual([])
+  const real = times.slice()
+  real[2] = [199.23, 199.5]
+  real[3] = [199.5, 199.7]
+  real[4] = [199.7, 199.87]
+  expect(await check([clean, clean], real)).toEqual({ gaps: [], calls: [] })
+  expect(await check([clean, clean], times.slice(1))).toEqual({ gaps: [], calls: [] })
 })
 
 test('a saved line can use the following sentence for evidence without changing old edits or times', async () => {

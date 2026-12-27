@@ -2,7 +2,12 @@
 export type Section = { title: string; start: number; role?: 'Host' | 'Presenter' }
 export type Chapter = { title: string; start: number }
 export type Span = [number, number]
-export type Exercise = { chapter: number; group: string; examples: Span[] }
+export type Exercise = {
+  chapter: number
+  group: string
+  examples: Span[]
+  status?: 'earlier' | 'omitted'
+}
 export type Course = { moduleId?: string; chapters: Chapter[]; exercises: Exercise[] }
 export type Original = {
   youtube?: { id: string; source: string }
