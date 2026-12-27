@@ -941,10 +941,15 @@ export function usePractice(settings: Settings, navigation: Navigation) {
     if (!recording) return
     // Claim the take once, before the worklet flush or any asynchronous checks.
     mic.current = undefined
-    keepRecording()
-    // The mic may close on the same frame as a positive decision. Keep the
-    // reason visible during analysis, separate from the saved take and scores.
-    if (status?.stopped && recordingPrefs.method === 'smart') setStopStatus(status)
+    monitor.current?.cancel()
+    monitor.current = undefined
+    // Keep a completed check if Stop wins during its countdown. A resumed
+    // phrase, discarded take or pending request has no decision to preserve.
+    setStopStatus((last) => {
+      if (status?.stopped && status.check) return status
+      if (!status && last?.check) return { ...last, stopped: true, hint: 'Recording stopped' }
+      return undefined
+    })
     void analyze(recording.finish())
   }
 

@@ -305,23 +305,38 @@ def create_app(providers: Providers | None = None):
             raise HTTPException(503, "Smart auto-stop is unavailable.")
         samples = part.samples()
         try:
-            speech, quiet = ending.speech_state(samples)
+            pause = ending.speech_state(samples)
             preview = part.feedback == "preview"
-            heard = reader.recognize(samples) if speech and (preview or quiet) else ""
+            heard = (
+                reader.recognize(samples)
+                if pause.speech and (preview or pause.quiet)
+                else ""
+            )
             matched = ending.matches(part.text, heard)
             # A partial transcript can guess an ending. Only a fresh pause
             # snapshot with a confirmed final sound can end a recording early.
-            complete = (
-                not preview
-                and quiet
-                and matched
-                and scorer.supports_ending(samples, part.text)
+            timing = (
+                scorer.check_ending(samples, part.text)
+                if not preview and pause.quiet and matched
+                else None
             )
         except Exception:  # noqa: BLE001 - never log private speech model inputs
             raise HTTPException(503, "Couldn’t check this pause.") from None
-        result = {"speech": speech, "complete": complete}
+        result = {"speech": pause.speech, "complete": bool(timing and timing.confirmed)}
         if part.feedback:
-            result.update(heard=heard, matched=matched, quiet=quiet)
+            result.update(heard=heard, matched=matched, quiet=pause.quiet)
+        if part.feedback == "ending" and pause.speech:
+            # Keep diagnostics out of live previews, archived takes and scores.
+            result["pause"] = {
+                "quietMs": pause.quiet_ms,
+                "requiredMs": ending.REQUIRED_MS,
+            }
+            if timing:
+                result["timing"] = {
+                    "status": timing.status,
+                    "gapMs": timing.gap_ms,
+                    "toleranceMs": ending.TOLERANCE_MS,
+                }
         return result
 
     @app.post("/api/take")

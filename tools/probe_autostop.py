@@ -108,7 +108,7 @@ def evaluate(model, scorer, text, snapshot):
     heard = model.recognize(snapshot)
     after_asr = perf_counter()
     match = matches(text, heard)
-    acoustic = bool(scorer.supports_ending(snapshot, text))
+    acoustic = scorer.check_ending(snapshot, text).confirmed
     return {
         "heard": heard,
         "tail": tokens(heard)[-1:] == tokens(text)[-1:],

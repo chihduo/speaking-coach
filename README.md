@@ -124,6 +124,36 @@ or hide words on the pitch chart. These preferences are separate for the studio,
 the current course lesson and a Favorites review. They participate in
 optional device sync. The Settings dialog shows which set you are changing.
 
+#### Ending review
+
+After a Smart stop, open **Ending review** under the transcript. It opens
+automatically for the two warnings below. You can also press **Stop** during
+the countdown to keep the completed check. Auto-stop decisions have no effect
+on your pronunciation grade.
+
+- **Pause not confirmed** means the mic level dropped, but the speech detector
+  still picked up activity at the early check. **Quiet at check** counts the
+  consecutive quiet frames at the end of that snapshot, up to six 32 ms
+  frames (192 ms). The longer timer measures quiet in the browser. **Earlier
+  preview** shows the last live reading. Smart skipped transcription and
+  final sound timing for this pause. Leave a brief quiet beat after speaking
+  and keep the microphone still.
+- **Final sound unclear** means the words matched at the pause. The model
+  couldn’t locate the final word or time its last sound reliably, or it
+  placed the sound more than 60 ms past the estimated end of audible speech.
+  The review shows the timing gap when available.
+
+Check **Completed take** for the expected and estimated last sound in IPA.
+If they match, keep the ending natural. For a possible difference or an
+uncertain estimate, try the suggested sound and say the last few words
+together. **Compare endings** plays the reference ending, then yours.
+The early check and preview stay out of saved reports and sync.
+
+In this generated example, the early timing estimate missed the cutoff
+by 10 ms. The completed recording still matched the final /p/ in *stop*.
+
+<img src="docs/screenshots/ending-review.png" alt="Ending review for I think we should stop. Words matched, pause confirmed, 70 ms timing gap, and a final /p/ in both versions." width="723">
+
 ### Microphone and file upload
 
 Use Chrome on [localhost](http://127.0.0.1:8765) or the

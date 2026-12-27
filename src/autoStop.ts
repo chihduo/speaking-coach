@@ -44,7 +44,28 @@ export function saveRecordingPreferences(value: RecordingPreferences) {
   localStorage.setItem(key, JSON.stringify(value))
 }
 
-type Evidence = {
+const decisions = {
+  confirmed: 'Ending detected',
+  pause: 'Pause not confirmed',
+  sound: 'Final sound unclear',
+  mismatch: 'Phrase not matched',
+  empty: 'No clear words',
+  unavailable: 'Check unavailable',
+  timeout: 'Check timed out',
+}
+
+export type EndingCheck = {
+  reason: keyof typeof decisions
+  earlierPreview?: 'matched' | 'partial'
+  pause?: { quietMs: number; requiredMs: number }
+  timing?: {
+    status: 'confirmed' | 'unaligned' | 'untimed' | 'late'
+    gapMs?: number | null
+    toleranceMs: number
+  }
+}
+
+type Evidence = Pick<EndingCheck, 'pause' | 'timing'> & {
   speech: boolean
   complete: boolean
   heard: string
@@ -56,7 +77,7 @@ export type StopStatus = {
   hint: string
   heard?: string
   detail?: string
-  confirmed?: boolean
+  check?: EndingCheck
   stopped?: boolean
 }
 
@@ -131,13 +152,25 @@ export class AutoStop {
     }
   }
 
-  private verdict() {
-    if (this.failed || !this.available) return 'Check unavailable'
-    if (!this.result) return 'Check timed out'
-    if (this.result.complete) return 'Ending detected'
-    if (!this.result.quiet) return 'Pause not confirmed'
-    if (!this.result.heard) return 'No clear words'
-    return this.result.matched ? 'Final sound unclear' : 'Phrase not matched'
+  private verdict(): EndingCheck['reason'] {
+    if (this.failed || !this.available) return 'unavailable'
+    if (!this.result) return 'timeout'
+    if (this.result.complete) return 'confirmed'
+    if (!this.result.quiet) return 'pause'
+    if (!this.result.heard) return 'empty'
+    return this.result.matched ? 'sound' : 'mismatch'
+  }
+
+  private endingCheck(): EndingCheck {
+    // A rejected pause has no new transcription. Identify any visible words
+    // as an earlier preview, separate from the snapshot that made the decision.
+    return {
+      reason: this.verdict(),
+      earlierPreview:
+        !this.result?.quiet && this.words ? (this.matched ? 'matched' : 'partial') : undefined,
+      pause: this.result?.pause,
+      timing: this.result?.timing,
+    }
   }
 
   observe(rms: number, time: number, recording: Recording): StopStatus {
@@ -153,6 +186,7 @@ export class AutoStop {
       this.last = time
       this.heard += step
       if (this.pending) {
+        this.words = ''
         this.resetPause()
         this.matched = false
         this.nextPreview = time + 0.45
@@ -199,12 +233,13 @@ export class AutoStop {
     const hint = stopped
       ? 'Stopped after ' + quiet.toFixed(1) + ' s of quiet'
       : (fallback ? 'Using silence · ' : '') + 'Stopping in ' + remaining + 's'
+    const check = smart ? this.endingCheck() : undefined
     return {
       hint,
       stopped,
       heard: this.words,
-      detail: smart ? this.verdict() : undefined,
-      confirmed,
+      detail: check && decisions[check.reason],
+      check,
     }
   }
 }

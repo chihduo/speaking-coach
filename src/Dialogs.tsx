@@ -232,6 +232,12 @@ export function Dialog(props: DialogProps) {
               can be up to 45 seconds.
             </p>
             <p>
+              <b>Ending review</b> explains why Smart waited. <b>Earlier preview</b> shows words
+              heard before the pause. A timing warning carries no grade penalty. Use{' '}
+              <b>Compare endings</b> to hear the reference and your recording, then check the final
+              sound tip from your completed take.
+            </p>
+            <p>
               In <b>My recording</b>, press <b>Recorded</b> to hear yourself or <b>Reference</b> to
               hear the speaker. Press the same button to pause or resume. Press <b>Together</b> to
               hear both voices at once and press it again to stop. Drag the orange slider to find a

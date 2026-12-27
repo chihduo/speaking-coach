@@ -265,16 +265,20 @@ function pronunciationTip(take: Take, profile: Pick<SoundProfile, 'patterns'>): 
     }
 }
 
+export function recordingTip(feedback: Take['pronunciation']) {
+  const issue = feedback?.issues?.find((key) => recordingTips[key])
+  return issue ? recordingTips[issue] : undefined
+}
+
 export function guidance(take: Take, profile: Pick<SoundProfile, 'patterns'>, cue?: Cue): Advice[] {
   const feedback = take.pronunciation
   if (feedback?.status === 'uncertain') {
-    const issue = feedback.issues?.find((key) => recordingTips[key])
     return [
       {
         title: 'Try a clearer take',
-        detail: issue
-          ? recordingTips[issue]
-          : 'The recording was hard to match to this script. Listen once and repeat the full line, including the first and last words.',
+        detail:
+          recordingTip(feedback) ??
+          'The recording was hard to match to this script. Listen once and repeat the full line, including the first and last words.',
         listen: 'reference',
       },
     ]

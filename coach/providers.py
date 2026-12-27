@@ -9,6 +9,7 @@ from typing import Protocol
 import numpy as np
 
 from .analysis import Cue, LocalCoach, Praat, Profile, Summary
+from .ending import SoundTiming
 from .models import DIRECTORY, ROOT, check_models
 from .original import TimedWord, Whisper
 from .pronunciation import Pronunciada, Review, Span
@@ -38,7 +39,7 @@ class Pronunciation(Protocol):
 
     def align(self, samples: np.ndarray, rate: int, text: str) -> list[Span | None]: ...
 
-    def supports_ending(self, samples: np.ndarray, text: str) -> bool: ...
+    def check_ending(self, samples: np.ndarray, text: str) -> SoundTiming: ...
 
     def assess(self, samples: np.ndarray, rate: int, text: str) -> Review: ...
 

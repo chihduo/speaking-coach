@@ -576,14 +576,7 @@ function Platform({ settings }: { settings: Settings }) {
                     {!videoLesson && speedPicker}
                   </div>
                 )}
-                {p.stopStatus && (
-                  <RecordingStatus
-                    smart={p.recordingPrefs.method === 'smart'}
-                    live={p.recordingPrefs.live && p.smartAvailable}
-                    status={p.stopStatus}
-                    close={p.keepRecording}
-                  />
-                )}
+                {p.stopStatus && <RecordingStatus p={p} status={p.stopStatus} />}
                 {showRecording && <PhraseControls p={p} retry={recordButton} />}
                 {!p.error && !p.busy && (
                   <>

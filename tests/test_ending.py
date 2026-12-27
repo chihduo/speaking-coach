@@ -32,6 +32,22 @@ def test_match_requires_coverage_and_ending(reference, heard, expected):
     assert ending.matches(reference, heard) is expected
 
 
+def test_pause_measures_only_consecutive_quiet_frames_at_the_end(monkeypatch):
+    from faster_whisper import vad
+
+    probabilities = np.array([0.9] * 6 + [0.1, 0.3, 0.2, 0.1, 0.1, 0.1])
+    monkeypatch.setattr(vad, "get_vad_model", lambda: lambda _: probabilities)
+    samples = np.zeros(len(probabilities) * 512, dtype=np.float32)
+    pause = ending.speech_state(samples)
+    assert pause.speech and not pause.quiet and pause.quiet_ms == 128
+    probabilities[7] = 0.29
+    pause = ending.speech_state(samples)
+    assert pause.quiet and pause.quiet_ms == 192
+    probabilities[-1] = 0.8
+    assert ending.speech_state(samples).quiet_ms == 0
+    assert not ending.speech_state(samples[:512]).speech
+
+
 def test_final_sound_must_be_supported_by_audio():
     samples = np.zeros(ending.RATE, dtype=np.float32)
     samples[:8000] = 0.5
@@ -39,14 +55,22 @@ def test_final_sound_must_be_supported_by_audio():
     word = SimpleNamespace(omitted=False, phones=[phone])
     scorer = Mock()
     scorer.score.return_value.words = [word]
-    assert ending.supported(scorer, samples, "Home.")
+
+    def check():
+        return ending.sound_timing(scorer, samples, "Home.")
+
+    assert check().confirmed
+    phone.end = 0.56
+    assert check().confirmed
     phone.end = 0.7  # The aligner placed this sound well into silence.
-    assert not ending.supported(scorer, samples, "Home.")
+    assert check() == ending.SoundTiming("late", 200)
     phone.end = None
-    assert not ending.supported(scorer, samples, "Home.")
+    assert check() == ending.SoundTiming("untimed")
     word.omitted = True
     phone.end = 0.5
-    assert not ending.supported(scorer, samples, "Home.")
+    assert check() == ending.SoundTiming("unaligned")
+    scorer.score.return_value.words = []
+    assert not check().confirmed
 
 
 def test_completion_only_checks_pauses_and_returns_flags(monkeypatch, caplog):
@@ -76,15 +100,15 @@ def test_completion_only_checks_pauses_and_returns_flags(monkeypatch, caplog):
                 assert result.status_code == 422
                 assert phrase not in result.text
 
-            state = Mock(return_value=(False, True))
+            state = Mock(return_value=ending.Pause(False, 192))
             monkeypatch.setattr(ending, "speech_state", state)
             quiet = await client.post(url, json=part)
             assert quiet.json() == {"speech": False, "complete": False}
-            state.return_value = (True, False)
+            state.return_value = ending.Pause(True, 64)
             ongoing = await client.post(url, json=part)
             assert ongoing.json() == {"speech": True, "complete": False}
             reader.recognize.assert_not_called()
-            state.return_value = (True, True)
+            state.return_value = ending.Pause(True, 192)
             long_line = "another word " * 22 + "at the end."
             reader.recognize.return_value = long_line
             preview = await client.post(
@@ -93,25 +117,29 @@ def test_completion_only_checks_pauses_and_returns_flags(monkeypatch, caplog):
             assert preview.json()["matched"]
             reader.recognize.return_value = "Private"
             assert not (await client.post(url, json=part)).json()["complete"]
-            scorer.supports_ending.assert_not_called()
+            scorer.check_ending.assert_not_called()
             reader.recognize.return_value = phrase
             for supported in (False, True):
-                scorer.supports_ending.return_value = supported
+                scorer.check_ending.return_value = (
+                    ending.SoundTiming("confirmed")
+                    if supported
+                    else ending.SoundTiming("late", 140)
+                )
                 result = await client.post(url, json=part)
                 assert result.json() == {"speech": True, "complete": supported}
                 assert result.headers["cache-control"] == "no-store"
             scorer.assess.assert_not_called()
             # Live previews transcribe speech without a pause. Even if
             # Whisper guesses the full sentence, they cannot finish a take.
-            scorer.supports_ending.reset_mock()
+            scorer.check_ending.reset_mock()
             reader.recognize.reset_mock()
             preview = part | {"feedback": "preview"}
             final = part | {"feedback": "ending"}
-            state.return_value = (False, True)
+            state.return_value = ending.Pause(False, 192)
             assert (await client.post(url, json=preview)).json()["heard"] == ""
             reader.recognize.assert_not_called()
             for quiet_tail in (False, True):
-                state.return_value = (True, quiet_tail)
+                state.return_value = ending.Pause(True, 192 if quiet_tail else 64)
                 response = await client.post(url, json=preview)
                 assert response.headers["cache-control"] == "no-store"
                 assert response.json() == {
@@ -121,18 +149,35 @@ def test_completion_only_checks_pauses_and_returns_flags(monkeypatch, caplog):
                     "matched": True,
                     "complete": False,
                 }
-            scorer.supports_ending.assert_not_called()
+            scorer.check_ending.assert_not_called()
+            state.return_value = ending.Pause(True, 64)
+            pending = (await client.post(url, json=final)).json()
+            assert pending["pause"] == {"quietMs": 64, "requiredMs": 192}
+            assert pending["heard"] == "" and not pending["quiet"]
+            assert "timing" not in pending and not pending["complete"]
+            scorer.check_ending.assert_not_called()
+            state.return_value = ending.Pause(True, 192)
             reader.recognize.return_value = "Different words."
             mismatch = (await client.post(url, json=final)).json()
             assert mismatch["heard"] == "Different words."
             assert not mismatch["matched"] and not mismatch["complete"]
-            scorer.supports_ending.assert_not_called()
+            scorer.check_ending.assert_not_called()
             reader.recognize.return_value = phrase
             for supported in (False, True):
-                scorer.supports_ending.return_value = supported
+                scorer.check_ending.return_value = (
+                    ending.SoundTiming("confirmed")
+                    if supported
+                    else ending.SoundTiming("late", 140)
+                )
                 verdict = (await client.post(url, json=final)).json()
                 assert verdict["matched"] and verdict["heard"] == phrase
                 assert verdict["complete"] is supported
+                assert verdict["pause"] == {"quietMs": 192, "requiredMs": 192}
+                assert verdict["timing"]["status"] == (
+                    "confirmed" if supported else "late"
+                )
+                assert verdict["timing"]["gapMs"] == (None if supported else 140)
+                assert verdict["timing"]["toleranceMs"] == 60
             scorer.assess.assert_not_called()
             invalid = await client.post(url, json=part | {"feedback": "unknown"})
             assert invalid.status_code == 422

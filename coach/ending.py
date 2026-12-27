@@ -1,25 +1,56 @@
 """Transient evidence for a possible phrase ending. No grades or saved takes."""
 
 import re
+from dataclasses import dataclass
 from difflib import SequenceMatcher
+from typing import Literal
 
 import numpy as np
 from scipy.ndimage import median_filter
 
 RATE = 16000
+FRAME = 512
+TAIL_FRAMES = 6
+FRAME_MS = FRAME * 1000 // RATE
+REQUIRED_MS = TAIL_FRAMES * FRAME_MS
+TOLERANCE_MS = 60
 
 
-def speech_state(samples: np.ndarray) -> tuple[bool, bool]:
+@dataclass(frozen=True)
+class Pause:
+    speech: bool
+    quiet_ms: int  # Consecutive quiet frames at the end, capped at the test window.
+
+    @property
+    def quiet(self):
+        return self.quiet_ms >= REQUIRED_MS
+
+
+@dataclass(frozen=True)
+class SoundTiming:
+    status: Literal["confirmed", "unaligned", "untimed", "late"]
+    gap_ms: int | None = None
+
+    @property
+    def confirmed(self):
+        return self.status == "confirmed"
+
+
+def speech_state(samples: np.ndarray) -> Pause:
     """Confirm speech and a quiet tail on an independent 16 kHz snapshot."""
     from faster_whisper.vad import get_vad_model
 
-    if len(samples) < 6 * 512:
-        return False, False
+    if len(samples) < TAIL_FRAMES * FRAME:
+        return Pause(False, 0)
     # Silero's batched wrapper uses a 512-sample frame and fresh state each call.
-    probabilities = get_vad_model()(np.pad(samples, (0, -len(samples) % 512)))
+    probabilities = get_vad_model()(np.pad(samples, (0, -len(samples) % FRAME)))
     speech = int(np.count_nonzero(probabilities >= 0.5)) >= 6
-    quiet = bool(np.all(probabilities[-6:] < 0.30))
-    return speech, quiet
+    quiet_ms = 0
+    for probability in reversed(probabilities[-TAIL_FRAMES:]):
+        if not probability < 0.30:
+            break
+        quiet_ms += FRAME_MS
+    return Pause(speech, quiet_ms)
 
 
 def tokens(text):
@@ -46,11 +77,18 @@ def last_sound(samples):
     return (int(active[-1]) + 1) / 100 if len(active) else 0
 
 
-def supported(scorer, samples, text):
+def sound_timing(scorer, samples, text) -> SoundTiming:
+    """Test timing only. The completed take supplies pronunciation feedback."""
     words = scorer.score((samples, RATE), text).words
-    if not words:
-        return False
-    word = words[-1]
-    if word.omitted or not word.phones or word.phones[-1].end is None:
-        return False
-    return word.phones[-1].end <= last_sound(samples) + 0.06
+    if not words or words[-1].omitted:
+        return SoundTiming("unaligned")
+    phones = words[-1].phones
+    if not phones or phones[-1].end is None or not np.isfinite(phones[-1].end):
+        return SoundTiming("untimed")
+    audible = last_sound(samples)
+    end = float(phones[-1].end)
+    if end <= audible + TOLERANCE_MS / 1000:
+        return SoundTiming("confirmed")
+    if not audible:
+        return SoundTiming("untimed")
+    return SoundTiming("late", round((end - audible) * 1000))
