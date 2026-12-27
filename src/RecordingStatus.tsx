@@ -1,5 +1,7 @@
+import { memo } from 'react'
 import { AudioLines, CheckCircle2, ChevronDown, Square, X } from 'lucide-react'
 import { recordingTip } from './assessment'
+import { heardParts } from './heard'
 import type { EndingCheck, StopStatus } from './autoStop'
 import type { Practice } from './usePractice'
 
@@ -131,25 +133,36 @@ function EndingReview({ p, check }: { p: Practice; check: EndingCheck }) {
   )
 }
 
+const Heard = memo(function Heard({ reference, text }: { reference: string; text: string }) {
+  return heardParts(reference, text).map(({ text, mismatch }, i) =>
+    mismatch ? <mark key={i}>{text}</mark> : text,
+  )
+})
+
 export function RecordingStatus({ p, status }: { p: Practice; status: StopStatus }) {
   const { heard, hint, detail, check, stopped } = status
   const smart = !!check || p.recordingPrefs.method === 'smart'
   const live = p.recordingPrefs.live && p.smartAvailable
   const confirmed = check?.reason === 'confirmed'
   const showWords = smart && (heard || (live && !stopped && !detail))
+  const preview = check?.earlierPreview
+    ? 'Earlier preview'
+    : live && !stopped
+      ? 'Live transcript'
+      : null
   return (
     <div className={'autoStatus' + (smart ? ' smartStatus' : '')}>
       <div className="autoInfo">
         {showWords && (
           <div className="heard" aria-live="polite" aria-atomic="true">
-            <strong>
-              {check?.earlierPreview
-                ? 'Earlier preview'
-                : live && !stopped
-                  ? 'Live transcript'
-                  : 'Heard'}
-            </strong>{' '}
-            {heard || <span>Words will appear here</span>}
+            <strong>{preview ?? 'Heard'}</strong>{' '}
+            {!heard ? (
+              <span>Words will appear here</span>
+            ) : preview ? (
+              heard
+            ) : (
+              <Heard reference={p.lines[p.index]} text={heard} />
+            )}
           </div>
         )}
         <div className="autoDecision">

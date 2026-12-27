@@ -203,6 +203,13 @@
   font-weight: 660;
   margin-right: 5px;
 }
+.heard mark {
+  color: #812d12;
+  background: #ffe4cf;
+  border-radius: 3px;
+  text-decoration: underline 1.5px #ba481e;
+  text-underline-offset: 0.13em;
+}
 .heard span {
   font-size: 14px;
   color: var(--muted);

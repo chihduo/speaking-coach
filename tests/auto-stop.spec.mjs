@@ -1,7 +1,29 @@
 import { test, expect } from '@playwright/test'
+import { heardParts } from '../src/heard.ts'
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const auto = (page) => page.getByRole('switch', { name: 'Auto-stop recording' })
+
+test('Heard marks only different spoken tokens and preserves the original transcription', () => {
+  const marked = (reference, heard) => {
+    const parts = heardParts(reference, heard)
+    expect(parts.map((part) => part.text).join('')).toBe(heard)
+    return parts.filter((part) => part.mismatch).map((part) => part.text)
+  }
+  expect(
+    marked(
+      'Study for one hour or two hours, or life gets in the way.',
+      'Study for 1 hour or 2 hours, or life  gets in a way.',
+    ),
+  ).toEqual(['1', '2', 'a'])
+  expect(marked("Let's try that again.", 'LET’S try, that again!')).toEqual([])
+  expect(marked("Don't leave.", "Don't just leave!")).toEqual(['just'])
+  expect(marked('We are here.', 'We’re here.')).toEqual(['We’re'])
+  expect(marked('Very, very good.', 'Very good.')).toEqual([])
+  expect(marked('Try it again.', 'Try it it again.')).toEqual(['it'])
+  expect(marked('Take a step and take a breath.', 'Take a step, take the breath.')).toEqual(['the'])
+  expect(marked('Okay.', '')).toEqual([])
+})
 
 test('Settings is reachable on a phone, saves changes and discards drafts', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 })
@@ -219,6 +241,37 @@ test('earlier Smart preferences stay pause-only until live transcription is enab
   await expect(live).toHaveCount(0)
 })
 
+test('the final Heard text highlights the changed word without changing the stop result', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 360, height: 720 })
+  await page.route('**/api/completion', (route) =>
+    route.fulfill({
+      json: {
+        speech: true,
+        quiet: true,
+        matched: false,
+        complete: false,
+        heard: 'Good evening, everyone!',
+      },
+    }),
+  )
+  const calls = await practice(page, request, 'Smart', true)
+  await page.evaluate(() => window.speak())
+  await recorded(page, calls)
+  const heard = page.locator('.heard')
+  await expect(heard).toHaveText('Heard Good evening, everyone!')
+  await expect(heard.locator('mark')).toHaveText(['evening'])
+  await expect(heard.locator('mark')).toBeVisible()
+  await expect(page.getByText('Phrase not matched')).toBeVisible()
+  await expect(page.locator('.sentence p')).toHaveText('Good morning, everyone.')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await button(page, 'Retry').click()
+  await expect(page.locator('.heard mark')).toHaveCount(0)
+  await button(page, 'Discard').click()
+})
+
 test('live words update during speech, but a full preview cannot finish the take', async ({
   page,
   request,
@@ -252,6 +305,7 @@ test('live words update during speech, but a full preview cannot finish the take
   await page.evaluate(() => window.speak(true))
   const heard = page.locator('.heard')
   await expect(heard).toContainText('Good evening')
+  await expect(heard.locator('mark')).toHaveCount(0)
   await expect(heard).toContainText('Good morning everyone')
   await expect(page.getByText('Possible ending')).toBeVisible()
   await expect(button(page, 'Stop')).toBeEnabled()
@@ -261,6 +315,7 @@ test('live words update during speech, but a full preview cannot finish the take
   await recorded(page, calls)
   expect(endings).toBe(1)
   await expect(heard).toContainText('Good morning to everyone.')
+  await expect(heard.locator('mark')).toHaveText(['to'])
   await expect(page.getByText('Ending detected')).toBeVisible()
   await expect(page.locator('.endingReview dl')).not.toBeVisible()
   await page.locator('.endingReview summary').click()
