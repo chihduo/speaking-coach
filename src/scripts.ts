@@ -7,8 +7,15 @@ export type Exercise = {
   group: string
   examples: Span[]
   status?: 'earlier' | 'omitted'
+  removed?: boolean
 }
-export type Course = { moduleId?: string; chapters: Chapter[]; exercises: Exercise[] }
+export type Course = {
+  moduleId?: string
+  chapters: Chapter[]
+  exercises: Exercise[]
+  // Guided lessons use source transcript indices. Podcasts use script indices.
+  removedTranscript?: number[]
+}
 export type Original = {
   youtube?: { id: string; source: string }
   course?: Course

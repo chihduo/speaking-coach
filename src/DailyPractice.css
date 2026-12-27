@@ -304,6 +304,38 @@
   gap: 9px;
   font-size: 14px;
 }
+.lessonExerciseRow,
+.lessonLineActions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.lessonExerciseRow > button:first-child {
+  min-width: 0;
+  flex: 1;
+}
+.dailySidebar li .removeLine,
+.lessonLineActions .icon {
+  width: 36px;
+  height: 38px;
+  min-height: 38px;
+  justify-content: center;
+  padding: 0;
+  color: var(--muted);
+}
+.lessonLineActions .icon:first-child {
+  color: var(--teal);
+}
+.dailySidebar li .removeLine:hover:not(:disabled),
+.lessonLineActions .removeLine:hover:not(:disabled) {
+  color: #ac4132;
+  background: #fdf0ed;
+}
+.lessonRestoreHint {
+  margin: 8px 6px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
 .dailySidebar li .line {
   -webkit-line-clamp: 4;
 }
@@ -381,12 +413,34 @@
   gap: 12px;
   margin-top: 18px;
 }
+.lessonLists button {
+  flex: 1 1 0;
+  padding-inline: 3px;
+}
+.lessonModal .lessonListHint {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+  margin: 10px 2px 12px;
+}
+.lessonLineActions .link {
+  font-size: 13px;
+  gap: 4px;
+  min-height: 38px;
+}
+.lessonTranscript small {
+  display: block;
+  color: var(--muted);
+  font-weight: 600;
+  margin-bottom: 3px;
+}
 .lessonTranscript {
   max-height: 45vh;
   overflow: auto;
   margin-top: 10px;
 }
 .lessonTranscript .row {
+  gap: 9px;
   padding: 10px 0;
   font-size: 14px;
 }
@@ -556,6 +610,18 @@
   .lessonModal,
   .dailyLoading {
     padding: 18px;
+  }
+  .lessonTranscript .row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 3px 8px;
+  }
+  .lessonTranscript span {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .transcriptPreview {
+    justify-self: start;
   }
   .lessonTimes button {
     padding: 0 9px;

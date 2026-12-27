@@ -1,3 +1,4 @@
+import { practiceHistory } from './sentenceCuts'
 import { differs } from './session'
 import type { Session } from './practiceStorage'
 import { read, type Phrase } from './takeArchive'
@@ -8,7 +9,7 @@ import type { Advice } from './assessment'
 export function recent(sessions: Session[]) {
   return sessions
     .flatMap((s) =>
-      Array.from(s.history, ([i, take]) => ({
+      Array.from(practiceHistory(s), ([i, take]) => ({
         id: s.id,
         i,
         archiveId: take.archiveId,

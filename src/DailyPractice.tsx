@@ -1,4 +1,4 @@
-import { practiceOrder, sentenceNumber } from './sentenceCuts'
+import { practiceHistory, practiceOrder, sentenceNumber } from './sentenceCuts'
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
@@ -94,7 +94,7 @@ function summary(lesson: Lesson, i: number, sessions: Session[]) {
   const session = sessions.find(
     (s) => s.script.original?.course && s.script.original.youtube?.id === lesson.id,
   )
-  const takes = Array.from(session?.history.values() ?? [])
+  const takes = session ? Array.from(practiceHistory(session).values()) : []
   const scores = takes.flatMap((t) => (t.scores?.overall == null ? [] : [t.scores.overall]))
   const average = scores.length
     ? (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1)

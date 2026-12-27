@@ -1,3 +1,4 @@
+import { practiceHistory } from './sentenceCuts'
 import { wordKey, type Session } from './practiceStorage'
 import { differs, matchesTarget, normalizeWord, type ScoredWord, type WordTarget } from './session'
 import type { Phrase } from './takeArchive'
@@ -61,7 +62,7 @@ export function collectWords(
         add(index, { word, text }, report(index))
       return
     }
-    for (const index of session.history.keys()) {
+    for (const index of practiceHistory(session).keys()) {
       const phrase = report(index)
       if (phrase?.pronunciation?.status !== 'ready') continue
       phrase.pronunciation.words?.forEach((w, word) => {

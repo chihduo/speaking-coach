@@ -1,5 +1,5 @@
 import { library, maxLines, type Original, type PracticeScript } from './scripts'
-import { maxTranscriptChars } from './sentenceCuts'
+import { maxTranscriptChars, practiceOrder } from './sentenceCuts'
 import type { Phrase } from './takeArchive'
 import type { Scores, Settings, Summary, WordTarget } from './session'
 
@@ -36,7 +36,7 @@ export function newSession(script: PracticeScript, id: string = script.kind) {
   return {
     id,
     script,
-    index: 0,
+    index: script.original?.course ? (practiceOrder(script)[0] ?? 0) : 0,
     // Fraction of the selected video sentence, independent of playback speed.
     videoProgress: 0,
     // Keep the original field name for existing local and synced libraries.
@@ -289,9 +289,14 @@ function validOriginal(data: Original | undefined, count: number): data is Origi
         ) &&
         Array.isArray(data.course.exercises) &&
         data.course.exercises.length === count &&
+        (data.course.removedTranscript === undefined ||
+          (Array.isArray(data.course.removedTranscript) &&
+            data.course.removedTranscript.every((i) => Number.isSafeInteger(i) && i >= 0))) &&
+        data.course.exercises.some((e) => e && !e.removed && e.status !== 'omitted') &&
         data.course.exercises.every(
           (e) =>
             typeof e?.group === 'string' &&
+            (e.removed === undefined || typeof e.removed === 'boolean') &&
             Number.isInteger(e.chapter) &&
             !!data.course!.chapters[e.chapter] &&
             Array.isArray(e.examples) &&
@@ -362,7 +367,10 @@ function restoreSession(sessions: Session[], saved: SavedSession) {
     )
       session.daily = d
   }
-  if (validIndex(index, session.script.lines)) {
+  if (
+    validIndex(index, session.script.lines) &&
+    (!session.script.original?.course || practiceOrder(session.script).includes(index))
+  ) {
     session.index = index
     const progress = saved.videoProgress
     if (

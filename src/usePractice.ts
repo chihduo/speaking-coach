@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { markOnset } from './phraseTiming'
-import { practiceOrder, repairPodcast, repairSentenceCuts, sentenceNumber } from './sentenceCuts'
+import {
+  practiceHistory,
+  practiceOrder,
+  repairPodcast,
+  repairSentenceCuts,
+  sentenceNumber,
+} from './sentenceCuts'
 import { inspectPodcast } from './original'
 import {
   AutoStop,
@@ -152,25 +158,25 @@ export function usePractice(settings: Settings, navigation: Navigation) {
   }
   const count = sessions.reduce((n, session) => n + session.favorites.size, 0)
   const wordCount = sessions.reduce((n, s) => n + s.wordFavorites.size, 0)
-  const source = useMemo(() => {
-    if (!script.original) return
+  // Editing a lesson's lists leaves the video and audio files unchanged.
+  const loadMedia = useMemo(() => {
     let cached: Promise<Media> | undefined
-    return {
-      metadata: script.original,
-      load: () =>
-        (cached ??= readMedia(id).catch((e) => {
-          cached = undefined
-          throw e
-        })),
-    }
-  }, [id, script.original])
+    return () =>
+      (cached ??= readMedia(id).catch((e) => {
+        cached = undefined
+        throw e
+      }))
+  }, [id])
+  const source = useMemo(
+    () => (script.original ? { metadata: script.original, load: loadMedia } : undefined),
+    [script.original, loadMedia],
+  )
   const [picture, setPicture] = useState<{ id: string; file: Blob | string }>()
   useEffect(() => {
     let active = true
     setPicture(undefined)
-    if (inPractice && source?.metadata.video)
-      void source
-        .load()
+    if (inPractice && script.original?.video)
+      void loadMedia()
         .then(({ video }) => {
           if (active && video) setPicture({ id, file: video })
         })
@@ -180,7 +186,7 @@ export function usePractice(settings: Settings, navigation: Navigation) {
     return () => {
       active = false
     }
-  }, [id, source, inPractice])
+  }, [id, loadMedia, script.original?.video, inPractice])
   const [archiveWarning, setArchiveWarning] = useState('')
   // A missing remote clip may be a deletion waiting to sync. Block a
   // library replacement only if unsaved local work would be lost.
@@ -190,16 +196,20 @@ export function usePractice(settings: Settings, navigation: Navigation) {
   )
   const [activeAudio, setActiveAudio] = useState<{ phrase: Phrase; take: Take }>()
   const wordRequest = useRef(0)
+  const visibleHistory = useMemo(
+    () => (course ? practiceHistory({ script, history }) : history),
+    [course, script, history],
+  )
   const takes = useMemo(
     () =>
       new Map(
         Array.from(records).filter(([i]) => {
           if (item && i !== item.index) return false
-          const saved = history.get(i)
+          const saved = visibleHistory.get(i)
           return saved?.voice === voice && saved.speed === speed
         }),
       ),
-    [records, history, voice, speed, item?.index],
+    [records, visibleHistory, voice, speed, item?.index],
   )
   // Pitch overview and Passage IPA share one order. Keep original sentence
   // numbers for navigation and as a tie-breaker for older undated takes.
@@ -587,6 +597,29 @@ export function usePractice(settings: Settings, navigation: Navigation) {
 
   // A correction affects only this exercise. Other indices must stay stable
   // so bookmarks and recordings still refer to the same demonstration.
+  function setLessonRemoved(kind: 'transcript' | 'exercise', target: number, removed: boolean) {
+    if (!course || busy || !script.original) return
+    const next = { ...course }
+    if (kind === 'transcript') {
+      const hidden = new Set(course.removedTranscript)
+      if (removed) hidden.add(target)
+      else hidden.delete(target)
+      next.removedTranscript = hidden.size ? Array.from(hidden).sort((a, b) => a - b) : undefined
+    } else {
+      const exercise = course.exercises[target]
+      if (!exercise || (removed && (order.length <= 1 || !order.includes(target)))) return
+      next.exercises = course.exercises.slice()
+      next.exercises[target] = { ...exercise, removed: removed || undefined }
+    }
+    const updated = { ...script, original: { ...script.original, course: next } }
+    setCheckedPodcast(updated)
+    if (kind === 'exercise' && removed && target === index) {
+      const at = order.indexOf(index)
+      prepareReference()
+      updateCurrent({ script: updated, index: order[at + 1] ?? order[at - 1], videoProgress: 0 })
+    } else updateCurrent({ script: updated })
+  }
+
   async function saveExercise(text: string, range: Span, exercise: Exercise, append: boolean) {
     if (!course || busy || !script.original) return
     const target = append ? lines.length : index
@@ -1070,6 +1103,7 @@ export function usePractice(settings: Settings, navigation: Navigation) {
     openCourse,
     reviewCourse: daily?.review === true,
     setReviewCourse: (review: boolean) => daily && updateCurrent({ daily: { ...daily, review } }),
+    setLessonRemoved,
     saveExercise,
     queue,
     step,
@@ -1113,7 +1147,7 @@ export function usePractice(settings: Settings, navigation: Navigation) {
     setVideoVolume: (videoVolume: number) => preferences({ videoVolume }),
     showWords,
     setShowWords: (showWords: boolean) => preferences({ showWords }),
-    history,
+    history: visibleHistory,
     clearHistory,
     soundProfile,
     activeScript,

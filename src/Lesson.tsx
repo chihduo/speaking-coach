@@ -9,6 +9,7 @@ import {
   Play,
   Plus,
   Repeat,
+  RotateCcw,
   Search,
   Trash2,
   X,
@@ -84,6 +85,35 @@ export function LessonTools({ p, show, dialogOpen }: Props & { dialogOpen: boole
   )
 }
 
+const keepOne = 'Keep one practice item. Add or restore another first.'
+
+function RemoveExercise({
+  p,
+  index,
+  onRemove,
+}: {
+  p: Practice
+  index: number
+  onRemove?: () => void
+}) {
+  const label = p.guided ? 'Remove exercise' : 'Remove sentence from practice'
+  const last = p.order.length === 1
+  return (
+    <button
+      className="icon removeLine"
+      aria-label={label + ' ' + p.lineNumber(index)}
+      title={last ? keepOne : label}
+      disabled={p.busy || last}
+      onClick={() => {
+        onRemove?.()
+        p.setLessonRemoved('exercise', index, true)
+      }}
+    >
+      <Trash2 size={16} />
+    </button>
+  )
+}
+
 export function LessonSidebar({ p, show }: Props) {
   const { reviewCourse: review, setReviewCourse: setReview } = p
   const [query, setQuery] = useViewSetting<string>(p.sessions[p.activeScript].id + '.find', '')
@@ -105,14 +135,14 @@ export function LessonSidebar({ p, show }: Props) {
   const list = useRef<HTMLOListElement>(null)
   useLayoutEffect(() => {
     const box = list.current!
-    const active = box.querySelector<HTMLElement>('[aria-current="step"]')?.parentElement
+    const active = box.querySelector<HTMLElement>('[aria-current="step"]')?.closest('li')
     if (
       active &&
       (active.offsetTop < box.scrollTop ||
         active.offsetTop + active.offsetHeight > box.scrollTop + box.clientHeight)
     )
       box.scrollTop = Math.max(0, active.offsetTop - 4)
-  }, [p.index, review, query])
+  }, [p.index, p.order, review, query])
   return (
     <aside className="card script dailySidebar" aria-label="Lesson exercises">
       <header className="row">
@@ -150,24 +180,29 @@ export function LessonSidebar({ p, show }: Props) {
         {rows.map(({ text, index, group, attempt }, j) => (
           <li key={index}>
             {group !== rows[j - 1]?.group && <h3>{group}</h3>}
-            <button
-              aria-current={p.index === index ? 'step' : undefined}
-              disabled={p.busy}
-              className={(p.index === index ? 'current ' : '') + (attempt ? 'done' : '')}
-              onClick={() => {
-                if (p.index !== index) p.change({ index })
-                if (matchMedia('(max-width:850px)').matches)
-                  document.querySelector('.dailyHeading')?.scrollIntoView({ block: 'start' })
-              }}
-            >
-              <span className="number">{attempt ? <Check size={15} /> : p.lineNumber(index)}</span>
-              <span className="line">{text}</span>
-              {attempt?.scores?.overall != null && (
-                <strong className={reviewTake(attempt) ? 'dailyWeak' : ''}>
-                  {attempt.scores.overall.toFixed(1)}
-                </strong>
-              )}
-            </button>
+            <div className="lessonExerciseRow">
+              <button
+                aria-current={p.index === index ? 'step' : undefined}
+                disabled={p.busy}
+                className={(p.index === index ? 'current ' : '') + (attempt ? 'done' : '')}
+                onClick={() => {
+                  if (p.index !== index) p.change({ index })
+                  if (matchMedia('(max-width:850px)').matches)
+                    document.querySelector('.dailyHeading')?.scrollIntoView({ block: 'start' })
+                }}
+              >
+                <span className="number">
+                  {attempt ? <Check size={15} /> : p.lineNumber(index)}
+                </span>
+                <span className="line">{text}</span>
+                {attempt?.scores?.overall != null && (
+                  <strong className={reviewTake(attempt) ? 'dailyWeak' : ''}>
+                    {attempt.scores.overall.toFixed(1)}
+                  </strong>
+                )}
+              </button>
+              <RemoveExercise p={p} index={index} />
+            </div>
           </li>
         ))}
         {!rows.length && (
@@ -177,6 +212,9 @@ export function LessonSidebar({ p, show }: Props) {
           </li>
         )}
       </ol>
+      {exercises.some((e) => e.removed) && (
+        <small className="lessonRestoreHint">Restore from Full transcript → Removed.</small>
+      )}
       <div className="dailyFooter">
         <span>{p.script.original?.youtube?.source}</span>
         <button className="link" disabled={p.busy} onClick={() => show('remove')}>
@@ -335,6 +373,177 @@ function Preview({ p, range: [from, to] }: { p: Practice; range: Span }) {
   )
 }
 
+type TranscriptLine = Line & { index: number }
+type ListView = 'transcript' | 'exercise' | 'removed'
+
+function LessonLines({
+  p,
+  transcript,
+  query,
+  search,
+  preview,
+  add,
+}: {
+  p: Practice
+  transcript?: TranscriptLine[]
+  query: string
+  search: (query: string) => void
+  preview: (range?: Span) => void
+  add: (line: Line) => void
+}) {
+  const [view, setView] = useState<ListView>('transcript')
+  const { exercises, removedTranscript } = p.course!
+  const hidden = new Set(removedTranscript)
+  const removed = exercises.flatMap((exercise, index) => (exercise.removed ? [index] : []))
+  const count = hidden.size + removed.length
+  const tabs = {
+    transcript: 'Transcript',
+    exercise: p.guided ? 'Exercises' : 'Practice',
+    removed: 'Removed' + (count ? ' (' + count + ')' : ''),
+  }
+  const exerciseRows = (indices: number[]) =>
+    indices.map((index) => {
+      const [start, end] = p.script.original!.ranges[index]
+      return { index, start, end, text: p.lines[index], kind: 'exercise' as const }
+    })
+  const transcriptRows = (transcript ?? [])
+    .filter((line) => hidden.has(line.index) === (view === 'removed'))
+    .map((line) => ({ ...line, kind: 'transcript' as const }))
+  const rows =
+    view === 'exercise'
+      ? exerciseRows(p.order)
+      : view === 'removed'
+        ? [...transcriptRows, ...exerciseRows(removed)]
+        : transcriptRows
+  const term = query.trim().toLowerCase()
+  const results = rows.filter((row) => row.text.toLowerCase().includes(term))
+  const searchLabel = 'Search ' + (view === 'removed' ? 'removed items' : tabs[view].toLowerCase())
+  return (
+    <>
+      <div className="dailyTabs lessonLists" role="group" aria-label="Lesson lists">
+        {(Object.keys(tabs) as ListView[]).map((tab) => (
+          <button
+            key={tab}
+            aria-pressed={view === tab}
+            onClick={() => {
+              if (tab === view) return
+              preview()
+              search('')
+              setView(tab)
+            }}
+          >
+            {tabs[tab]}
+          </button>
+        ))}
+      </div>
+      <p className="lessonListHint">
+        {view === 'transcript'
+          ? 'Use + to add an exercise. Removing a line here only changes the transcript.'
+          : view === 'removed'
+            ? 'Restore items to their original positions. Recordings and favorites are kept.'
+            : p.order.length === 1
+              ? keepOne
+              : 'Removing an item from practice keeps the transcript, recordings and favorites.'}
+      </p>
+      <label className="lessonFind">
+        <Search size={17} />
+        <input
+          type="search"
+          aria-label={searchLabel}
+          placeholder={searchLabel}
+          value={query}
+          onChange={(e) => search(e.target.value)}
+        />
+      </label>
+      <div className="lessonTranscript" key={view}>
+        {!transcript && view !== 'exercise' && 'Loading transcript…'}
+        {results.map((line) => {
+          const { index, start, end, text, kind } = line
+          const source = kind === 'transcript'
+          const label = source ? 'Transcript' : p.guided ? 'Exercise' : 'Practice'
+          const restore = source
+            ? 'Restore to transcript'
+            : p.guided
+              ? 'Restore exercise'
+              : 'Restore to practice'
+          return (
+            <div className="row" key={kind + index}>
+              <button
+                className="transcriptPreview"
+                aria-label={'Play at ' + clock(start)}
+                onClick={() => preview([start, end])}
+              >
+                <Play size={13} />
+                {clock(start)}
+              </button>
+              <span>
+                {view === 'removed' && <small>{label}</small>}
+                {view === 'exercise' && (
+                  <small>
+                    {label} {p.lineNumber(index)} · {exercises[index].group}
+                  </small>
+                )}
+                {text}
+              </span>
+              <div className="lessonLineActions">
+                {view === 'removed' ? (
+                  <button
+                    className="link"
+                    title={restore}
+                    aria-label={restore + ' at ' + clock(start)}
+                    disabled={p.busy}
+                    onClick={() => {
+                      preview()
+                      p.setLessonRemoved(kind, index, false)
+                    }}
+                  >
+                    <RotateCcw size={15} /> Restore
+                  </button>
+                ) : source ? (
+                  <>
+                    <button
+                      className="icon"
+                      title="Add as exercise"
+                      aria-label={'Add exercise at ' + clock(start)}
+                      disabled={p.busy}
+                      onClick={() => add(line)}
+                    >
+                      <Plus size={17} />
+                    </button>
+                    <button
+                      className="icon removeLine"
+                      title="Remove from transcript"
+                      aria-label={'Remove from transcript at ' + clock(start)}
+                      disabled={p.busy}
+                      onClick={() => {
+                        preview()
+                        p.setLessonRemoved('transcript', index, true)
+                      }}
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </>
+                ) : (
+                  <RemoveExercise p={p} index={index} onRemove={() => preview()} />
+                )}
+              </div>
+            </div>
+          )
+        })}
+        {!results.length && (transcript || view === 'exercise') && (
+          <p role="status">
+            {term
+              ? 'No matching lines.'
+              : view === 'removed'
+                ? 'No removed items.'
+                : 'No transcript lines. Check Removed to restore a line.'}
+          </p>
+        )}
+      </div>
+    </>
+  )
+}
+
 export function LessonDialog({
   p,
   panel,
@@ -363,7 +572,7 @@ export function LessonDialog({
   )
   const [error, setError] = useState('')
   const [query, setQuery] = useState('')
-  const [transcript, setTranscript] = useState<Line[]>()
+  const [transcript, setTranscript] = useState<TranscriptLine[]>()
   const [added, setAdded] = useState(false)
   const [suggestion, setSuggestion] = useState('')
   const [checking, setChecking] = useState(false)
@@ -397,13 +606,16 @@ export function LessonDialog({
           if (p.course!.exercises[i].status || p.course!.exercises[i].group === 'My exercises')
             return []
           const [start, end] = source.ranges[i]
-          return [{ text, start, end }]
+          return [{ text, start, end, index: i }]
         }),
       )
     } else if (panel === 'transcript')
       p.source!.load()
-        .then((m) => setTranscript(m.transcript ?? []))
-        .catch((e) => setError(audioError(e)))
+        .then((m) => setTranscript((m.transcript ?? []).map((line, index) => ({ ...line, index }))))
+        .catch((e) => {
+          setTranscript([])
+          setError(audioError(e))
+        })
     return () => node.close()
   }, [])
   const originalText = p.lines[p.index]
@@ -617,52 +829,18 @@ export function LessonDialog({
         </>
       )}
       {panel === 'transcript' && !editing && (
-        <>
-          <label className="lessonFind">
-            <Search size={17} />
-            <input
-              type="search"
-              aria-label="Search transcript"
-              placeholder="Search transcript"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </label>
-          <div className="lessonTranscript">
-            {!transcript && !error && 'Loading transcript…'}
-            {transcript
-              ?.filter((l) => l.text.toLowerCase().includes(query.trim().toLowerCase()))
-              .map((l) => (
-                <div className="row" key={l.start}>
-                  <button
-                    className="transcriptPreview"
-                    aria-label={'Play at ' + clock(l.start)}
-                    onClick={() => setPreview([l.start, l.end])}
-                  >
-                    <Play size={13} />
-                    {clock(l.start)}
-                  </button>
-                  <span>{l.text}</span>
-                  <button
-                    className="icon"
-                    title="Add as exercise"
-                    aria-label={'Add exercise at ' + clock(l.start)}
-                    onClick={() => {
-                      setText(l.text)
-                      select([l.start, l.end])
-                      setAdded(true)
-                    }}
-                  >
-                    <Plus size={17} />
-                  </button>
-                </div>
-              ))}
-            {transcript &&
-              !transcript.some((l) =>
-                l.text.toLowerCase().includes(query.trim().toLowerCase()),
-              ) && <p>No matching lines.</p>}
-          </div>
-        </>
+        <LessonLines
+          p={p}
+          transcript={transcript}
+          preview={setPreview}
+          query={query}
+          search={setQuery}
+          add={(line) => {
+            setText(line.text)
+            select([line.start, line.end])
+            setAdded(true)
+          }}
+        />
       )}
       {panel === 'remove' && (
         <>

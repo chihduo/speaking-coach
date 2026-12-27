@@ -1,4 +1,4 @@
-import { practiceOrder, sentenceNumber } from './sentenceCuts'
+import { practiceHistory, practiceOrder, sentenceNumber } from './sentenceCuts'
 import { useLayoutEffect, useRef } from 'react'
 import {
   ArrowRight,
@@ -85,7 +85,8 @@ function plural(n: number, noun: string) {
 
 function lastPracticed(session: Session) {
   let latest = 0
-  for (const take of session.history.values()) latest = Math.max(latest, take.recordedAt ?? 0)
+  for (const take of practiceHistory(session).values())
+    latest = Math.max(latest, take.recordedAt ?? 0)
   if (!latest || !Number.isFinite(new Date(latest).getTime())) return null
   return (
     <time dateTime={new Date(latest).toISOString()}>
@@ -102,11 +103,12 @@ function ModeCard({ mode, p, visit }: { mode: PracticeMode; p: Practice; visit: 
     : p.sessions.filter((s) => !s.script.original?.course)
   const list = playlist ? loadCatalog(mode) : []
   const session = playlist ? latestLesson(sessions) : p.studioSession
+  const practiced = session ? practiceHistory(session).size : 0
   const hasProgress =
     session &&
     (playlist ||
       session.index > 0 ||
-      session.history.size > 0 ||
+      practiced > 0 ||
       session.favorites.size > 0 ||
       session.id !== 'lecture' ||
       sessions.some(
@@ -149,12 +151,12 @@ function ModeCard({ mode, p, visit }: { mode: PracticeMode; p: Practice; visit: 
             <div>
               <span>
                 {sentence ? 'Sentence' : 'Exercise'} {sentenceNumber(session.script, session.index)}{' '}
-                of {practiceOrder(session.script).length} · {session.history.size} practiced
+                of {practiceOrder(session.script).length} · {practiced} practiced
               </span>
               {lastPracticed(session)}
             </div>
             <progress
-              value={session.history.size}
+              value={practiced}
               max={practiceOrder(session.script).length}
               aria-label={mode.title + ' practiced'}
             />

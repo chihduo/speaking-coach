@@ -47,6 +47,7 @@ function layout(script: PracticeScript) {
     const indices: number[] = []
     const earlier: number[] = []
     for (let i = 0; i < script.lines.length; i++) {
+      if (exercises?.[i].removed) continue
       const status = exercises?.[i].status
       if (status === 'earlier') earlier.push(i)
       else if (status !== 'omitted') indices.push(i)
@@ -64,6 +65,13 @@ function layout(script: PracticeScript) {
 
 export function practiceOrder(script: PracticeScript) {
   return layout(script).indices
+}
+
+// Keep the original recordings accessible to favorites and to restored exercises.
+export function practiceHistory({ script, history }: Pick<Session, 'script' | 'history'>) {
+  const exercises = script.original?.course?.exercises
+  if (!exercises?.some((e) => e.removed)) return history
+  return new Map(Array.from(history).filter(([i]) => !exercises[i].removed))
 }
 
 export function sentenceNumber(script: PracticeScript, index: number) {
@@ -84,10 +92,18 @@ export function repairPodcast(session: Session, transcript: Word[], gaps: Set<nu
   const lines = script.lines.slice()
   const ranges = original.ranges.slice()
   const exercises = original.course.exercises.slice()
+  const hidden = new Set(original.course.removedTranscript)
   const at = new Map(transcript.map((l, i) => [l.start, i]))
   function imported(i: number) {
     const exercise = exercises[i]
-    if (!exercise || exercise.status || exercise.group === 'My exercises') return
+    if (
+      !exercise ||
+      exercise.status ||
+      exercise.removed ||
+      hidden.has(i) ||
+      exercise.group === 'My exercises'
+    )
+      return
     const [start, end] = ranges[i]
     const row = at.get(start)
     if (row === undefined || transcript[row].text !== lines[i] || transcript[row].end !== end)
@@ -149,6 +165,7 @@ export function repairSentenceCuts(session: Session) {
   if (!original?.course) return
   const protectedThrough = Math.max(
     -1,
+    ...(original.course.removedTranscript ?? []),
     ...history.keys(),
     ...favorites.keys(),
     ...Array.from(wordFavorites.values(), (w) => w.index),
@@ -163,6 +180,8 @@ export function repairSentenceCuts(session: Session) {
     const [start, cut] = ranges[i]
     const [next, end] = ranges[i + 1]
     if (
+      exercises[i].removed ||
+      exercises[i + 1].removed ||
       exercises[i].status ||
       exercises[i + 1].status ||
       left.length > oldCut ||

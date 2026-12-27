@@ -149,6 +149,7 @@ test('a paused podcast resumes on speech and the earlier take still replays afte
     .locator('.dailySidebar li')
     .filter({ hasText: 'Earlier clips' })
     .getByRole('button')
+    .filter({ hasText: clause })
     .click()
   await expect(current).toHaveText(clause)
   await expect(button('Replay my recording')).toBeEnabled()
